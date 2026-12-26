@@ -546,3 +546,27 @@ test("PM 2026-12-18: a junk/spoken non-answer (verdict vague or silent) pins not
   assert.ok(flow.some((q) => q.key === "weekdays"), "a junk answer does not remove the weekday question");
   assert.ok(flow.some((q) => q.key === "native_place"), "nor the native-place question");
 });
+
+describe("PM 2026-12-25: a typed 'Other' answer is read by the AI into the profile fields it states", () => {
+  const F = (p: string) => readFileSync(join(import.meta.dirname, "..", "..", "src/frontend", p), "utf8");
+  test("the live clarifier is v64 and carries the typed-Other rule", () => {
+    const compose = F("lib/prompts/compose.ts");
+    assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v64\.md"/);
+    const p = F("lib/prompts/onboarding-clarifier.v64.md");
+    assert.match(p, /AN "OTHER" ANSWER TYPED LATER IS STILL AN ANSWER \(PM 2026-12-25\)/);
+    assert.match(p, /anything in it that is NOT one of the known chips is text the\s*person TYPED under "Other"/);
+    assert.match(p, /pin it\s*into looking_for verbatim AND into every other profile field it states/);
+  });
+  test("the route labels the stored-answer format for non-about_you keys", () => {
+    const route = F("app/api/clarify/route.ts");
+    assert.match(route, /For a multi\/choice question it is picks joined by \\" \| \\"/);
+    assert.match(route, /read that typed part as free text for ALL fields \(PM 2026-12-25\)/);
+    assert.match(route, /questionKey === "about_you"\s*\n?\s*\? ""/);
+  });
+  test("the flow sends the full stored value (picks + typed Other) to the review", () => {
+    const flow = F("app/onboarding/OnboardingFlow.tsx");
+    assert.match(flow, /const r = await clarifyAnswer\(q\.key, prompt, stored, nextAnswers, upcoming\);/);
+    assert.match(flow, /q\.type === "long" \|\| q\.type === "text" \|\| picks/);
+    assert.match(flow, /Object\.assign\(nextAnswers, r\.extracted\)/, "the review's pins merge into the answers that build the profile");
+  });
+});

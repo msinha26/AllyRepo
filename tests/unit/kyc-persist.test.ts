@@ -35,6 +35,10 @@ describe("the profile and both summaries are persisted and hydrated", () => {
     assert.match(PERSIST, /export async function persistPublicSummary\(/);
     assert.match(PERSIST, /export async function fetchProfile\(userId: string\)/);
     assert.match(PERSIST, /export async function fetchPublicSummary\(userId: string\)/);
+    /* PM 2026-12-25: hydration uses the STRICT read - the swallowing one
+       answered [] on a cold-lambda transient failure and Settings showed an
+       empty summary. */
+    assert.match(PERSIST, /export async function fetchPublicSummaryStrict\(userId: string\)/);
   });
 
   test("hydrateUserContent pulls profile, public summary and KYC back per-account", () => {
@@ -43,7 +47,7 @@ describe("the profile and both summaries are persisted and hydrated", () => {
       STORE.indexOf("export function saveOnboardingDraft"),
     );
     assert.match(hydrate, /persist\.fetchProfile\(userId\)/);
-    assert.match(hydrate, /persist\.fetchPublicSummary\(userId\)/);
+    assert.match(hydrate, /persist\.fetchPublicSummaryStrict\(userId\)/);
     assert.match(hydrate, /persist\.fetchKycUpload\(userId\)/);
     assert.match(hydrate, /p\.summaryPrivate = profileRow\.summaryPrivate/);
     assert.match(hydrate, /me\.publicSummary\.summary = publicSummary\.summary/);

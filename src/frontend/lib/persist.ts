@@ -17,7 +17,7 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { mirrorUuid, sbDelete, sbDeleteStrict, sbInsert, sbSelect, sbSelectStrict, sbUpdate, sbUpsert, sbUpsertStrict, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbDelete, sbDeleteStrict, sbInsert, sbSelect, sbSelectStrict, sbUpdate, sbUpsert, sbUpsertIgnoreStrict, sbUpsertStrict, supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
@@ -76,6 +76,7 @@ export function mirrorIdle(timeoutMs = 6000): Promise<void> {
 export async function persistUser(user: { id: string; email: string; name: string; isNew: boolean }): Promise<void> {
   await sbUpsert("users", [{
     id: mirrorUuid(user.id),
+    app_key: user.id,
     email: user.email,
     display_name: user.name,
     member_kind: user.isNew ? "newcomer" : "settled",
@@ -326,15 +327,36 @@ export function requestRow(req: {
   /** PM 2026-12-24: up to 5 areas a question is about (multi-select
       "Where should Ally look?"); area_id stays the primary one. */
   areaIds?: string[];
+  /** PM 2026-12-25: the fields My Queries shows as pins and the cold-lambda
+      read needs - written when present, absent columns read back as null. */
+  prefs?: { gender: string | null; tags: string[]; areaId: string | null } | null;
+  audience?: string | null;
+  budgetMinor?: number | null;
+  radiusKm?: number | null;
+  summary?: string | null;
+  sessionId?: string | null;
+  areaOnly?: boolean;
+  includeBrokers?: boolean;
+  needsLocalJudgement?: boolean;
 }): Record<string, unknown> {
   return {
     id: mirrorUuid(req.id),
+    app_key: req.id,
     user_id: mirrorUuid(req.userId),
     kind: req.kind,
     question_text: req.questionText,
     area_id: req.areaId,
     area_ids: req.areaIds && req.areaIds.length > 1 ? JSON.stringify(req.areaIds) : null,
     status: req.status,
+    prefs: req.prefs ? JSON.stringify(req.prefs) : null,
+    audience: req.audience ?? null,
+    budget_minor: req.budgetMinor ?? null,
+    radius_km: req.radiusKm ?? null,
+    summary: req.summary ?? null,
+    session_id: req.sessionId ?? null,
+    area_only: req.areaOnly ?? null,
+    include_brokers: req.includeBrokers ?? null,
+    needs_local_judgement: req.needsLocalJudgement ?? null,
     updated_at: nowIso(),
     /* The question's own creation date-time (constitutional audit 2026-12-16:
        "user questions must be persisted in DB with date and time of
@@ -732,6 +754,59 @@ export async function fetchSavedPicksFromDbStrict(userId: string): Promise<DbSav
     .filter((r) => r.pickId !== "");
 }
 
+/* Pick ids are positional: "pk-<requestId>-<rank>". Duplicated from
+ *  store.ts on purpose - store imports persist, so persist cannot import
+ *  store back. */
+function requestIdOfPick(pickId: string): string {
+  const m = pickId.match(/^pk-(.+)-\d+$/);
+  return m ? m[1] : pickId;
+}
+
+/** PM 2026-12-25: before saved_picks can reference a picks row, that row
+ *  must exist (saved_picks.pick_id references picks(id), and picks.request_id
+ *  references requests(id)). On a warm lambda the curation mirror already
+ *  wrote them; on a COLD lambda the in-process request list is empty and the
+ *  page render's mirror may not have landed yet - the saved_picks upsert
+ *  then 400'd on the foreign key and the bookmark was silently lost (the
+ *  first bookmark after onboarding worked, later ones on a fresh lambda did
+ *  not). So the parents are ensured here with ON CONFLICT DO NOTHING: an
+ *  existing row is never clobbered with stub values, a missing one is
+ *  inserted just enough to satisfy the FK, and the next curation mirror
+ *  fills the real name/reason. THROWS on failure so the caller retries. */
+export async function ensureBookmarkParentsStrict(
+  userId: string,
+  email: string,
+  displayName: string,
+  pickId: string,
+  pick: { requestId: string; rank: number; name: string; reason: string } | null,
+  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string } | null,
+): Promise<void> {
+  const reqId = pick?.requestId || request?.id || requestIdOfPick(pickId);
+  await sbUpsertIgnoreStrict("users", [{
+    id: mirrorUuid(userId),
+    email,
+    display_name: displayName,
+    member_kind: "newcomer",
+    updated_at: nowIso(),
+  }], "id");
+  await sbUpsertIgnoreStrict("requests", [{
+    id: mirrorUuid(reqId),
+    user_id: mirrorUuid(userId),
+    kind: request?.kind ?? "places",
+    question_text: request?.questionText ?? "",
+    area_id: request?.areaId ?? null,
+    status: request?.status ?? "routing",
+    updated_at: nowIso(),
+  }], "id");
+  await sbUpsertIgnoreStrict("picks", [{
+    id: mirrorUuid(pickId),
+    request_id: mirrorUuid(reqId),
+    rank: pick?.rank ?? 0,
+    name: pick?.name ?? pickId,
+    reason: pick?.reason ?? "",
+  }], "id");
+}
+
 /** STRICT upsert of the one saved_picks row a bookmark press owns, awaited
  *  (with retries by the caller) in feedbackAction - the mirror's swallowing
  *  write can be lost to a lambda freeze, and then the next lambda's bookmark
@@ -743,6 +818,120 @@ export async function persistSavedPickRowStrict(userId: string, pickId: string, 
     app_key: pickId,
     created_at: at,
   }], "user_id,pick_id");
+}
+
+/* ---------- cold-lambda hydration of the query/conversation ledger --------
+ * PM 2026-12-25, constitutional: switching tabs must never make a page's
+ * data vanish. My Queries (/chats) reads db().requests, and a cold lambda
+ * starts with it empty - so the person's own questions are read back here,
+ * STRICT (a transient failure throws and is retried by the caller; only a
+ * definitive empty answer means "no rows"). app_key columns carry the app's
+ * own ids, because the uuid columns are the mirror's one-way hash. Rows
+ * written before the app_key/pin columns existed read back with nulls -
+ * the merge in store treats them as present-but-thin, never as absent. */
+
+export interface DbRequest {
+  id: string; userId: string; kind: string; questionText: string;
+  areaId: string | null; areaIds: string[]; status: string; createdAt: string;
+  prefs: { gender: string | null; tags: string[]; areaId: string | null } | null;
+  audience: string | null; budgetMinor: number | null; radiusKm: number | null;
+  summary: string | null; sessionId: string | null;
+  areaOnly: boolean | null; includeBrokers: boolean | null; needsLocalJudgement: boolean | null;
+}
+
+const parseJsonish = (v: unknown): unknown =>
+  typeof v === "string" ? (() => { try { return JSON.parse(v); } catch { return null; } })() : v;
+
+export async function fetchRequestsForUserStrict(userId: string): Promise<DbRequest[]> {
+  const rows = await sbSelectStrict(
+    "requests",
+    `select=app_key,user_id,kind,question_text,area_id,area_ids,status,created_at,` +
+    `prefs,audience,budget_minor,radius_km,summary,session_id,area_only,include_brokers,needs_local_judgement` +
+    `&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc`,
+  );
+  return rows.map((r) => {
+    const prefsRaw = parseJsonish(r.prefs) as { gender?: string | null; tags?: string[]; areaId?: string | null } | null;
+    const areaIdsRaw = parseJsonish(r.area_ids);
+    return {
+      id: String(r.app_key ?? ""),
+      userId,
+      kind: String(r.kind ?? "places"),
+      questionText: String(r.question_text ?? ""),
+      areaId: r.area_id == null ? null : String(r.area_id),
+      areaIds: Array.isArray(areaIdsRaw) ? areaIdsRaw.map(String) : [],
+      status: String(r.status ?? "routing"),
+      createdAt: String(r.created_at ?? ""),
+      prefs: prefsRaw ? { gender: prefsRaw.gender ?? null, tags: prefsRaw.tags ?? [], areaId: prefsRaw.areaId ?? null } : null,
+      audience: r.audience == null ? null : String(r.audience),
+      budgetMinor: r.budget_minor == null ? null : Number(r.budget_minor),
+      radiusKm: r.radius_km == null ? null : Number(r.radius_km),
+      summary: r.summary == null ? null : String(r.summary),
+      sessionId: r.session_id == null ? null : String(r.session_id),
+      areaOnly: r.area_only == null ? null : Boolean(r.area_only),
+      includeBrokers: r.include_brokers == null ? null : Boolean(r.include_brokers),
+      needsLocalJudgement: r.needs_local_judgement == null ? null : Boolean(r.needs_local_judgement),
+    };
+  }).filter((r) => r.id !== "");
+}
+
+export interface DbThread {
+  id: string; requestId: string | null; kind: string; state: string;
+  startedAt: string; lastMessageAt: string | null; endedAt: string | null;
+  participantIds: string[];
+}
+
+export async function fetchThreadsForRequestsStrict(requestAppKeys: string[]): Promise<DbThread[]> {
+  if (requestAppKeys.length === 0) return [];
+  const rows = await sbSelectStrict(
+    "threads",
+    `select=app_key,request_app_key,kind,state,started_at,last_message_at,ended_at,` +
+    `thread_participants(user_id,role,users(app_key))` +
+    `&request_app_key=in.(${requestAppKeys.map((k) => `"${k}"`).join(",")})`,
+  );
+  return rows.map((r) => {
+    const parts = Array.isArray(r.thread_participants) ? r.thread_participants : [];
+    return {
+      id: String(r.app_key ?? ""),
+      requestId: r.request_app_key == null ? null : String(r.request_app_key),
+      kind: String(r.kind ?? "locals"),
+      state: String(r.state ?? "open"),
+      startedAt: String(r.started_at ?? ""),
+      lastMessageAt: r.last_message_at == null ? null : String(r.last_message_at),
+      endedAt: r.ended_at == null ? null : String(r.ended_at),
+      participantIds: parts
+        .map((p) => {
+          const u = (p as { users?: { app_key?: unknown } }).users;
+          return u && typeof u.app_key === "string" ? u.app_key : String((p as { user_id?: unknown }).user_id ?? "");
+        })
+        .filter((x) => x !== ""),
+    };
+  }).filter((r) => r.id !== "");
+}
+
+export interface DbMessage {
+  id: string; threadId: string; senderId: string;
+  body: string; status: string; blockReason: string | null; createdAt: string;
+}
+
+export async function fetchMessagesForThreadsStrict(threadAppKeys: string[]): Promise<DbMessage[]> {
+  if (threadAppKeys.length === 0) return [];
+  const rows = await sbSelectStrict(
+    "messages",
+    `select=app_key,thread_app_key,sender_id,body,status,block_reason,created_at,users(app_key)` +
+    `&thread_app_key=in.(${threadAppKeys.map((k) => `"${k}"`).join(",")})&order=created_at.asc`,
+  );
+  return rows.map((r) => {
+    const u = (r as { users?: { app_key?: unknown } }).users;
+    return {
+      id: String(r.app_key ?? ""),
+      threadId: String(r.thread_app_key ?? ""),
+      senderId: u && typeof u.app_key === "string" ? u.app_key : String(r.sender_id ?? ""),
+      body: String(r.body ?? ""),
+      status: String(r.status ?? "sent"),
+      blockReason: r.block_reason == null ? null : String(r.block_reason),
+      createdAt: String(r.created_at ?? ""),
+    };
+  }).filter((r) => r.id !== "");
 }
 
 /** STRICT delete of a saved_picks row (unsave), same durability rule. */
@@ -1068,7 +1257,9 @@ export async function persistThread(
     await sbUpsert("requests", [requestRow(request)], "id");
   await sbUpsert("threads", [{
     id: mirrorUuid(thread.id),
+    app_key: thread.id,
     request_id: thread.requestId ? mirrorUuid(thread.requestId) : null,
+    request_app_key: thread.requestId ?? null,
     kind: thread.kind as never,
     state: thread.state as never,
     started_at: thread.startedAt,
@@ -1092,6 +1283,15 @@ export async function persistRequestStrict(req: {
   id: string; userId: string; kind: string; questionText: string;
   areaId: string | null; status: string; createdAt?: string;
   areaIds?: string[];
+  prefs?: { gender: string | null; tags: string[]; areaId: string | null } | null;
+  audience?: string | null;
+  budgetMinor?: number | null;
+  radiusKm?: number | null;
+  summary?: string | null;
+  sessionId?: string | null;
+  areaOnly?: boolean;
+  includeBrokers?: boolean;
+  needsLocalJudgement?: boolean;
 }): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsertStrict("requests", [requestRow(req)], "id");
@@ -1103,7 +1303,9 @@ export async function persistMessageStrict(
   if (!supabaseOn()) return;
   await sbUpsertStrict("messages", [{
     id: mirrorUuid(msg.id),
+    app_key: msg.id,
     thread_id: mirrorUuid(msg.threadId),
+    thread_app_key: msg.threadId,
     sender_id: mirrorUuid(msg.senderId),
     body: msg.body,
     status: msg.status,
@@ -1116,7 +1318,9 @@ export async function persistMessage(
 ): Promise<void> {
   await sbUpsert("messages", [{
     id: mirrorUuid(msg.id),
+    app_key: msg.id,
     thread_id: mirrorUuid(msg.threadId),
+    thread_app_key: msg.threadId,
     sender_id: mirrorUuid(msg.senderId),
     body: msg.body,
     status: msg.status,
@@ -1290,6 +1494,35 @@ export async function hasOnboardingAnswersStrict(userId: string): Promise<boolea
   return rows.length > 0;
 }
 
+/** STRICT read of the persisted raw onboarding answers, for cold-lambda
+ *  hydration. A cold process starts with db().onboardingAnswers empty, and
+ *  Home's housing corner plus the curation rails read home_area /
+ *  anchor_address / anchor_nearer / has_place from it - without this read
+ *  they come back empty on any lambda that did not run the complete route
+ *  (PM 2026-12-25: the chosen areas and the curation list changed or
+ *  vanished after a tab switch onto a cold lambda, even though the rows
+ *  were written to onboarding_answers at confirm). */
+export async function fetchOnboardingAnswersStrict(
+  userId: string,
+): Promise<Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }>> {
+  const rows = await sbSelectStrict(
+    "onboarding_answers",
+    `select=question_key,value_text,modality&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const out: Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }> = {};
+  for (const r of rows) {
+    const key = String(r.question_key ?? "");
+    if (!key) continue;
+    const value = r.value_text == null ? null : String(r.value_text);
+    out[key] = {
+      value,
+      skipped: value == null || value.trim() === "",
+      modality: r.modality === "spoken" ? "spoken" : "typed",
+    };
+  }
+  return out;
+}
+
 /** Strict read of the persisted onboarding draft (the one row that is written
  *  on EVERY answered question, so it survives even a fully lost
  *  complete-queue). */
@@ -1373,6 +1606,26 @@ export async function fetchProfile(userId: string): Promise<DbProfile | null> {
     homeArea: r.home_area == null ? null : String(r.home_area),
     anchorArea: r.anchor_area == null ? null : String(r.anchor_area),
     confirmedAt: String(r.confirmed_at ?? ""),
+  };
+}
+
+/** STRICT variant of fetchPublicSummary for cold-lambda hydration: the
+ *  swallowing read answers [] on a transient failure, and a cold lambda
+ *  then showed an EMPTY "How others see you" summary on Settings even
+ *  though the person approved it at onboarding (PM 2026-12-25). Throws on
+ *  failure so the caller can retry; only a definitive empty answer means
+ *  "no row". */
+export async function fetchPublicSummaryStrict(userId: string): Promise<{ summary: string; visible: boolean; agreedAt: string | null } | null> {
+  const rows = await sbSelectStrict(
+    "profile_public_summaries",
+    `select=summary,visible,agreed_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    summary: String(r.summary ?? ""),
+    visible: Boolean(r.visible),
+    agreedAt: r.agreed_at == null ? null : String(r.agreed_at),
   };
 }
 

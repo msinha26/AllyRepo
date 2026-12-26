@@ -379,17 +379,86 @@ export function markOnboardingCompleted(confirmedAt: string): void {
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
-    persist.fetchPublicSummary(userId),
+    /* PM 2026-12-25: the public summary too, read STRICTLY with retries - the
+       swallowing fetch answered [] on a transient cold-lambda failure and
+       Settings then showed an empty "How others see you" box. Own IIFE so a
+       failed read degrades to null (logged) instead of failing hydration. */
+    (async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await persist.fetchPublicSummaryStrict(userId);
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      console.error("[hydrateUserContent] public summary read failed 3x -",
+        lastErr instanceof Error ? lastErr.message : lastErr);
+      return null;
+    })(),
     persist.fetchKycUpload(userId),
     /* PM 2026-12-24: the city too. users.city_id was written at onboarding
        confirm but never read back, so a cold lambda rebuilt the user with
        cityId=null and every area snapshot came back empty. */
     persist.fetchUserCityId(userId),
     persist.fetchRhythmMarks(userId),
+    /* PM 2026-12-25: the raw onboarding answers too - strict read with
+       retries in their own IIFE, so a failed read degrades to {} (logged)
+       instead of failing the whole hydration. */
+    (async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await persist.fetchOnboardingAnswersStrict(userId);
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      console.error("[hydrateUserContent] onboarding answers read failed 3x -",
+        lastErr instanceof Error ? lastErr.message : lastErr);
+      return {} as Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }>;
+    })(),
+    /* PM 2026-12-25: the bookmark state too - saved_picks rows read back so a
+       cold lambda knows which picks are bookmarked (the curation icon and the
+       bookmark screen's merge both read the in-memory ledger). Strict with
+       retries, degrading to [] like the answers above. */
+    (async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await persist.fetchSavedPicksFromDbStrict(userId);
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      console.error("[hydrateUserContent] saved_picks read failed 3x -",
+        lastErr instanceof Error ? lastErr.message : lastErr);
+      return [] as Awaited<ReturnType<typeof persist.fetchSavedPicksFromDbStrict>>;
+    })(),
+    /* PM 2026-12-25, constitutional: the person's own questions too - My
+       Queries (/chats) reads db().requests, empty on a cold lambda. Strict,
+       retried, degrading to [] like the reads above. */
+    (async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await persist.fetchRequestsForUserStrict(userId);
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      console.error("[hydrateUserContent] requests read failed 3x -",
+        lastErr instanceof Error ? lastErr.message : lastErr);
+      return [] as Awaited<ReturnType<typeof persist.fetchRequestsForUserStrict>>;
+    })(),
   ]);
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
@@ -404,6 +473,111 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       }
     }
     if (u?.cityId && cities.cityById(u.cityId)) areas.setActiveCity(u.cityId);
+  }
+  /* PM 2026-12-25 URGENT: merge the persisted raw answers into this
+     account's in-memory record (in-process rows win, so a warm lambda is
+     a no-op), then re-derive the two area pins from them. A cold lambda
+     otherwise starts with db().onboardingAnswers empty and no homeAreaId:
+     Home's housing corner read home_area / anchor_nearer from the answers
+     (chosen areas vanished) and searchAreaId() fell back to the first
+     area of the city (the curation list changed or emptied, with no
+     in-process last-good list to fall back on). The rows were written to
+     onboarding_answers at confirm - this is the read side. */
+  const myAnswers = (d.onboardingAnswers[userId] ??= {});
+  for (const [k, v] of Object.entries(answers)) {
+    if (!myAnswers[k]) myAnswers[k] = v;
+  }
+  const me2 = d.users.find((x) => x.id === userId);
+  if (me2) {
+    if (!me2.homeAreaId) {
+      const name = (myAnswers.home_area?.value ?? "")
+        .split(" | ").map((x) => x.trim())
+        .find((x) => x && x !== "Not sure yet");
+      const area = name ? areas.areaByName(name) : undefined;
+      if (area) { me2.homeAreaId = area.id; me2.homeAreaName = area.name; }
+    }
+    if (!me2.anchorAreaId) {
+      const text = (myAnswers.anchor_address?.value ?? "").trim();
+      const area = text
+        ? areas.areaByName(text)
+            ?? areas.areasSnapshot().find((a) => text.toLowerCase().includes(a.name.toLowerCase()))
+        : undefined;
+      if (area) { me2.anchorAreaId = area.id; me2.anchorAreaName = area.name; }
+    }
+    const hasPlaceAns = myAnswers.has_place?.value ?? "";
+    if (hasPlaceAns) {
+      const p2 = d.profiles.find((x) => x.userId === userId);
+      if (p2) p2.hasPlace = /^yes/i.test(hasPlaceAns);
+    }
+  }
+  /* PM 2026-12-25, constitutional: cross-tab switching must never lose data.
+     A cold lambda starts with an empty bookmark ledger, so the saved_picks
+     rows are merged in here - the curation card's saved icon, isSavedPick
+     and the bookmark screen's un-bookmark check all read this. In-process
+     presses win (a warm lambda already has them); an unsave pressed in this
+     process must not be revived by the database row, so a pick whose newest
+     in-memory press is "unsave" is kept out. */
+  for (const row of savedRows) {
+    const newest = d.feedback.find((f) =>
+      (f.action === "save" || f.action === "unsave") && f.pickId === row.pickId);
+    if (newest && newest.action === "unsave") continue;
+    if (!d.savedPickIds.includes(row.pickId)) d.savedPickIds.push(row.pickId);
+    if (!d.savedSnapshots.some((s2) => s2.pickId === row.pickId)) {
+      d.savedSnapshots.push({ pickId: row.pickId, placeId: null, name: row.name, at: row.at });
+    }
+    if (!newest) d.feedback.unshift({ pickId: row.pickId, placeId: null, action: "save", reason: null, at: row.at });
+  }
+  /* PM 2026-12-25, constitutional: the query/conversation ledger hydrates too.
+     In-process rows win (a warm lambda already has them); HOME'S OWN cached
+     lists are skipped on purpose - their pick ids would sit in the homeRail
+     cache with empty picks and the rail would serve [] forever instead of
+     rebuilding. Threads and messages follow their requests. */
+  const hydratedRequests: AllyRequest[] = [];
+  for (const r of dbRequests) {
+    if (d.requests.some((x) => x.id === r.id)) continue;
+    if (isHomeListRequest(r.id)) continue;
+    hydratedRequests.push({
+      id: r.id, userId: r.userId, kind: r.kind as AllyRequest["kind"],
+      questionText: r.questionText, areaId: r.areaId,
+      areaIds: r.areaIds.length > 0 ? r.areaIds : undefined,
+      radiusKm: r.radiusKm ?? rules.NEARBY_RADIUS_KM,
+      areaOnly: r.areaOnly ?? undefined,
+      budgetMinor: r.budgetMinor, audience: (r.audience ?? "anyone") as AllyRequest["audience"],
+      audienceText: null, includeBrokers: r.includeBrokers ?? false,
+      summary: r.summary, prefs: r.prefs, sessionId: r.sessionId,
+      status: r.status as AllyRequest["status"],
+      routerLabel: r.kind as AllyRequest["routerLabel"],
+      needsLocalJudgement: r.needsLocalJudgement ?? false,
+      answer: null, picks: [], createdAt: r.createdAt,
+    });
+    d.requests.push(hydratedRequests[hydratedRequests.length - 1]);
+  }
+  if (hydratedRequests.length > 0) {
+    const appKeys = hydratedRequests.map((r) => r.id);
+    let dbThreads: Awaited<ReturnType<typeof persist.fetchThreadsForRequestsStrict>> = [];
+    let dbMessages: Awaited<ReturnType<typeof persist.fetchMessagesForThreadsStrict>> = [];
+    try {
+      dbThreads = await persist.fetchThreadsForRequestsStrict(appKeys);
+      dbMessages = await persist.fetchMessagesForThreadsStrict(dbThreads.map((t) => t.id));
+    } catch (e) {
+      console.error("[hydrateUserContent] threads/messages read failed -",
+        e instanceof Error ? e.message : e);
+    }
+    for (const t of dbThreads) {
+      if (d.threads.some((x) => x.id === t.id)) continue;
+      d.threads.push({
+        id: t.id, requestId: t.requestId, kind: t.kind as Thread["kind"],
+        state: t.state as Thread["state"], participantIds: t.participantIds,
+        startedAt: t.startedAt, lastUsedAt: t.lastMessageAt, outcome: null,
+      });
+    }
+    for (const m of dbMessages) {
+      if (d.messages.some((x) => x.id === m.id)) continue;
+      d.messages.push({
+        id: m.id, threadId: m.threadId, senderId: m.senderId, body: m.body,
+        status: m.status as Message["status"], blockReason: m.blockReason, createdAt: m.createdAt,
+      });
+    }
   }
   /* PM 2026-12-25: rhythm day marks hydrate too - a cold lambda must not
      lose the week's done/missed record. */
@@ -6142,6 +6316,14 @@ export function applyOnboardingAnswers(
   persist.mirror(async () => {
     await persist.persistUser({ id: u.id, email: u.email, name: u.displayName, isNew: u.memberKind === "newcomer" });
     await persist.persistOnboardingAnswers(p.userId, answers);
+    /* PM 2026-12-25: the APPROVED public summary must land in
+       profile_public_summaries at confirm - it was only ever written by
+       the Settings save, so a cold lambda read no row and Settings showed an
+       empty "How others see you" box. visible stays as the person left it
+       (false until they toggle it on; R-04). */
+    if (currentUser().publicSummary.summary) {
+      await persist.persistPublicSummary(p.userId, currentUser().publicSummary.summary, currentUser().publicSummary.visible);
+    }
   });
   recordProfileVersion("onboarding", null, "ally");
   /* The 17 answers that had no structured column until 2026-12-06 (PM

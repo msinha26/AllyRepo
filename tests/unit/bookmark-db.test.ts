@@ -102,3 +102,9 @@ test("bookmarks never show a raw pick id as the name; the unsave control reads S
   assert.match(page, /title="Save"/);
   assert.match(page, /aria-label=\{`Save \$\{item\.name\}`\}/);
 });
+
+test("PM 2026-12-25: the bookmarks tab carries no Home back arrow (it is a tab, like Home)", () => {
+  const bare = PAGE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  assert.ok(!/className="back"/.test(bare), "no back link on the bookmarks page");
+  assert.ok(!/← Home/.test(bare), "no ← Home link on the bookmarks page");
+});

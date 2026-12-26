@@ -89,8 +89,8 @@ describe("PM 2026-12-24: a bookmarked curation always shows on the bookmark scre
   test("the save/unsave press writes the saved_picks row STRICTLY, awaited, retried", () => {
     assert.match(PERSIST, /export async function persistSavedPickRowStrict/);
     assert.match(PERSIST, /export async function deleteSavedPickRowStrict/);
-    assert.match(ACT, /if \(action === "save" \|\| action === "unsave"\) \{[\s\S]*?persistSavedPickRowStrict\(store\.currentUser\(\)\.id, pickId, at\)/);
-    assert.match(ACT, /deleteSavedPickRowStrict\(store\.currentUser\(\)\.id, pickId\)/);
+    assert.match(ACT, /if \(action === "save" \|\| action === "unsave"\) \{[\s\S]*?persistSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId, at\)/);
+    assert.match(ACT, /deleteSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId\)/);
     assert.match(ACT, /for \(let attempt = 0; attempt < 3 && !done; attempt\+\+\)/);
   });
 });

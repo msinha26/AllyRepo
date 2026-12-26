@@ -457,3 +457,52 @@ describe("PM 2026-12-23: blob-only answers still reach the profile", () => {
     assert.match(out.native_place, /Bodh Gaya/i);
   });
 });
+
+/* PM profile report (MS, Nashik): grammar and framing fixes, pinned.
+   Run with the rest: node --test tests/unit/profileText.test.ts */
+describe("PM profile grammar fixes (2026-12-24)", () => {
+  const MS: Record<string, string> = {
+    name: "MS",
+    city: "Nashik",
+    is_new: "Yes, I'm new here",
+    home_area: "Canada Corner | Indira Nagar | Nagapur",
+    native_place: "Berhampur, Odisha",
+    marital_status: "you are single currently. you was in a relationship earlier.",
+    food_veg: "simple and home made food is good",
+    food_drink: "ayurvedic drink is the best",
+    weekends: "do intense workout",
+    meeting_people: "Quiet and reserved - I keep to myself | The helper - I like being useful to others",
+    looking_for: "locals who can help | just connect with likeminded spiritual people",
+    passion: "trying out new dishes",
+  };
+  const priv = buildParagraphs(MS).flat().join(" ");
+  const pub = buildPublic(MS);
+
+  test("marital: 'you was' -> 'you were', clauses joined with 'and', no double subject", () => {
+    assert.ok(!/you was/i.test(priv));
+    assert.match(priv, /You're single currently and you were in a relationship earlier\./);
+    assert.ok(!/you're you are|you are you are/i.test(priv));
+  });
+  test("areas: several areas read 'looking at X to stay', not 'planning to stay in'", () => {
+    assert.match(priv, /You're looking at Canada Corner, Indira Nagar and Nagapur to stay\./);
+    assert.ok(!/planning to stay in/i.test(priv));
+  });
+  test("personality: the 'the helper' role chip is not a descriptor", () => {
+    assert.ok(!/the helper/i.test(priv));
+    assert.ok(!/the helper/i.test(pub));
+    assert.match(priv, /You'd describe yourself as quiet and reserved\./);
+  });
+  test("food/drink: typed self-praise tails ('is good', 'is the best') are dropped", () => {
+    assert.ok(!/is good/i.test(priv) && !/is good/i.test(pub));
+    assert.ok(!/is the best/i.test(priv));
+    assert.match(pub, /I eat simple and home made food\./);
+    assert.match(priv, /it's ayurvedic drink\./);
+  });
+  test("leisure: bare verb gets 'to' - 'I like to do intense workout'", () => {
+    assert.match(pub, /On my time off, I like to do intense workout\./);
+  });
+  test("custom looking-for text (spiritual people) survives in both summaries", () => {
+    assert.match(pub, /spiritual people/);
+    assert.match(priv, /spiritual people/);
+  });
+});

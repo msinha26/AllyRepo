@@ -107,9 +107,11 @@ describe("the confirmation screen after a local ask", () => {
     assert.match(CSS, /\.ally-tick \.check \{[\s\S]*?animation: ally-tick-check/);
   });
 
-  test("askAction sends local-directed asks to /ask/sent, Ally-answered ones to /chats", () => {
-    assert.match(ACTIONS, /redirect\(`\/ask\/sent\?id=\$\{encodeURIComponent\(request\.id\)\}`\)/);
-    assert.match(ACTIONS, /if \(request\.needsLocalJudgement \|\| request\.status === "routing"\)/);
+  test("askAction sends every asked question to My Queries /chats (PM 2026-12-25)", () => {
+    const fn = ACTIONS.slice(ACTIONS.indexOf("export async function askAction"));
+    const body = fn.slice(0, fn.indexOf("export async function", 10));
+    assert.match(body, /redirect\("\/chats"\)/);
+    assert.ok(!/redirect\(`\/ask\/sent/.test(body), "no redirect to the old confirmation screen");
   });
 });
 
@@ -132,10 +134,11 @@ describe("My Queries shows one pin per selected area", () => {
 });
 
 describe("PM 2026-12-24: Find Company's Proceed uses the same confirmation screen", () => {
-  test("confirmChatAction redirects to /ask/sent, not the people map", () => {
+  test("confirmChatAction redirects to My Queries /chats, not the people map (PM 2026-12-25)", () => {
     const ACTIONS = read("lib/actions.ts");
     const body = ACTIONS.slice(ACTIONS.indexOf("export async function confirmChatAction"));
-    assert.match(body, /redirect\(`\/ask\/sent\?id=\$\{encodeURIComponent\(request!\.id\)\}`\)/);
+    assert.match(body, /redirect\("\/chats"\)/);
+    assert.ok(!/redirect\(`\/ask\/sent/.test(body), "no redirect to the old confirmation screen");
     assert.doesNotMatch(body.slice(0, body.indexOf("}")), /requests\/\$\{request!\.id\}\/people/);
   });
 

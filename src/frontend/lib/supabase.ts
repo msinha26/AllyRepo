@@ -248,6 +248,37 @@ export async function sbUpsertStrict(
   }
 }
 
+/** Like sbUpsertStrict, but ON CONFLICT DO NOTHING: a row that already
+ *  exists is left untouched (merge would clobber real columns with stub
+ *  values) and a missing row is inserted. For FK-parent stubs - ensuring
+ *  a picks row exists before saved_picks references it - a failure THROWS
+ *  so the caller can retry instead of losing the write (PM 2026-12-25:
+ *  a bookmark pressed on a cold lambda 400'd on picks(id) when the parent
+ *  row had not landed, and the bookmark silently never reached
+ *  saved_picks). */
+export async function sbUpsertIgnoreStrict(
+  table: string,
+  rows: Record<string, unknown>[],
+  onConflict: string
+): Promise<void> {
+  if (!resolved.on || rows.length === 0) return;
+  const res = await fetch(`${URL}/rest/v1/${table}?on_conflict=${encodeURIComponent(onConflict)}`, {
+    method: "POST",
+    headers: {
+      "apikey": KEY,
+      "Authorization": `Bearer ${KEY}`,
+      "Content-Type": "application/json",
+      "Prefer": "resolution=ignore-duplicates,return=minimal",
+    },
+    body: JSON.stringify(rows),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) {
+    const why = await res.text().catch(() => "");
+    throw new Error(`supabase ${table} UPSERT-IGNORE ${res.status}: ${why.slice(0, 200)}`);
+  }
+}
+
 /** Upsert rows on their natural key (on conflict do update). */
 export async function sbUpsert(
   table: string,

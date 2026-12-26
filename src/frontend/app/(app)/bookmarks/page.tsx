@@ -8,7 +8,6 @@
    NO way to add a bookmark from this screen: bookmarks come from curation
    only. */
 
-import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { bookmarkRows, currentUser, myRequests, pickWhyItFits, placeDetail } from "@/lib/store";
 import { cityById } from "@/lib/cities";
@@ -24,7 +23,6 @@ export default async function BookmarksPage() {
 
   return (
     <div className="wrap mid">
-      <Link href="/home" className="back">← Home</Link>
       <div className="page-head">
         <div>
           <h1 className="h1">Bookmarks</h1>

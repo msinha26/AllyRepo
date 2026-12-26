@@ -642,12 +642,13 @@ describe("no deterministic coverage: the AI review is the only skipper", () => {
     /* CHANGED 2026-12-18: the help text was rewritten crisp - type or mic,
        the 10-second wait. 17 -> 16 on 2026-12-20, when the native-place
        starter left this round for a wired question of its own. */
-    assert.match(help, /16 short sentences, one at a time/i, "it says how many lines there are");
-    assert.match(help, /tap the mic and speak it/i, "either input mode is named");
-    assert.match(help, /wait about 10 seconds/i, "the wait for the next sentence is named");
+    assert.match(help, /Answer Ally's questions, one at a time/i, "the PM-approved wording (2026-12-25)");
+    assert.match(help, /To type: Enter your answer, wait about 10 seconds/i, "the typing loop is named");
+    assert.match(help, /To speak:/i, "the speaking loop is named");
+    assert.match(help, /Stop listening/i, "the speaking loop's stop button is named (one static text, PM 2026-12-25)");
     assert.ok(!/chip/i.test(help), "and never points at a control that is gone");
     assert.match(help, /won't ask again/i, "and it promises not to ask twice (the AI review keeps that promise)");
-    assert.match(help, /more correct and detailed/i, "it asks for correct, detailed answers");
+    assert.match(help, /more accurate and detailed/i, "it asks for accurate, detailed answers");
     for (const k of [
       "weekdays", "weekends", "free_time", "hopes", "food_veg", "food_drink", "meeting_people",
       "languages", "marital_status", "occupation", "passion", "moved_reason",
