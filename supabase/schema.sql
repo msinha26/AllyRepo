@@ -384,6 +384,12 @@ create table if not exists search_events (
 );
 create index if not exists search_events_user_idx on search_events (user_id, created_at desc);
 
+-- PM 2026-12-26: the gesture's sequence number, so the restored search scope
+-- keys the home lists exactly as the in-process one did (a shared position
+-- is keyed by seq). Without it a cold lambda restored the area but not the
+-- seq, and homeListId missed the persisted curation -> the rail rebuilt.
+alter table if exists search_events add column if not exists seq integer;
+
 create table if not exists saved_picks (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references users(id),
@@ -574,6 +580,10 @@ create table if not exists plan_steps (
 );
 alter table plan_steps enable row level security;
 
+-- PM 2026-12-26: the done moment is persisted (it was in-memory only, so a
+-- cold lambda lost it and the plan row's dates changed across tab switches).
+alter table if exists plan_steps add column if not exists completed_at timestamptz;
+
 -- KYC submissions, one row per user (the latest submission decides the
 -- state). The document bytes are never stored; the record carries the
 -- document type/size, the name printed on the ID, and the age band only -
@@ -691,3 +701,7 @@ alter table if exists saved_picks add column if not exists place_id text;
 -- match bookmarks to places.
 alter table if exists picks add column if not exists app_key text;
 alter table if exists picks add column if not exists place_id text;
+
+-- PM 2026-12-26: picks persist their source, so a cold lambda's hydrated
+-- curation/bookmark cards show the SAME source popup as the live screen.
+alter table if exists picks add column if not exists source jsonb;

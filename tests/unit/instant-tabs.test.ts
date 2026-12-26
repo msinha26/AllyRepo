@@ -42,7 +42,9 @@ describe("tab-to-tab navigation opens immediately", () => {
     const loadingPath = join(FE, "app", "(app)", "loading.tsx");
     assert.ok(existsSync(loadingPath), "app/(app)/loading.tsx exists");
     const loading = read("app/(app)/loading.tsx");
-    assert.match(loading, /role="status"/);
+    /* PM 2026-12-26: the shell now renders the branded AllyLoader (which
+       carries role="status") - the attached Loader UI. */
+    assert.match(loading, /<AllyLoader/);
     assert.match(loading, /export default function Loading/);
   });
 });

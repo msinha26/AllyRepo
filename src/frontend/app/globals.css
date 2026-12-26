@@ -321,9 +321,13 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .st-btn.btn-slim-dark {
   min-height: 38px;
   height: 38px;
-  background: var(--st-ink);
-  border: 1px solid var(--st-ink);
-  color: #ffffff;
+  /* PM 2026-12-26: --st-ink is scoped under .st (settings) ONLY, so on
+     every other screen (rhythm Edit, profile Edit, bookmark Save) the var
+     was undefined and the button painted white-on-white - INVISIBLE. The
+     fallback is the global black, so the button is always visible. */
+  background: var(--st-ink, var(--accent));
+  border: 1px solid var(--st-ink, var(--accent));
+  color: var(--st-ink-ink, #ffffff);
 }
 .btn-slim-dark:hover,
 .btn.btn-slim-dark:hover,
@@ -1551,6 +1555,49 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .fc-ask:disabled { background: var(--fc-rest); opacity: .55; cursor: not-allowed; }
 
 /* ===========================================================================
+   PM 2026-12-26: the loading screen, exactly like the attached Loader UI.
+   The wordmark's "ll" is two rounded bars that bounce; prefers-reduced-motion
+   stills them, as in the reference HTML.
+   =========================================================================== */
+.ally-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: #fbfafb;
+  font-family: var(--font-body);
+  text-align: center;
+  color: #4a1228;
+}
+.ally-loader-logo {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 72px;
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ally-loader-bar {
+  display: inline-block;
+  width: 14px;
+  border-radius: 7px;
+  animation: ally-loader-b 1.2s ease-in-out infinite;
+}
+.ally-loader-bar-2 { animation-delay: 0.2s; }
+@keyframes ally-loader-b {
+  50% { transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ally-loader-bar { animation: none; }
+}
+.ally-loader-h { margin: 0; font-size: 24px; font-weight: 700; }
+.ally-loader-p { margin: 0; font-size: 16px; line-height: 1.5; color: #5d5560; }
+
+/* ===========================================================================
    S15 - Settings, the .st- scope (PM 2026-12-21).
 
    Two reference mockups - 18323786436708352 (how others see you, KYC, how
@@ -2017,4 +2064,3 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   line-height: 18px;
   color: var(--st-ink);
 }
-

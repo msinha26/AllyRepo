@@ -35,7 +35,7 @@ export function setPlaceAskFetcherForTests(f: typeof fetch | null): void {
 
 export type PlaceAskVerdict =
   | { ok: true; read: boolean }
-  | { ok: false; read: true; reason: "inappropriate" | "offtopic"; message: string };
+  | { ok: false; read: true; reason: "inappropriate" | "offtopic" | "garbage"; message: string };
 
 export async function vetPlaceAskWithAI(
   place: string,
@@ -80,6 +80,15 @@ export async function vetPlaceAskWithAI(
       return {
         ok: false, read: true, reason: "inappropriate",
         message: `I am sorry but questions pertains to ${category}. Pls ask another question.`,
+      };
+    }
+    if (parsed.reason === "garbage") {
+      /* PM 2026-12-26: unintelligible text ("QQQEQ") is NOT profanity - the
+         person gets told Ally could not understand and must re-type, instead
+         of being accused of profanity. */
+      return {
+        ok: false, read: true, reason: "garbage",
+        message: "Sorry, I could not understand what you typed. Please re-type your question again.",
       };
     }
     return {

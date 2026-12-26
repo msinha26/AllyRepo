@@ -18,12 +18,12 @@ describe("home route loading screen (post-onboarding)", () => {
   test("sub text: 'We're putting together your personalised curation from what you told us.'", () => {
     assert.ok(LOADING.includes("We’re putting together your personalised curation from what you told us."));
   });
-  test("both lines use the app body font (var(--font-body))", () => {
-    const uses = LOADING.match(/fontFamily:\s*"var\(--font-body\)"/g) ?? [];
-    assert.ok(uses.length >= 2, `expected fontFamily on container and both lines, got ${uses.length}`);
-  });
-  test("announces itself as a status for assistive tech", () => {
-    assert.match(LOADING, /role="status"/);
+  test("PM 2026-12-26: the loader is the branded AllyLoader (sans, like the attached UI)", () => {
+    const LOADER = readFileSync(join(FE, "components", "AllyLoader.tsx"), "utf8");
+    assert.match(LOADING, /<AllyLoader/);
+    assert.match(LOADER, /role="status"/);
+    const CSS = readFileSync(join(FE, "app", "globals.css"), "utf8");
+    assert.match(CSS, /\.ally-loader \{[\s\S]*?font-family: var\(--font-body\);/);
   });
 });
 

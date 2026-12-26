@@ -905,6 +905,7 @@ export async function fetchRequestsForUserStrict(userId: string): Promise<DbRequ
 
 export interface DbPick {
   id: string; requestId: string; rank: number; name: string; reason: string; placeId: string | null;
+  source: unknown;
 }
 
 /** The persisted picks of the given requests, for cold-lambda hydration of
@@ -916,7 +917,7 @@ export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Pro
   if (requestAppKeys.length === 0) return [];
   const rows = await sbSelectStrict(
     "picks",
-    `select=app_key,request_id,rank,name,reason,place_id` +
+    `select=app_key,request_id,rank,name,reason,place_id,source` +
     `&request_id=in.(${requestAppKeys.map((k) => `"${mirrorUuid(k)}"`).join(",")})&order=rank.asc`,
   );
   return rows.map((r) => ({
@@ -926,6 +927,7 @@ export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Pro
     name: String(r.name ?? ""),
     reason: String(r.reason ?? ""),
     placeId: typeof r.place_id === "string" ? r.place_id : null,
+    source: parseJsonish(r.source) ?? null,
   })).filter((r) => r.id !== "");
 }
 
@@ -1225,6 +1227,7 @@ export async function fetchAccountByIdStrict(id: string): Promise<AccountRow | n
  *  trace reads "user logged in, then searched this area". */
 export async function persistSearchEvent(
   userId: string, origin: string, areaId: string | null, landmark: string | null, at: string,
+  seq?: number | null,
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbInsert("search_events", [{
@@ -1232,8 +1235,34 @@ export async function persistSearchEvent(
     origin,
     area_id: areaId,
     landmark,
+    seq: seq ?? null,
     created_at: at,
   }]);
+}
+
+export interface DbSearchEvent {
+  origin: string; areaId: string | null; landmark: string | null; seq: number | null;
+}
+
+/** The person's LATEST "where" gesture, for cold-lambda hydration of the
+ *  search scope (PM 2026-12-26): without it searchAreaId() fell back to the
+ *  home area on a fresh lambda, homeListId missed the persisted curation
+ *  request, and the home rail rebuilt into a DIFFERENT list than the one
+ *  the person had just seen. Strict read with retries, degrading to null. */
+export async function fetchLatestSearchEventStrict(userId: string): Promise<DbSearchEvent | null> {
+  if (!supabaseOn()) return null;
+  const rows = await sbSelectStrict(
+    "search_events",
+    `select=origin,area_id,landmark,seq&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc&limit=1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    origin: String(r.origin ?? "cleared"),
+    areaId: r.area_id == null ? null : String(r.area_id),
+    landmark: r.landmark == null ? null : String(r.landmark),
+    seq: r.seq == null ? null : Number(r.seq),
+  };
 }
 
 /** PM 2026-12-16 (constitutional audit): the CURATION that was displayed is
@@ -1241,7 +1270,7 @@ export async function persistSearchEvent(
  *  was the curation which was displayed" before any like/dislike on it. */
 export async function persistCuration(
   req: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
-  picks: Array<{ id: string; rank: number; name: string; reason: string; placeId?: string | null }>,
+  picks: Array<{ id: string; rank: number; name: string; reason: string; placeId?: string | null; source?: unknown }>,
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsert("requests", [requestRow(req)], "id");
@@ -1254,6 +1283,7 @@ export async function persistCuration(
       id: mirrorUuid(p.id),
       app_key: p.id,
       place_id: p.placeId ?? null,
+      source: p.source ? JSON.stringify(p.source) : null,
       request_id: mirrorUuid(req.id),
       rank: p.rank,
       name: p.name,
@@ -1764,13 +1794,19 @@ export async function persistPlanStep(s: {
   id: string; userId: string; contentItemId: string; group: string; position: number;
   status: string; reorderNote: string | null; customTitle?: string | null;
   renamedTitle?: string | null; targetDate?: string | null; removedAt?: string | null; createdAt?: string;
+  completedAt?: string | null;
 }): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsert("plan_steps", [{
     id: s.id, user_id: mirrorUuid(s.userId), content_item_id: s.contentItemId,
     grp: s.group, position: s.position, status: s.status, reorder_note: s.reorderNote,
     custom_title: s.customTitle ?? null, renamed_title: s.renamedTitle ?? null,
-    target_date: s.targetDate, removed_at: s.removedAt ?? null, created_at: s.createdAt ?? new Date().toISOString(),
+    target_date: s.targetDate, removed_at: s.removedAt ?? null,
+    /* PM 2026-12-26: the done moment is persisted too - without it a cold
+       lambda lost completedAt and the row's dates changed across tab
+       switches (the "by" date appeared to change to the done date). */
+    completed_at: s.completedAt ?? null,
+    created_at: s.createdAt ?? new Date().toISOString(),
   }], "id");
 }
 
@@ -1789,7 +1825,7 @@ export async function fetchRhythmSlots(userId: string): Promise<{
 export async function fetchPlanSteps(userId: string): Promise<{
   id: string; userId: string; contentItemId: string; group: string; position: number;
   status: string; reorderNote: string | null; customTitle: string | null; renamedTitle: string | null;
-  targetDate: string | null; removedAt: string | null; createdAt: string;
+  targetDate: string | null; removedAt: string | null; createdAt: string; completedAt: string | null;
 }[]> {
   const rows = await sbSelect("plan_steps", `select=*&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`);
   return rows.map((r) => ({
@@ -1801,6 +1837,7 @@ export async function fetchPlanSteps(userId: string): Promise<{
     targetDate: r.target_date == null ? null : String(r.target_date),
     removedAt: r.removed_at == null ? null : String(r.removed_at),
     createdAt: String(r.created_at),
+    completedAt: r.completed_at == null ? null : String(r.completed_at),
   }));
 }
 

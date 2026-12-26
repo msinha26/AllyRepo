@@ -90,7 +90,9 @@ export async function GET(request: Request) {
      is no mail server, so - exactly like email sign-up - the Google-verified
      address is confirmed straight away and the person lands on /onboarding;
      the email-link screen is bypassed. Development keeps /signup/sent. */
-  const created = auth.createAccount({ email: identity.email, via: "google" });
+  /* PM 2026-12-26: carry the id_token's name claim so the account's display
+     name - and the onboarding name box - start from the person's real name. */
+  const created = auth.createAccount({ email: identity.email, via: "google", name: identity.name });
   if ("error" in created) {
     /* createAccount can only refuse what verifyIdToken already excluded. */
     return fail("stage=create");

@@ -79,12 +79,17 @@ describe("one entry per activity (PM 2026-12-08)", () => {
     assert.ok(!/Remove from calendar/.test(PAGE));
   });
 
-  test("the add forms say Cancel and Add to Rhythm", () => {
+  test("the add forms say Cancel (black) and Add (white)", () => {
     /* PM 2026-12-08: landing from the curation card opens the form with a
-       default slot selected and exactly two buttons. */
-    assert.match(ADDSLOT, />\s*Add to Rhythm\s*<\/button>/);
+       default slot selected and exactly two buttons. PM 2026-12-26: Cancel
+       is the black .btn, the submit is the white .btn2 labelled "Add". */
+    assert.match(ADDSLOT, />\s*Add\s*<\/button>/);
+    assert.match(ADDSLOT, /className="btn"[\s\S]*?>Cancel<\/button>/);
+    assert.match(ADDSLOT, /type="submit" className="btn2"[^>]*>Add</);
     assert.match(ADDSLOT, /startOpen/);
-    assert.match(ADDANYTHING, />\s*Add to Rhythm\s*<\/button>/);
+    assert.match(ADDANYTHING, />\s*Add\s*<\/button>/);
+    assert.match(ADDANYTHING, /className="btn"[\s\S]*?>\s*Cancel\s*<\/button>/);
+    assert.match(ADDANYTHING, /type="submit" className="btn2"[^>]*>Add</);
   });
 });
 
@@ -111,5 +116,27 @@ describe("an edit resets the calendar label, honestly (PM 2026-12-08)", () => {
     store.updateSlot(slot.id, { weekday: 5, startTime: "16:00", endTime: "18:00" });
     const after = store.rhythm().find((s) => s.id === slot.id)!;
     assert.equal(after.calendarEventId, "real-gcal-id");
+  });
+});
+
+describe("PM 2026-12-26: Edit is always visible beside Delete on a rhythm slot", () => {
+  test("btn-slim-dark has a global fallback so it is never white-on-white", () => {
+    const CSS = F("app", "globals.css");
+    const block = CSS.slice(CSS.indexOf(".btn-slim-dark,"));
+    assert.match(block, /background: var\(--st-ink, var\(--accent\)\);/);
+    assert.match(block, /border: 1px solid var\(--st-ink, var\(--accent\)\);/);
+    assert.ok(!/background: var\(--st-ink\);/.test(block.slice(0, block.indexOf("}"))));
+  });
+  test("SlotCard renders Edit and Delete together in the one entry", () => {
+    assert.match(CARD, /btn-slim-dark[\s\S]*?>\s*Edit\s*<\/button>/);
+    assert.match(CARD, /removeSlotAction[\s\S]*?>\s*Delete\s*<\/button>/);
+  });
+});
+
+describe("PM 2026-12-26: after adding, the Add-more panel collapses to its button", () => {
+  test("AddAnything wraps addSlotAction and closes the form after the add", () => {
+    const A = F("app", "(app)", "rhythm", "AddAnything.tsx");
+    assert.match(A, /const submit = async \(fd: FormData\) => \{\s*await addSlotAction\(fd\);\s*setOpen\(false\);\s*\};/);
+    assert.match(A, /<form action=\{submit\}/);
   });
 });

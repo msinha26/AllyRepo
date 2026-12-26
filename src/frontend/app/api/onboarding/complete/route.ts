@@ -149,6 +149,30 @@ export async function POST(request: NextRequest) {
   if (!marked)
     console.error("[onboarding/complete] confirmed_at strict write failed 3x:",
       markError instanceof Error ? markError.message : markError);
+  /* PM 2026-12-26: the APPROVED public summary is written STRICTLY and awaited
+     too - the mirror alone can lose it to a freeze, and then Settings'
+     "How others see you" is empty on the next lambda even though the person
+     approved the AI summary on the review screen. */
+  {
+    const summaryPublicNow = currentUser().publicSummary.summary ?? "";
+    if (summaryPublicNow) {
+      const { persistPublicSummary } = await import("@/lib/persist");
+      let done = false;
+      let err: unknown = null;
+      for (let attempt = 0; attempt < 3 && !done; attempt++) {
+        try {
+          await persistPublicSummary(currentUser().id, summaryPublicNow, currentUser().publicSummary.visible);
+          done = true;
+        } catch (e) {
+          err = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      if (!done)
+        console.error("[onboarding/complete] public summary strict write failed 3x:",
+          err instanceof Error ? err.message : err);
+    }
+  }
   /* PM 2026-12-26: "Looks right" is the one moment the home loading message
      is wanted - landing on Home right after completing onboarding. A short-
      lived cookie marks the arrival; app/(app)/home/loading.tsx shows the

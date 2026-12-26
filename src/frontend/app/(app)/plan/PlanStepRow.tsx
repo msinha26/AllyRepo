@@ -1,8 +1,7 @@
 "use client";
 
 import { useOptimistic, useRef, useState, useTransition } from "react";
-import { planDeleteStepAction, planMoveStepAction, planRenameStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
-import { stamp } from "@/lib/when";
+import { planDeleteStepAction, planMoveStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
 
 export interface Step {
   id: string;
@@ -35,10 +34,15 @@ const STATUS_TEXT: Record<Step["status"], string> = {
   not_relevant: "Skipped",
 };
 
-/** "14 Dec" - short, because it sits beside the status on one line. */
+/* PM 2026-12-26: "9 Jun 2026" - the YEAR is always shown, and every date on
+   the plan spells the same "Day Month Year" (the "by" date included). */
+const FMT_DMY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata",
+});
 function dayMonth(iso: string): string {
-  const d = stamp(`${iso}T09:00:00+05:30`);
-  return d.split(",")[0] ?? iso;
+  const d = new Date(`${iso}T09:00:00+05:30`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return FMT_DMY.format(d);
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -195,8 +199,11 @@ export function PlanStepRow({ step }: { step: Step }) {
             {open && !isDone ? (
               <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
                 <span aria-hidden="true" style={{ color: "var(--ink-muted)", fontSize: 14 }}>→</span>
+              {/* PM 2026-12-26: Enter in the title submits the card's ONE
+                  save form, so the name AND the date save together -
+                  a todo that is not done must always be editable. */}
               <input
-                form={`rename-${step.id}`}
+                form={`save-${step.id}`}
                 id={`title-${step.id}`}
                 name="title"
                 defaultValue={step.title}
@@ -262,7 +269,10 @@ export function PlanStepRow({ step }: { step: Step }) {
                 person wants it done by, and when it was slid done. */}
             <span style={{ fontSize: 11, color: "var(--ink-muted)" }}>
               Added {dayMonth(addedOn)}
-              {step.targetDate && !isDone && <> · by {dayMonth(step.targetDate)}</>}
+              {/* PM 2026-12-26: the "by" date stays on the row even once
+                  done - switching to the Done tab and back must never make
+                  it read as the done date. */}
+              {step.targetDate && <> · by {dayMonth(step.targetDate)}</>}
               {isDone && step.completedAt && <> · done {dayMonth(step.completedAt.slice(0, 10))}</>}
             </span>
             {/* PM 2026-12-17: the "done is final" sentence is REMOVED from the
@@ -351,11 +361,6 @@ export function PlanStepRow({ step }: { step: Step }) {
         </form>
       </div>
 
-      {/* The inline title editor submits this form (via its form attribute). */}
-      <form id={`rename-${step.id}`} action={planRenameStepAction} style={{ display: "none" }}>
-        <input type="hidden" name="stepId" value={step.id} />
-      </form>
-
       {open && (
         <div style={{ padding: "0 14px 14px", display: "flex", flexDirection: "column", gap: 10, fontSize: 13, lineHeight: 1.6 }}>
           <span>{step.bodyMd}</span>
@@ -405,6 +410,7 @@ export function PlanStepRow({ step }: { step: Step }) {
             </span>
           ) : (
           <form
+            id={`save-${step.id}`}
             action={planTargetDateAction}
             style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}
             onSubmit={(e) => {

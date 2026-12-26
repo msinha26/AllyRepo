@@ -261,9 +261,9 @@ describe("PM 2026-12-24: lanterns are earned, never seeded; reports shows the ac
     assert.ok(!/<RhythmProgress/.test(REP.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")), "the strip card is gone");
   });
 
-  test("the add button reads 'Add to Rhythm' - no 'Rythm' label is user-facing", () => {
+  test("the add button reads 'Add' - no 'Rythm' label is user-facing", () => {
     const A = F("app", "(app)", "rhythm", "AddAnything.tsx").replace(/\/\*[\s\S]*?\*\//g, "");
-    assert.match(A, /"Add to Rhythm"/);
+    assert.match(A, /existing\.length === 0 \? "Add" : "Add more"/);
     assert.ok(!/"Add to Rythm"/.test(A), "no misspelled label in code (comments excepted)");
   });
 });

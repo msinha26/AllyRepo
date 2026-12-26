@@ -153,13 +153,15 @@ test("the toggle's message says done cannot be reset to undone (PM 2026-12-17)",
 
 test("the task name is edited inline in the row - cursor at the end, Enter saves, no separate rename box (PM 2026-12-17)", () => {
   const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(body, /\{open && !isDone \? \([\s\S]*?<input\s*form=\{`rename-\$\{step\.id\}`\}/,
+  /* PM 2026-12-26: the inline input submits the card's one save form, so
+     Enter saves name AND date together. */
+  assert.match(body, /\{open && !isDone \? \([\s\S]*?<input\s*form=\{`save-\$\{step\.id\}`\}/,
     "the title becomes an input when the row is open and NOT done");
   assert.match(body, /ref=\{\(el\) => \{[\s\S]*?el\.focus\(\);[\s\S]*?el\.setSelectionRange\(el\.value\.length, el\.value\.length\);/,
     "focus + cursor AFTER the last character set in the ref callback");
   assert.ok(!/autoFocus/.test(body), "autoFocus alone left the cursor at the start");
   assert.match(body, /if \(e\.key === "Enter"\)[\s\S]*?requestSubmit\(\)/, "Enter saves");
-  assert.match(body, /<form id=\{`rename-\$\{step\.id\}`\} action=\{planRenameStepAction\}/);
+  assert.match(body, /<form\s+id=\{`save-\$\{step\.id\}`\}\s+action=\{planTargetDateAction\}/, "the one save form carries name+date");
   assert.ok(!/Rename this item/.test(body), "the separate rename textbox is gone");
   assert.match(body, /<span aria-hidden="true" style=\{\{ color: "var\(--ink-muted\)", fontSize: 14 \}}>→<\/span>/,
     "the open title input leads with the reference card's arrow glyph");
