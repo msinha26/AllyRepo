@@ -149,5 +149,12 @@ export async function POST(request: NextRequest) {
   if (!marked)
     console.error("[onboarding/complete] confirmed_at strict write failed 3x:",
       markError instanceof Error ? markError.message : markError);
-  return NextResponse.json({ ok: true });
+  /* PM 2026-12-26: "Looks right" is the one moment the home loading message
+     is wanted - landing on Home right after completing onboarding. A short-
+     lived cookie marks the arrival; app/(app)/home/loading.tsx shows the
+     "Give us a moment" message ONLY while that cookie is present, and the
+     home page clears it, so every later visit loads silently. */
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set("ally-just-onboarded", "1", { maxAge: 120, path: "/", sameSite: "lax" });
+  return res;
 }

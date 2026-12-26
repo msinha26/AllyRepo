@@ -749,6 +749,9 @@ async function callMistral(
                       .map((c) => `  "${c.seed.trim()}..." -> ${c.key}`).join("\n")
                   + "\n\n"
                 : "") +
+              (questionKey === "about_you"
+                ? ""
+                : "The answer below is the stored value for this question. For a multi/choice question it is picks joined by \" | \"; anything in it that is not a known option is text the person TYPED under \"Other\" - read that typed part as free text for ALL fields (PM 2026-12-25).\n\n") +
               `The person's answer:\n"""${answer.slice(0, 8000)}"""`,
           },
         ],

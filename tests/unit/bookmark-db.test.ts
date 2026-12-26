@@ -40,7 +40,7 @@ test("saved_picks carries the app's own pick id and the click's date-time", () =
 test("the bookmark screen reads bookmarks FROM the database, latest first", () => {
   assert.match(PERSIST, /export async function fetchSavedPicksFromDb\(userId: string\)/);
   assert.match(PERSIST, /sbSelect\(\s*"saved_picks",[\s\S]*?user_id=eq\.\$\{mirrorUuid\(userId\)\}[\s\S]*?order=created_at\.desc/);
-  assert.match(PERSIST, /select=created_at,app_key,picks\(name,reason\)/, "name joined through picks");
+  assert.match(PERSIST, /select=created_at,app_key,place_id,picks\(name,reason\)/, "name joined through picks, place_id read too");
   /* the page itself goes through the store merge, which fetches the DB */
   assert.match(PAGE, /await bookmarkRows\(\)/, "the bookmarks page awaits bookmarkRows()");
   assert.match(STORE, /export async function bookmarkRows\(\): Promise<BookmarkRow\[\]>/);
@@ -101,4 +101,10 @@ test("bookmarks never show a raw pick id as the name; the unsave control reads S
   assert.ok(!page.includes("Remove the bookmark"), "no remove wording");
   assert.match(page, /title="Save"/);
   assert.match(page, /aria-label=\{`Save \$\{item\.name\}`\}/);
+});
+
+test("PM 2026-12-25: the bookmarks tab carries no Home back arrow (it is a tab, like Home)", () => {
+  const bare = PAGE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  assert.ok(!/className="back"/.test(bare), "no back link on the bookmarks page");
+  assert.ok(!/← Home/.test(bare), "no ← Home link on the bookmarks page");
 });

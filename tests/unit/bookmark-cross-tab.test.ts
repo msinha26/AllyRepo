@@ -1,0 +1,99 @@
+/* PM 2026-12-25 (constitutional: cross-tab switching must never lose data):
+   a bookmark pressed after returning to Home on a cold lambda never reached
+   saved_picks - the upsert 400'd on the picks(id) FK when the parent row had
+   not landed, and the bookmark ledger was never hydrated on a cold lambda,
+   so the icon and the bookmark screen disagreed across tabs.
+   Also pinned: the bookmark note has a Save option and collapses after saving,
+   and the bookmark-page icon unbookmarks (DB row deleted, stays unbookmarked).
+   Run: node --test tests/unit/bookmark-cross-tab.test.ts */
+
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+
+const SUPABASE = read("src/frontend/lib/supabase.ts");
+const PERSIST = read("src/frontend/lib/persist.ts");
+const STORE = read("src/frontend/lib/store.ts");
+const ACTIONS = read("src/frontend/lib/actions.ts");
+const NOTE = read("src/frontend/app/(app)/bookmarks/BookmarkNote.tsx");
+const LIST = read("src/frontend/app/(app)/bookmarks/BookmarksList.tsx");
+
+describe("FK parents are ensured before the saved_picks write", () => {
+  test("sbUpsertIgnoreStrict exists: ON CONFLICT DO NOTHING and throws on failure", () => {
+    assert.match(SUPABASE, /export async function sbUpsertIgnoreStrict\(/);
+    const fn = SUPABASE.slice(SUPABASE.indexOf("export async function sbUpsertIgnoreStrict"));
+    assert.match(fn, /resolution=ignore-duplicates/);
+    assert.match(fn, /if \(!res\.ok\) \{[\s\S]*?throw new Error/);
+  });
+  test("persist.ensureBookmarkParentsStrict upserts users/requests/picks with ignore-duplicates", () => {
+    const fn = PERSIST.slice(PERSIST.indexOf("export async function ensureBookmarkParentsStrict"));
+    assert.match(fn, /sbUpsertIgnoreStrict\("users"/);
+    assert.match(fn, /sbUpsertIgnoreStrict\("requests"/);
+    assert.match(fn, /sbUpsertIgnoreStrict\("picks"/);
+    assert.match(fn, /requestIdOfPick\(pickId\)/);
+  });
+  test("feedbackAction ensures parents BEFORE the saved_picks strict upsert, and waits 8s on the mirror", () => {
+    const branch = ACTIONS.slice(ACTIONS.indexOf('if (action === "save" || action === "unsave")'));
+    assert.match(ACTIONS, /await persist\.mirrorIdle\(8_000\)/);
+    assert.ok(
+      branch.indexOf("await ensureBookmarkParentsStrict(") > -1
+      && branch.indexOf("await ensureBookmarkParentsStrict(") < branch.indexOf("await persistSavedPickRowStrict("),
+      "ensureBookmarkParentsStrict must run before persistSavedPickRowStrict",
+    );
+  });
+});
+
+describe("cold-lambda hydration restores the bookmark ledger", () => {
+  const hyd = STORE.slice(STORE.indexOf("export async function hydrateUserContent"));
+  test("hydrateUserContent reads saved_picks strictly (retried)", () => {
+    assert.match(hyd, /persist\.fetchSavedPicksFromDbStrict\(userId\)/);
+  });
+  test("saved_picks rows merge into savedPickIds + savedSnapshots + a save feedback row", () => {
+    assert.match(hyd, /d\.savedPickIds\.push\(row\.pickId\)/);
+    assert.match(hyd, /d\.savedSnapshots\.push\(\{ pickId: row\.pickId/);
+    assert.match(hyd, /action: "save"/);
+  });
+  test("an in-process unsave is never revived by the database row", () => {
+    assert.match(hyd, /if \(newest && newest\.action === "unsave"\) continue;/);
+  });
+});
+
+describe("bookmark screen UI contract", () => {
+  test("the note textbox has a Save button and collapses after a successful save", () => {
+    assert.match(NOTE, /<button type="submit"[^>]*>\s*Save\s*<\/button>/);
+    assert.match(NOTE, /if \(saved === "saved"\) setOpen\(false\)/);
+    assert.match(NOTE, /onClick=\{\(\) => setOpen\(\(v\) => !v\)\}/);
+  });
+  test("the bookmark icon in the bookmark list posts unsave with the pick id", () => {
+    assert.match(LIST, /name="action" value="unsave"/);
+    assert.match(LIST, /name="pickId" value=\{item\.pickId\}/);
+    assert.match(LIST, /name="back" value="\/bookmarks"/);
+  });
+});
+
+describe("PM 2026-12-26: saved_picks carries place_id so cold-lambda matching works by PLACE", () => {
+  const SCHEMA2 = read("supabase/schema.sql");
+  const PERSIST2 = read("src/frontend/lib/persist.ts");
+  const STORE2 = read("src/frontend/lib/store.ts");
+  const ACTIONS2 = read("src/frontend/lib/actions.ts");
+  test("schema adds saved_picks.place_id", () => {
+    assert.ok(SCHEMA2.includes("saved_picks add column if not exists place_id text"));
+  });
+  test("the strict write stores place_id and the strict read returns it", () => {
+    assert.match(PERSIST2, /place_id: placeId \?\? null/);
+    assert.match(PERSIST2, /select=created_at,app_key,place_id,picks\(name,reason\)/);
+    assert.match(PERSIST2, /placeId: typeof r\.place_id === "string" \? r\.place_id : null/);
+  });
+  test("feedbackAction passes the pick's placeId into the saved_picks row", () => {
+    assert.match(ACTIONS2, /persistSavedPickRowStrict\(me\.id, pickId, at, pk\?\.placeId \?\? null\)/);
+  });
+  test("hydration keeps the place id on snapshots, feedback rows and merged bookmark rows", () => {
+    assert.match(STORE2, /savedSnapshots\.push\(\{ pickId: row\.pickId, placeId: row\.placeId \?\? null/);
+    assert.match(STORE2, /action: "save", reason: null, at: row\.at \}\)/);
+    assert.match(STORE2, /placeId: existing\?\.placeId \?\? d\.placeId \?\? null/);
+  });
+});

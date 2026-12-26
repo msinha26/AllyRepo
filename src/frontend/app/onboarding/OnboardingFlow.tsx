@@ -24,7 +24,7 @@ import { Logo } from "@/components/Logo";
    STT backend did. */
 import { MicButton } from "@/components/MicButton";
 import {
-  ABOUT_YOU_HELP_SPOKEN, guidedAnsweredCount,
+  guidedAnsweredCount,
   GROUP_LABEL, MOVE_FROM_STATES, MOVE_FROM_STATES_ONLY, MOVE_FROM_UNION_TERRITORIES,
   MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
   applicableFor, citiesInState, cityOfPlace, pinnedMandatory, questionByKey, samePlaceCity, screenFlow, storedAsOption,
@@ -1642,7 +1642,7 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
                   onboarding cards is subtext, so every one of them is
                   now clearly visible: 14px, half-bold, in the darker
                   --ink-soft ink instead of the faint --ink-muted gray. */}
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)", textAlign: "justify", fontFamily: "var(--font-body)" }}>
                 {followUp.fu.help}
               </p>
               {retry && (
@@ -1708,7 +1708,7 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
                   {pairQ.prompt}
                 </label>
                 {pairQ.help && (
-                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>
+                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)", textAlign: "justify", fontFamily: "var(--font-body)" }}>
                     {pairQ.help}
                   </p>
                 )}
@@ -1735,21 +1735,29 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
                 From what you told Ally earlier - change it, or add more.
               </p>
             )}
-            {/* The spoken round's own instructions, for somebody who
-                tapped "Speak instead" (PM 2026-12-21). Every other
-                question, and this one until they do, keeps q.help. */}
+            {/* PM 2026-12-25: ONE static instruction for the about_you
+                round, whether the person types or speaks - no variant
+                after "Speak instead" anymore. */}
             {(() => {
-              const help = q.key === "about_you" && spoken ? ABOUT_YOU_HELP_SPOKEN : q.help;
+              const help = q.help;
+              /* PM 2026-12-25: the help line uses the app-wide family
+                 (Tinos via --font-body), is JUSTIFIED, and spans the full
+                 width of the card - the same width as the "Tell me about
+                 yourself" textbox container below it. */
               return help && (
               q.privateNote ? (
                 <span
                   className="pill pill-neutral"
-                  style={{ fontSize: 12, padding: "8px 12px", lineHeight: 1.45, whiteSpace: "normal", display: "block" }}
+                  style={{ fontSize: 12, padding: "8px 12px", lineHeight: 1.45, whiteSpace: "pre-line", display: "block", textAlign: "justify", fontFamily: "var(--font-body)" }}
                 >
                   {help}
                 </span>
               ) : (
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}
+                <p style={{
+                  margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500,
+                  color: "var(--ink-soft)", whiteSpace: "pre-line",
+                  fontFamily: "var(--font-body)", textAlign: "justify", width: "100%",
+                }}
                    aria-live="polite">{help}</p>
               )
             );

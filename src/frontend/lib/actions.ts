@@ -289,9 +289,12 @@ export async function askAction(formData: FormData) {
      appears on top with its area pins, posted date-time and the reply
      thread. A question Ally answered itself still goes straight to
      /chats (PM 2026-12-18: the /ask/[id] result screen stays retired). */
-  if (request.needsLocalJudgement || request.status === "routing") {
-    redirect(`/ask/sent?id=${encodeURIComponent(request.id)}`);
-  }
+  /* PM 2026-12-25: every asked question - whether it went TO LOCALS
+     (housing, company, ask-locals) or Ally answered itself - lands on the
+     MY QUERIES main page (/chats) with the question on top and its
+     area/preference pins below it, not on a separate confirmation screen.
+     The requests row is hydrated on any lambda (strict write above +
+     cold-lambda read), so the list shows it immediately. */
   redirect("/chats");
 }
 
@@ -551,20 +554,38 @@ export async function feedbackAction(formData: FormData) {
      response is sent, losing the queued writes - so a bookmark/like pressed
      on a cold lambda never reached saved_picks/pick_feedback. Wait for the
      queue before answering (2026-12-24). */
-  await persist.mirrorIdle();
+  await persist.mirrorIdle(8_000);
   /* PM 2026-12-24: the saved_picks row itself is then written STRICTLY and
      awaited (retried) - a bookmark whose row was lost to a freeze made the
      curation vanish from the bookmark screen on the next lambda. Unsaving
      deletes the row the same way. */
   if (action === "save" || action === "unsave") {
-    const { persistSavedPickRowStrict, deleteSavedPickRowStrict } = persist;
+    const { persistSavedPickRowStrict, deleteSavedPickRowStrict, ensureBookmarkParentsStrict } = persist;
     const at = new Date().toISOString();
+    /* PM 2026-12-25: on a cold lambda the in-process request list is empty,
+       so resolve the pick's request id positionally; the parent rows are
+       ensured with ON CONFLICT DO NOTHING before the saved_picks upsert,
+       whose picks(id) foreign key otherwise 400s when the curation mirror has
+       not landed yet - and the bookmark was silently lost. */
+    const me = store.currentUser();
+    const pk = store.myRequests().flatMap((r) => r.picks).find((p2) => p2.id === pickId) ?? null;
+    const owning = pk
+      ? store.myRequests().find((r) => r.picks.some((x) => x.id === pk.id)) ?? null
+      : null;
     let done = false;
     let err: unknown = null;
     for (let attempt = 0; attempt < 3 && !done; attempt++) {
       try {
-        if (action === "save") await persistSavedPickRowStrict(store.currentUser().id, pickId, at);
-        else await deleteSavedPickRowStrict(store.currentUser().id, pickId);
+        if (action === "save") {
+          await ensureBookmarkParentsStrict(
+            me.id, me.email, me.displayName, pickId,
+            pk ? { requestId: owning?.id ?? "", rank: pk.rank, name: pk.name, reason: pk.reason } : null,
+            owning,
+          );
+          await persistSavedPickRowStrict(me.id, pickId, at, pk?.placeId ?? null);
+        } else {
+          await deleteSavedPickRowStrict(me.id, pickId);
+        }
         done = true;
       } catch (e) {
         err = e;
@@ -1126,7 +1147,10 @@ export async function confirmChatAction(formData: FormData) {
     if (!ok) console.error("confirmChatAction: requests strict write failed 3x:", err instanceof Error ? err.message : err);
   }
   revalidatePath("/chats");
-  redirect(`/ask/sent?id=${encodeURIComponent(request!.id)}`);
+  /* PM 2026-12-25: after "Yes, I agree" the person lands on the MY QUERIES
+     main page - /chats - with the query listed and the selected preferences
+     (area, gender, #interests) as pins below the question. */
+  redirect("/chats");
 }
 
 /** Home-page chatbot: one exchange. Vetted and answered in the store. */

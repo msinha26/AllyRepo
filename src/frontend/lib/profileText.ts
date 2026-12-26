@@ -227,7 +227,14 @@ function toYouWords(t: string): string {
     .replace(/\bmy\b/gi, "your")
     .replace(/\bme\b/gi, "you")
     .replace(/\bI\b/g, "you")
-    .replace(/\bI\b/gi, "you");
+    .replace(/\bI\b/gi, "you")
+    /* PM profile report: "you was in a relationship earlier" and the
+       double subject "you're you are single" came from the person's own
+       typed words echoed back - correct the verb and collapse the
+       duplicate subject. */
+    .replace(/\byou was\b/gi, "you were")
+    .replace(/\byou're you are\b/gi, "you're")
+    .replace(/\byou are you are\b/gi, "you're");
   /* "With new people, you am…" - the am/is belonged to the "I" that
      became "you". */
   return revoiced.replace(/\byou (?:am|is)\b/gi, "you are");
@@ -302,6 +309,20 @@ export function revoiceAboutYou(text: string): string {
     .trim();
 }
 
+/* PM profile report: "You are in you are single currently. you was in a
+   relationship earlier." - the marital answer carries two clauses and
+   they read as one run-on sentence. Say them as one: "You're single
+   currently and you were in a relationship earlier." */
+function maritalLine(v: string): string {
+  const t = lc(toYouWords(v))
+    .replace(/\byou was\b/gi, "you were")
+    .replace(/\. (you (?:are|were)\b.*)$/i, " and $1");
+  const out = `You're ${t}.`
+    .replace(/\byou're you are\b/gi, "you're")
+    .replace(/\byou are you are\b/gi, "you're");
+  return out[0].toUpperCase() + out.slice(1);
+}
+
 function sentence(s: string): string {
   const t = s.trim();
   if (!t) return "";
@@ -311,6 +332,13 @@ function sentence(s: string): string {
 
 /** A stored value opened into a sentence: first letter lowercased, trailing
     stop dropped - the sentence around it carries the punctuation. */
+/** Typed "Other" food/drink answers can end in a self-praise tail
+    ("simple and home made food is good", "ayurvedic drink is the
+    best") - PM profile report. The frame around the words already says
+    the endorsement; drop the tail. */
+const stripPraise = (s: string): string =>
+  s.replace(/\s+is\s+(?:the\s+)?(?:best|good|great|amazing|delicious|favourite|favorite)\b[.!]?$/i, "");
+
 const lc = (s: string): string => {
   /* Leading dots too: a stored chip answer can begin with the guided
      starter's "..." ("..I do household work"), and "is ..I do" is not a
@@ -354,6 +382,12 @@ const OCCUPATION_PHRASE: Record<string, string> = {
    2026-12-03: "this has been phrased redundantly - Food-wise, you're
    north indian and coffee lover. And to drink, it's coffee."). */
 const DRINK_LABELS = ["Coffee lover", "Tea lover", "Green tea", "Black coffee"];
+/* PM 2026-12-26: a TYPED drink ("coconut water with chia seeds") must not
+   land in the "I eat ..." line - DRINK_LABELS only covers the chips, so the
+   typed answer sailed straight into the food sentence in the summary. */
+const isDrinkItem = (l: string): boolean =>
+  DRINK_LABELS.includes(l)
+  || /\b(coffee|tea|juice|coconut water|smoothie|shake|lassi|beer|wine|soda|cola|water|drink)\b/i.test(l);
 
 /** A multi-select answer, back to a list. */
 const multi = (v: string | undefined): string[] =>
@@ -518,7 +552,7 @@ function buildParagraphs(a: Record<string, string>): string[] {
   else if (a.has_place) where.push("You're still looking for a place.");
   const areas = multi(a.home_area).filter((x) => x !== "Not sure yet");
   if (areas.length === 1) where.push(`You're staying in ${areas[0]}.`);
-  else if (areas.length > 1) where.push(`You're planning to stay in ${proseList(a.home_area)}.`);
+  else if (areas.length > 1) where.push(`You're looking at ${proseList(a.home_area)} to stay.`);
   if (a.languages) where.push(`You speak ${proseList(a.languages)}.`);
   /* Every chip has a line. "Prefer not to say" deliberately has none -
      a person who declined is not described (PM 2026-12-21 added the two
@@ -533,7 +567,7 @@ function buildParagraphs(a: Record<string, string>): string[] {
      is not described. Any other free-text status is read back in their
      words (PM 2026-12-23: "In relationship as of now" must not vanish). */
   if (a.marital_status && a.marital_status !== "Prefer not to say")
-    where.push(MARITAL_LINE[a.marital_status] ?? `You're ${lc(toYouWords(a.marital_status))}.`);
+    where.push(MARITAL_LINE[a.marital_status] ?? maritalLine(a.marital_status));
   const occ = multi(a.occupation)
     .map((o) => OCCUPATION_PHRASE[o] ?? lc(o))
     .filter(Boolean);
@@ -605,11 +639,19 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (a.weekends) days.push(`Your weekends are ${lc(toYouWords(a.weekends))}.`);
   if (a.free_time) days.push(`A free evening for you is ${lc(toYouWords(a.free_time))}.`);
   if (a.hopes) days.push(`What would make your stay comfortable and memorable for you is ${lc(toYouWords(a.hopes))}.`);
-  const personality = multi(a.meeting_people).map(shortLabel);
+  const personality = multi(a.meeting_people)
+    .map(shortLabel)
+    /* PM profile report: "I'd say I'm quiet and reserved, the helper." -
+       "the helper" is the role chip on the question, not a personality
+       trait the person chose to be described by. PM 2026-12-26: drop it
+       even when embedded in a longer label, and never list a trait twice
+       ("easygoing and balanced, the helper, easygoing and balanced"). */
+    .filter((l) => !/\bthe helper\b/i.test(l))
+    .filter((l, i, arr) => arr.findIndex((x) => x.toLowerCase() === l.toLowerCase()) === i);
   if (personality.length) days.push(`You'd describe yourself as ${personality.map(lc).join(", ")}.`);
   const allEating = multi(a.food_veg);
-  const eating = allEating.filter((l) => !DRINK_LABELS.includes(l));
-  const drinkLabels = allEating.filter((l) => DRINK_LABELS.includes(l));
+  const eating = allEating.filter((l) => !isDrinkItem(l));
+  const drinkLabels = allEating.filter((l) => isDrinkItem(l));
   /* A DIET is something you ARE; a DISH is something you love. PM
      2026-12-14: "Food-wise, you're pani puri, gulab jamun, ice cream
      and chole kulche." The one phrasing fitted the chip labels it was
@@ -619,12 +661,12 @@ function buildParagraphs(a: Record<string, string>): string[] {
   const diets = eating.filter((l) => EATING_PREFERENCES.includes(l));
   const dishes = eating.filter((l) => !EATING_PREFERENCES.includes(l));
   if (diets.length) days.push(`Food-wise, you're ${proseList(diets.join(" | ")).toLowerCase()}.`);
-  if (dishes.length) days.push(`When it comes to food, you love ${proseList(dishes.join(" | ")).toLowerCase()}.`);
+  if (dishes.length) days.push(`When it comes to food, you love ${proseList(dishes.map(stripPraise).join(" | ")).toLowerCase()}.`);
   /* The drink is said once: the drink field's own words when there are
      any (they can be more specific - "filter coffee"), else the labels
      picked on the eating question. */
   const drinkSaid = a.food_drink || drinkLabels.map((l) => l.toLowerCase()).join(" and ");
-  if (drinkSaid) days.push(`${eating.length ? "And to drink" : "To drink"}, it's ${lc(drinkSaid)}.`);
+  if (drinkSaid) days.push(`${eating.length ? "And to drink" : "To drink"}, it's ${lc(stripPraise(drinkSaid))}.`);
   if (days.length) paragraphs.push(days);
 
   /* --- the rules you set --- */
@@ -690,7 +732,7 @@ function buildPublic(a: Record<string, string>): string {
   bits.push(isNew ? `I'm ${name}, new to ${to}${area}.` : `I'm ${name}, I've been in ${to}${area} a while now.`);
   if (areaSentence) bits.push(areaSentence);
 
-  const eating = multi(a.food_veg).filter((l) => !DRINK_LABELS.includes(l));
+  const eating = multi(a.food_veg).filter((l) => !isDrinkItem(l));
   /* PM rule 2026-12-04 ("In what others see 'I eat south indian and
      thai. ' is written. Neither profile nor how others see captures all
      the food preferences. PLS FIX IT"): EVERY picked option is said, in
@@ -708,7 +750,7 @@ function buildPublic(a: Record<string, string>): string {
        reported on 2026-12-14 about pizza. */
     const shown = eating.slice(0, 2);
     const rest = eating.length - shown.length;
-    const list = proseList(shown.join(" | ")).toLowerCase();
+    const list = proseList(shown.map(stripPraise).join(" | ")).toLowerCase();
     bits.push(rest > 0 ? `I eat ${list}, and more besides.` : `I eat ${list}.`);
   }
 
@@ -723,7 +765,7 @@ function buildPublic(a: Record<string, string>): string {
        "to", which is right for a noun phrase and leaves only an
        uncommon verb reading oddly - the previous behaviour for every
        verb. OUTPUT grammar, not a reading of what the words mean. */
-    const LEISURE_VERB = /^(go|goes|watch|play|read|meet|visit|explore|hang|cook|walk|run|shop|travel|sleep|chill|relax|catch|take|see|eat|drink|call|talk|study|work)\b/i;
+    const LEISURE_VERB = /^(go|goes|do|does|did|love|enjoy|prefer|like|watch|play|read|meet|visit|explore|hang|cook|walk|run|shop|travel|sleep|chill|relax|catch|take|see|eat|drink|call|talk|study|work|have|get|make)\b/i;
     const to = !/^\w+ing\b/i.test(phrase) && LEISURE_VERB.test(phrase) ? "to " : "";
     if (phrase) bits.push(`On my time off, I like ${to}${phrase}.`);
   }
@@ -732,7 +774,15 @@ function buildPublic(a: Record<string, string>): string {
   if (a.looking_for) bits.push(`Right now, I'm looking for ${lookingForProse(a.looking_for)}.`);
   if (a.passion) bits.push(`I'm passionate about ${lc(a.passion)}.`);
 
-  const personality = multi(a.meeting_people).map(shortLabel);
+  const personality = multi(a.meeting_people)
+    .map(shortLabel)
+    /* PM profile report: "I'd say I'm quiet and reserved, the helper." -
+       "the helper" is the role chip on the question, not a personality
+       trait the person chose to be described by. PM 2026-12-26: drop it
+       even when embedded in a longer label, and never list a trait twice
+       ("easygoing and balanced, the helper, easygoing and balanced"). */
+    .filter((l) => !/\bthe helper\b/i.test(l))
+    .filter((l, i, arr) => arr.findIndex((x) => x.toLowerCase() === l.toLowerCase()) === i);
   /* EVERY pick, like the eating line above. The slice(0, 2) here was the
      same defect the PM reported for food on 2026-12-04 ("Neither profile
      nor how others see captures all the food preferences"), left behind
@@ -832,6 +882,14 @@ const contentWords = (line: string): string[] =>
  *  when there are no structured lines at all (no key, nothing extracted),
  *  everything survives, because then their own words are all the profile
  *  has. */
+/* PM 2026-12-26: a pure-praise fragment ("Its awesome.") is not a fact.
+   A sentence that is ONLY praise - standalone ("Its awesome.") or glued to
+   a frame ("...is Its awesome.") - is dropped whole; the real content of the
+   answer (the next sentence) still comes through, and the fact itself is
+   already a structured line. */
+const PRAISE_ONLY =
+  /^(?:.*?\b(?:is|was|are|feels?|looks?|seems?)\s+)?(?:it'?s|its|that'?s|so|very|really|just|absolutely)?\s*(?:awesome|amazing|great|good|nice|wonderful|fantastic|perfect|incredible)\s*[.!?]*$/i;
+
 export function fillRevoiced(
   paragraphs: string[][], slot: string, revoiced: string,
 ): string[][] {
@@ -841,6 +899,7 @@ export function fillRevoiced(
   const kept = sentenceRows(sentence(revoiced)).split("\n").filter((line) => {
     const words = contentWords(line);
     if (words.length === 0) return false;           // "Okay." and friends
+    if (PRAISE_ONLY.test(line.trim())) return false;
     const seen = words.filter((w) => known.has(w)).length;
     return seen / words.length < 0.8;
   });

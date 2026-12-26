@@ -659,3 +659,35 @@ create table if not exists rhythm_marks (
 alter table rhythm_marks enable row level security;
 create policy "own marks only"
   on rhythm_marks for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- PM 2026-12-25, constitutional: cross-tab switching must never lose data.
+-- Cold-lambda hydration reads requests/threads/messages back, and the uuid
+-- columns are the mirror's one-way hash - so each row also carries the app's
+-- own id in app_key (the saved_picks pattern). The request fields My Queries
+-- shows as pins (prefs, audience, budget, radius, summary, session) ride on
+-- the requests row. Reads degrade safely until these ALTERs are run.
+alter table if exists users add column if not exists app_key text;
+alter table if exists requests add column if not exists app_key text;
+alter table if exists requests add column if not exists prefs jsonb;
+alter table if exists requests add column if not exists audience text;
+alter table if exists requests add column if not exists budget_minor integer;
+alter table if exists requests add column if not exists radius_km numeric;
+alter table if exists requests add column if not exists summary text;
+alter table if exists requests add column if not exists session_id text;
+alter table if exists requests add column if not exists area_only boolean;
+alter table if exists requests add column if not exists include_brokers boolean;
+alter table if exists requests add column if not exists needs_local_judgement boolean;
+alter table if exists threads add column if not exists app_key text;
+alter table if exists threads add column if not exists request_app_key text;
+alter table if exists messages add column if not exists app_key text;
+alter table if exists messages add column if not exists thread_app_key text;
+
+-- PM 2026-12-26: saved_picks carries the place id too, so a cold lambda can
+-- match bookmarks by PLACE (unsave-by-place, isSavedPlace), not just pick id.
+alter table if exists saved_picks add column if not exists place_id text;
+
+-- PM 2026-12-26: picks carry the app's own id and the place id, so a cold
+-- lambda can hydrate Home's persisted curation (same list every visit) and
+-- match bookmarks to places.
+alter table if exists picks add column if not exists app_key text;
+alter table if exists picks add column if not exists place_id text;

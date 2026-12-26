@@ -28,7 +28,8 @@
    =========================================================================== */
 
 import { CITY_OPTIONS, UNION_TERRITORIES } from "./cities.ts";
-import { BASELINE_STATE_CITIES, baselineStateCities } from "./stateCitiesBaseline.ts";
+import { BASELINE_STATE_CITIES } from "./stateCitiesBaseline.ts";
+import { baselineCitiesForStateLabel } from "./stateCities.ts";
 
 export type QType =
   | "text" | "long" | "choice" | "boolean" | "money" | "tags"
@@ -665,7 +666,10 @@ export const citiesInState = (state: string): string[] => {
      in the list stays exactly as the LGD spells it - "Chumukedima Town"
      is how that one is written, and inventing a shorter form would be
      Ally renaming a real place. */
-  const baseline = baselineStateCities(state).map((c) => c.name).filter(Boolean);
+  /* PM 2026-12-26: read the baseline THROUGH the per-state overrides, so the
+     Delhi dropdown shows the overridden city list (the tourism ministry's
+     eight cities), not the raw LGD administrative entries. */
+  const baseline = baselineCitiesForStateLabel(state).map((c) => c.name).filter(Boolean);
   const bare = new Set(
     [...registry, ...baseline].map((n) => n.toLowerCase()).filter((n) => !n.endsWith(" town")),
   );
@@ -919,46 +923,20 @@ export const LANGUAGES = [
 ];
 
 export const ABOUT_YOU_HELP =
-  /* PM 2026-12-14: "there is no chip anymore". The chips were replaced by
-     the guided sequence on 2026-12-13 and this line still pointed at
-     them - telling a person to tap something that is not on the screen. */
-  /* PM 2026-12-18, rewritten crisp: say how many lines there are, that each
-     can be answered by typing OR the mic, and the 10-second wait that brings
-     the next one - so the person never types into a moving sequence or
-     wonders whether anything is happening. */
-  "You will get 16 short sentences, one at a time. " +
-  "Answer each one in your own words - type it, or tap the mic and speak it. " +
-  "Then stop and wait about 10 seconds: Ally will type the next sentence for you. " +
-  "Answer, wait 10 seconds, next sentence - that is the whole flow. " +
-  "Give the correct answer - the more correct and detailed it is, the better Ally's recommendations for you will be. " +
-  "Anything you cover here, Ally won't ask again.";
+  /* PM 2026-12-25: ONE static instruction for the whole round, whether the
+     person types or speaks (the old two-variant logic is gone). Verbatim
+     wording approved by the PM; newlines are rendered (the help line uses
+     white-space: pre-line). */
+  `Answer Ally's questions, one at a time. The more accurate and detailed your answers, the better Ally's recommendations. Anything you cover here, Ally won't ask again.
 
-/** The same round, told for somebody who tapped "Speak instead".
- *
- *  PM 2026-12-21: "Update the instruction when user click 'speak
- *  instead'. Here we need to inform user that he needs to speak answer
- *  to the question that is visible. then he had to press the button -
- *  'stop listening'. after 10 seconds, another question will be posted
- *  .. he needs to press 'speak instead' and speak his answer .. he needs
- *  to do that for all the questions asked. speak answer to one question
- *  visible on the screen at a time."
- *
- *  The typed instructions stayed on screen while somebody was speaking,
- *  and they describe a different loop: typing has no button to press
- *  when you have finished, and no second tap to start the next one.
- *  Somebody who spoke their first answer and then waited was waiting for
- *  something that only happens when the mic is stopped.
- *
- *  Every control is named as the screen names it, so the sentence can be
- *  followed by reading the buttons. */
-export const ABOUT_YOU_HELP_SPOKEN =
-  "Speak your answer to the sentence on the screen - that one only, one at a time. " +
-  "When you have finished speaking, press \u201cStop listening\u201d. " +
-  "Wait about 10 seconds and Ally types the next sentence; " +
-  "press \u201cSpeak instead\u201d again and speak that answer. " +
-  "Repeat that for all 16 sentences. " +
-  "Your words appear in the box as you go, so you can read them back and edit anything before you press Next. " +
-  "The more correct and detailed each answer is, the better Ally's recommendations for you will be.";
+To type: Enter your answer, wait about 10 seconds, and the next question appears.
+
+To speak:
+1. Press Speak and answer only the question on screen.
+2. Press Stop listening when done.
+3. Wait about 10 seconds for the next question, then repeat.
+
+Your spoken words appear in the box, so you can review and edit them before pressing Next.`;
 
 /** anchor_goes_out's neutral wording, for a person whose occupation chip
  *  says neither student nor professional. optionsFor narrows it to a

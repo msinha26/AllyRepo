@@ -457,3 +457,92 @@ describe("PM 2026-12-23: blob-only answers still reach the profile", () => {
     assert.match(out.native_place, /Bodh Gaya/i);
   });
 });
+
+/* PM profile report (MS, Nashik): grammar and framing fixes, pinned.
+   Run with the rest: node --test tests/unit/profileText.test.ts */
+describe("PM profile grammar fixes (2026-12-24)", () => {
+  const MS: Record<string, string> = {
+    name: "MS",
+    city: "Nashik",
+    is_new: "Yes, I'm new here",
+    home_area: "Canada Corner | Indira Nagar | Nagapur",
+    native_place: "Berhampur, Odisha",
+    marital_status: "you are single currently. you was in a relationship earlier.",
+    food_veg: "simple and home made food is good",
+    food_drink: "ayurvedic drink is the best",
+    weekends: "do intense workout",
+    meeting_people: "Quiet and reserved - I keep to myself | The helper - I like being useful to others",
+    looking_for: "locals who can help | just connect with likeminded spiritual people",
+    passion: "trying out new dishes",
+  };
+  const priv = buildParagraphs(MS).flat().join(" ");
+  const pub = buildPublic(MS);
+
+  test("marital: 'you was' -> 'you were', clauses joined with 'and', no double subject", () => {
+    assert.ok(!/you was/i.test(priv));
+    assert.match(priv, /You're single currently and you were in a relationship earlier\./);
+    assert.ok(!/you're you are|you are you are/i.test(priv));
+  });
+  test("areas: several areas read 'looking at X to stay', not 'planning to stay in'", () => {
+    assert.match(priv, /You're looking at Canada Corner, Indira Nagar and Nagapur to stay\./);
+    assert.ok(!/planning to stay in/i.test(priv));
+  });
+  test("personality: the 'the helper' role chip is not a descriptor", () => {
+    assert.ok(!/the helper/i.test(priv));
+    assert.ok(!/the helper/i.test(pub));
+    assert.match(priv, /You'd describe yourself as quiet and reserved\./);
+  });
+  test("food/drink: typed self-praise tails ('is good', 'is the best') are dropped", () => {
+    assert.ok(!/is good/i.test(priv) && !/is good/i.test(pub));
+    assert.ok(!/is the best/i.test(priv));
+    assert.match(pub, /I eat simple and home made food\./);
+    assert.match(priv, /it's ayurvedic drink\./);
+  });
+  test("leisure: bare verb gets 'to' - 'I like to do intense workout'", () => {
+    assert.match(pub, /On my time off, I like to do intense workout\./);
+  });
+  test("custom looking-for text (spiritual people) survives in both summaries", () => {
+    assert.match(pub, /spiritual people/);
+    assert.match(priv, /spiritual people/);
+  });
+});
+
+test("PM 2026-12-26: a pure-praise fragment never renders - standalone or glued to a frame ('Its awesome.')", async () => {
+  const { buildParagraphs, buildPublic } = await import("../../src/frontend/lib/profileText.ts");
+  const answers: Record<string, string> = {
+    name: "TestA", is_new: "Yes, I'm new here", city: "East Delhi",
+    moved_from: "Indore, Madhya Pradesh", arrived_on: "Earlier this month",
+    moved_with: "On my own", stay_length: "long term", has_place: "No, still looking",
+    home_area: "Anand Vihar | Defence Colony",
+    native_place: "Bettiah, Bihar",
+    meeting_people: "Easygoing and balanced | The helper - I like being useful to others | Easygoing and balanced",
+    about_you: [
+      "1. What I like most about Bettiah, Bihar and Indore, Madhya Pradesh is Its awesome. And the fact that you have extended family there.",
+      "2. Personality wise, I am easygoing and balanced",
+    ].join("\n"),
+  };
+  const priv = buildParagraphs(answers as never).flat().join("\n");
+  assert.ok(!/its awesome/i.test(priv), "praise fragment gone from the private profile");
+  assert.match(priv, /extended family there\./, "the real content survives");
+  assert.ok(!/the helper/i.test(priv), "role chip gone");
+  assert.ok(!/easygoing and balanced.*easygoing and balanced/i.test(priv), "trait not duplicated");
+  const pub = buildPublic(answers as never);
+  assert.ok(!/its awesome/i.test(pub) && !/the helper/i.test(pub), "public summary clean too");
+});
+
+test("PM 2026-12-26: a typed drink never appears in the 'I eat ...' summary line", async () => {
+  const { buildPublic, buildParagraphs } = await import("../../src/frontend/lib/profileText.ts");
+  const answers: Record<string, string> = {
+    name: "TestA",
+    food_veg: "coconut water with chia seeds",
+    food_drink: "black coffee or coconut water with chia seeds",
+    meeting_people: "Easygoing and balanced | The helper - I like being useful to others | Easygoing and balanced",
+  };
+  const pub = buildPublic(answers as never);
+  assert.ok(!/I eat[^.]*coconut water/i.test(pub), "no 'I eat coconut water...' in the summary");
+  assert.ok(!/the helper/i.test(pub) && !/easygoing and balanced.*easygoing and balanced/i.test(pub),
+    "summary personality: no 'the helper', no duplicated trait");
+  assert.match(pub, /I'd say I'm easygoing and balanced\./);
+  const priv = buildParagraphs(answers as never).flat().join("\n");
+  assert.ok(!/you love coconut water/i.test(priv), "private profile: drink not in the food-love line");
+});

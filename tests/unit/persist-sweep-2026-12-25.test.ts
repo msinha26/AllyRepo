@@ -64,11 +64,11 @@ describe("gating rows get strict, awaited, retried writes", () => {
     assert.ok(b.indexOf("store.createRequest") < b.indexOf("persistRequestStrict(request)"),
       "strict write after the request is created");
   });
-  test("confirmChatAction strictly writes the requests row before /ask/sent", () => {
+  test("confirmChatAction strictly writes the requests row before redirecting to /chats", () => {
     const b = bodyOf("confirmChatAction");
     assert.match(b, /await persist\.persistRequestStrict\(request\)/);
-    assert.ok(b.indexOf("persistRequestStrict(request)") < b.indexOf('redirect(`/ask/sent'),
-      "strict write before the confirmation-screen redirect");
+    assert.ok(b.indexOf("persistRequestStrict(request)") < b.indexOf('redirect("/chats")'),
+      "strict write before the My Queries redirect (PM 2026-12-25)");
   });
   test("sendMessageAction strictly writes the message row", () => {
     const b = bodyOf("sendMessageAction");

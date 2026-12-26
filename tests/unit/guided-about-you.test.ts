@@ -219,20 +219,16 @@ test("starters stay bold in voice mode: boldStarters matches by content, not lin
   assert.ok(!/const p = prefixes\[i\];/.test(page), "no line-index matching remains");
 });
 
-test("the Tell Me About Yourself help text is crisp: the sentence count, type or mic, 10-second wait, correct answers (PM 2026-12-18)", () => {
+test("the Tell Me About Yourself help text is the PM-approved single static instruction (PM 2026-12-25)", () => {
   const ob = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/onboarding.ts"), "utf8");
-  const m = ob.match(/export const ABOUT_YOU_HELP =([\s\S]*?);/);
+  const m = ob.match(/export const ABOUT_YOU_HELP =([\s\S]*?);\n/);
   assert.ok(m);
   const text = eval(`(${m[1]})`) as string;
-  /* 17 -> 16 on 2026-12-20: the native-place starter left this round for a
-     wired question of its own, asked just after "Where did you move from?". */
-  assert.match(text, /16 short sentences, one at a time/);
-  assert.match(text, /type it, or tap the mic and speak it/);
-  assert.match(text, /wait about 10 seconds/i);
-  assert.match(text, /Answer, wait 10 seconds, next sentence/);
-  assert.match(text, /more correct and detailed/);
+  assert.ok(!/ABOUT_YOU_HELP_SPOKEN/.test(ob), "the spoken variant is gone - one text only");
+  assert.ok(text.startsWith("Answer Ally's questions, one at a time."));
+  assert.match(text, /To type: Enter your answer, wait about 10 seconds/);
+  assert.match(text, /To speak:\n1\. Press Speak/);
   assert.match(text, /won't ask again/);
-  assert.ok(!text.includes("Whatever you'd tell someone"), "old wording gone");
 });
 
 test("a previously answered line stays editable after voice input - keepsStarters is content-based (PM 2026-12-18)", () => {
