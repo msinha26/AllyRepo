@@ -379,7 +379,7 @@ export function markOnboardingCompleted(confirmedAt: string): void {
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, latestSearch] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, latestDraft, latestSearch] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -458,6 +458,25 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       console.error("[hydrateUserContent] requests read failed 3x -",
         lastErr instanceof Error ? lastErr.message : lastErr);
       return [] as Awaited<ReturnType<typeof persist.fetchRequestsForUserStrict>>;
+    })(),
+    /* PM 2026-12-26: the latest AI draft's summaries too - for an account
+       approved BEFORE the strict profile_public_summaries write existed, the
+       approved public summary lives only in profile_history (source
+       'ai_draft'); without this fallback Settings' "How others see you"
+       stays empty on every cold lambda. */
+    (async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await persist.fetchLatestProfileDraft(userId);
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      console.error("[hydrateUserContent] latest profile draft read failed 3x -",
+        lastErr instanceof Error ? lastErr.message : lastErr);
+      return null;
     })(),
     /* PM 2026-12-26: the latest "where" gesture too - the search scope was
        in-memory only, so a cold lambda fell back to the home area and the
@@ -615,7 +634,23 @@ export async function hydrateUserContent(userId: string): Promise<void> {
         reason: p.reason, saved: d.savedPickIds.includes(p.id), unbacked: false,
         safetyFlag: null, categories: [], whyItFits: [], reviewSummary: null,
         travelTimeEstimated: false, startsAt: null,
-        source: (p.source as Pick["source"]) ?? { name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: "" },
+        /* PM 2026-12-26: a legacy pick row (written before picks.source
+           existed) must not show the EMPTY "Curation" stub - the popup lost
+           its Reason / Confidence reason / Google comments that way. Build
+           the source from the pick row itself: the pick's own reason is the
+           confidence reason and whyRecommended, and place_id gives the
+           Google Maps URL. Rows written since PR#3 carry the full source
+           (rating, review count, summary) and are used as-is. */
+        source: (p.source as Pick["source"]) ?? {
+          name: "Ally curation",
+          date: "",
+          confidence: "high" as const,
+          confidenceReason: p.reason || "Curated for you from live city data",
+          whyRecommended: p.reason || null,
+          openUrl: p.placeId
+            ? `https://www.google.com/maps/search/?api=1&query=Google&query_place_id=${p.placeId}`
+            : "",
+        },
       } as Pick);
       picksByRequest.set(reqId, list);
     }
@@ -682,6 +717,17 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       me.publicSummary.summary = publicSummary.summary;
       me.publicSummary.visible = publicSummary.visible;
       me.publicSummary.agreedAt = publicSummary.agreedAt;
+    }
+  } else {
+    /* PM 2026-12-26: no profile_public_summaries row (account approved before
+       the strict write existed, or the row was lost) - fall back to the
+       APPROVED AI draft's public summary from profile_history, so "How others
+       see you" is populated. visible stays false (R-04: only the person's
+       own toggle shows it). */
+    const draftPublic = latestDraft?.summaryPublic?.trim() ?? "";
+    const me = d.users.find((x) => x.id === userId);
+    if (me && draftPublic && !me.publicSummary.summary) {
+      me.publicSummary.summary = draftPublic;
     }
   }
   /* KYC state survives a cold lambda too: a submitted or verified ID keeps
@@ -5445,6 +5491,11 @@ export function updateSlot(
     slot.calendarEventId = null;
     slot.calendarConsentAt = null;
   }
+  /* PM 2026-12-26: an EDITED slot is persisted too - updateSlot used to change
+     the in-memory row only, so a Save on the rhythm edit form was lost on
+     the next (cold) lambda and "nothing happened". Queued on the mirror,
+     awaited by updateSlotAction's mirrorIdle. */
+  persist.mirror(() => persist.persistRhythmSlot(slot));
   return slot;
 }
 

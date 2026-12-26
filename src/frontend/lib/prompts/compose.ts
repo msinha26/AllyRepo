@@ -65,8 +65,8 @@ export const PICKS_WRITER_PROMPT = "picks-writer.v5.md";
    Pointed at from one place like the rest, so a bump is one edit and a
    test can read the live file (it was hard-coded in companyVet.ts, and
    v1.md's own header already said v2). */
-export const COMPANY_NEED_PROMPT = "company-need.v4.md";
-export const LOCAL_NEED_PROMPT = "local-need.v1.md";
+export const COMPANY_NEED_PROMPT = "company-need.v5.md";
+export const LOCAL_NEED_PROMPT = "local-need.v2.md";
 /* The curation-item "Ask the locals" box gate (PM 2026-12-26): safety +
    relevance to the selected place. v1 is its first version. */
 export const PLACE_ASK_PROMPT = "place-ask.v2.md";

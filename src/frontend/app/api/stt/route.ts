@@ -50,5 +50,8 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
+  /* PM 2026-12-26: empty text means "no speech heard" (filler-only) - a
+     200 with empty text, NOT a 503: the service worked, there was just
+     nothing to transcribe. The client says so instead of storing "Okay". */
   return Response.json({ text: transcript.text });
 }

@@ -52,10 +52,11 @@ describe("the prompt can return an inappropriate verdict at all", () => {
 
   test("every category the PM named is covered", () => {
     for (const c of ["violence", "sex", "danger", "crime", "fraud",
-                     "profanity", "abuse", "dating"]) {
+                     "profanity", "abuse", "dating", "vulgar", "hate", "terror",
+                     "threat", "blackmail"]) {
       assert.ok(new RegExp(c, "i").test(PROMPT), `the prompt must name ${c}`);
     }
-    assert.match(PROMPT, /leading (somebody|someone) else/i,
+    assert.match(PROMPT, /leading\s+(somebody|someone)\s+else/i,
       "and an ask that draws another person into something inappropriate");
   });
 

@@ -106,3 +106,12 @@ describe("PM 2026-12-26: the approved public summary is persisted at 'Looks righ
     assert.match(ROUTE, /public summary strict write failed 3x/);
   });
 });
+
+describe("PM 2026-12-26: 'How others see you' falls back to the approved AI draft", () => {
+  test("hydration reads the latest ai_draft from profile_history when profile_public_summaries is empty", () => {
+    const STORE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "store.ts"), "utf8");
+    assert.match(STORE, /persist\.fetchLatestProfileDraft\(userId\)/);
+    assert.match(STORE, /else \{[\s\S]*?me\.publicSummary\.summary = draftPublic;/);
+    assert.match(STORE, /if \(me && draftPublic && !me\.publicSummary\.summary\)/);
+  });
+});

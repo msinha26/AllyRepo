@@ -150,14 +150,15 @@ describe("both forms validate, and neither reads Google", () => {
     }
   });
 
-  test("a clash warns and never blocks", () => {
-    assert.match(FIELDS, /You can still add it here/);
+  test("PM 2026-12-26: the yellow clash-warning section is REMOVED; a clash never blocks", () => {
+    assert.ok(!/notice-warn/.test(FIELDS), "no yellow warning box in the rhythm form");
+    assert.ok(!/You can still add it here/.test(FIELDS), "the yellow section's text is gone");
+    assert.ok(!/or take one of these instead/.test(FIELDS), "the alternative-time chips are gone with it");
     assert.ok(!/disabled=\{clashes/.test(FIELDS), "the submit must never be disabled by a clash");
   });
 
-  test("it offers the free windows the PM asked for", () => {
+  test("the free-window helper is still computed for the calendar-busy note", () => {
     assert.match(FIELDS, /freeSlotsNear/);
-    assert.match(FIELDS, /or take one of these instead/);
   });
 
   /* This test used to assert that Ally read NOTHING from the calendar,

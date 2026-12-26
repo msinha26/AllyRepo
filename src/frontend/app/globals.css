@@ -284,7 +284,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 
 .btn {
-  min-height: 46px;
+  /* PM 2026-12-26: every Save/Edit/Delete/Cancel button is the KYC
+     button's height (.st-btn = 44px). */
+  min-height: 44px;
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 500;
@@ -319,8 +321,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .btn.btn-slim-dark,
 .btn2.btn-slim-dark,
 .st-btn.btn-slim-dark {
-  min-height: 38px;
-  height: 38px;
+  /* PM 2026-12-26: same vertical height as the KYC button (.st-btn 44px),
+     so every Save/Edit/Delete/Cancel on every screen matches it. */
+  min-height: 44px;
+  height: 44px;
   /* PM 2026-12-26: --st-ink is scoped under .st (settings) ONLY, so on
      every other screen (rhythm Edit, profile Edit, bookmark Save) the var
      was undefined and the button painted white-on-white - INVISIBLE. The
@@ -1361,14 +1365,16 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   font-size: 11px; line-height: 14px; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.55px; color: var(--pl-section); margin: 0;
 }
+/* PM 2026-12-26: the plan ADD button has the SAME SHAPE as the curation
+   card's "+ Add to rhythm" link (bare text, accent ink, no pill border) and
+   the SAME 44px vertical height as the KYC button (.st-btn). */
 .pl-add {
   display: inline-flex; align-items: center; gap: 5px;
-  padding: 5px 13px; border-radius: 999px; border: 1px solid var(--pl-line);
-  background: #fff; font: inherit; font-size: 10.5px; line-height: 14px; font-weight: 500;
-  color: var(--pl-ink); cursor: pointer; min-height: 0;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  min-height: 44px; padding: 0; border: none; border-radius: 0;
+  background: none; font: inherit; font-size: 12px; font-weight: 500;
+  color: var(--accent-deep); cursor: pointer;
 }
-.pl-add:hover { border-color: var(--pl-muted); background: var(--pl-rail); }
+.pl-add:hover { background: none; color: var(--accent-deep); text-decoration: underline; }
 .pl-stack { display: flex; flex-direction: column; gap: 12px; }
 .pl-helper { font-size: 12px; color: var(--pl-muted); margin: 0; }
 

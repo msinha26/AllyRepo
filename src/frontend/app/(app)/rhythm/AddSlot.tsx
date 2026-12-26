@@ -62,7 +62,11 @@ export function AddSlot({
   /* ---- already there, and being moved -------------------------------- */
   if (mine && editing) {
     return (
-      <form action={updateSlotAction} style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+      <form
+        action={updateSlotAction}
+        onSubmit={() => setEditing(false)}
+        style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}
+      >
         <input type="hidden" name="slotId" value={mine.id ?? ""} />
         <strong style={{ fontSize: 14 }}>{title}</strong>
         {/* Its own id goes in, so it never reports clashing with itself. */}

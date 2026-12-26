@@ -137,6 +137,15 @@ export default async function NewChatPage({
           shape, passed through from whichever layer refused - the fixed
           rules offline, or the AI gate. Nothing is explained, nothing is
           lectured, and the question is not repeated back. */}
+      {/* PM 2026-12-26: gibberish gets the re-type message, not the
+          "doesn't require company" one - same card style as the others. */}
+      {error === "garbage" && (
+        <div role="alert" className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
+          {why && why.trim()
+            ? why.slice(0, 200)
+            : "Sorry, I could not understand what you typed. Please re-type your question again."}
+        </div>
+      )}
       {error === "inappropriate" && (
         <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
           {why && why.trim()

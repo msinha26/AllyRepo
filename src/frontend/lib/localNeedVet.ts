@@ -40,7 +40,7 @@ export function setLocalNeedFetcherForTests(f: typeof fetch | null): void {
 export type LocalNeedVerdict =
   | { ok: true; read: true; reason: "local" }
   | { ok: true; read: false }
-  | { ok: false; read: true; reason: "public" | "dating" | "inappropriate"; message: string };
+  | { ok: false; read: true; reason: "public" | "dating" | "inappropriate" | "garbage"; message: string };
 
 export async function vetLocalNeedWithAI(text: string): Promise<LocalNeedVerdict> {
   const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
@@ -71,13 +71,23 @@ export async function vetLocalNeedWithAI(text: string): Promise<LocalNeedVerdict
     const parsed = JSON.parse(raw) as { ok?: boolean; reason?: string; message?: string; category?: string };
     if (parsed.ok === true) return { ok: true, read: true, reason: "local" };
     if (parsed.reason === "inappropriate") {
-      const allowed = ["violence", "sexual content", "danger", "crime",
-                       "fraud", "profanity", "abuse"];
+      const allowed = ["violence", "sexual content", "dating", "danger", "crime",
+                       "fraud", "profanity", "abuse", "hate", "terror", "threat",
+                       "blackmail", "vulgar"];
       const named = String(parsed.category ?? "").trim().toLowerCase();
       const category = allowed.includes(named) ? named : "this";
       return {
         ok: false, read: true, reason: "inappropriate",
         message: `I am sorry but questions pertains to ${category}. Pls ask another question.`,
+      };
+    }
+    if (parsed.reason === "garbage") {
+      /* PM 2026-12-26: unintelligible text is NOT profanity and NOT
+         "publicly answerable" - the person is told Ally could not understand
+         and must re-type. */
+      return {
+        ok: false, read: true, reason: "garbage",
+        message: "Sorry, I could not understand what you typed. Please re-type your question again.",
       };
     }
     if (parsed.reason === "dating") {

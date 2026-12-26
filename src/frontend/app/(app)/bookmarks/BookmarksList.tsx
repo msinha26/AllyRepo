@@ -51,15 +51,17 @@ function BookmarkCard({ item }: { item: BookmarkItem }) {
           <strong className="h2" style={{ fontSize: 15 }}>{item.name}</strong>
         )}
         {/* Delete = the bookmark icon again, filled; the same toggle
-            resets the icon on the curation card too. */}
+            resets the icon on the curation card too. PM 2026-12-26: on the
+            bookmark screen its hover text says what it does here -
+            "Bookmarked. Tap to unbookmark", never "Save". */}
         <form action={feedbackAction} style={{ marginLeft: "auto", display: "inline-flex" }}>
           <input type="hidden" name="pickId" value={item.pickId} />
           <input type="hidden" name="action" value="unsave" />
           <input type="hidden" name="back" value="/bookmarks" />
           <button
             type="submit"
-            title="Save"
-            aria-label={`Save ${item.name}`}
+            title="Bookmarked. Tap to unbookmark"
+            aria-label={`Bookmarked. Tap to unbookmark ${item.name}`}
             style={{
               font: "inherit", border: "none", background: "none", cursor: "pointer",
               color: "var(--lantern-ink)", padding: "4px 2px", lineHeight: 1,

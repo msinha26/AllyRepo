@@ -39,6 +39,15 @@ export interface Transcript {
   text: string;
 }
 
+/** Filler-only transcript: "Okay.", "um", "hmm, yeah", "wow" - words with no
+ *  meaning, which is what STT returns for noise, never a real answer.
+ *  Deliberately excludes yes/no. */
+const FILLER_ONLY =
+  /^(?:[.!?,\s]*(?:okay|ok|yeah|yep|um+|uh+|hmm+|hm+|mm+|ah+|oh+|wow|huh|hi|hey|hello|thanks?|thank you)\b[.!?,\s]*)+$/i;
+export function isFillerTranscript(text: string): boolean {
+  return FILLER_ONLY.test(text.trim());
+}
+
 /** Injectable fetch, the same pattern as setAreaFetcherForTests in
  *  lib/areas.ts, so the suite can pin the request without network. */
 let fetcherForTests: typeof fetch | null = null;
@@ -89,7 +98,14 @@ export async function transcribeAudio(
     };
     const text =
       data?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() ?? "";
-    return text ? { text } : null;
+    if (!text) return null;
+    /* PM 2026-12-26: a sound with no words (a cough, a tap, a breath) must
+       NOT come back as "Okay" - Deepgram hallucinates fillers on silence.
+       A filler-only transcript is NO SPEECH: empty text, never stored as
+       the person's answer. ("yes"/"no" stay valid - they answer yes/no
+       questions.) */
+    if (isFillerTranscript(text)) return { text: "" };
+    return { text };
   } catch (e) {
     console.warn(
       `[stt] Deepgram failed - ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}; no transcript was returned and nothing was invented`,

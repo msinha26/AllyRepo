@@ -105,3 +105,34 @@ describe("the AI company-need layer", () => {
     assert.ok((await vetCompanyWithAI("anything at all")).ok === true, "outage -> allow");
   });
 });
+
+describe("PM 2026-12-26: garbage in the Find Company box gets the re-type message", () => {
+  test("company-need.v5 is live and defines garbage distinct from not-company/inappropriate", async () => {
+    const { COMPANY_NEED_PROMPT } = await import("../../src/frontend/lib/prompts/compose.ts");
+    assert.equal(COMPANY_NEED_PROMPT, "company-need.v5.md");
+    const md = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", COMPANY_NEED_PROMPT), "utf8");
+    assert.match(md, /"reason": "garbage"/);
+    assert.match(md, /never classify\s+unintelligible text as inappropriate or as answerable-alone/i);
+    assert.match(md, /aadadadada/);
+  });
+  test("garbage is vetted functionally and the action routes it with why+q", async () => {
+    process.env.MISTRAL_API_KEY = "test-key";
+    const { vetCompanyWithAI, setCompanyVetFetcherForTests } = await import("../../src/frontend/lib/companyVet.ts");
+    setCompanyVetFetcherForTests((async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({ ok: false, reason: "garbage" }) } }] }),
+    })) as never);
+    const v = await vetCompanyWithAI("aadadadada");
+    assert.equal(v.ok, false);
+    if (!v.ok) {
+      assert.equal(v.reason, "garbage");
+      assert.match(v.message, /could not understand/i);
+      assert.doesNotMatch(v.message, /company|Home chat/i);
+    }
+    setCompanyVetFetcherForTests(null);
+    const ACTIONS = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
+    assert.match(ACTIONS, /aiVet\.reason === "inappropriate" \|\| aiVet\.reason === "garbage"/);
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/chats/new/page.tsx"), "utf8");
+    assert.match(PAGE, /error === "garbage"/);
+  });
+});

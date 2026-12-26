@@ -82,6 +82,8 @@ export function BookmarkNote({
             <button
               type="button"
               className="btn2"
+              /* PM 2026-12-26: Cancel is the SAME vertical height as Save -
+                 both are 44px now (the KYC button's height). */
               style={{ fontSize: 12, minWidth: 100, padding: "0 12px" }}
               onClick={() => setOpen(false)}
             >

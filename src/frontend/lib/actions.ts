@@ -1098,8 +1098,12 @@ export async function createChatAction(formData: FormData) {
      case it was always right for. */
   const aiVet = await companyVetAI.vetCompanyWithAI(questionText);
   if (!aiVet.ok) {
-    if (aiVet.reason === "inappropriate") {
-      redirect(`/chats/new?error=inappropriate&why=${encodeURIComponent(aiVet.message)}`);
+    /* PM 2026-12-26: "garbage" carries the re-type message in ?why= (like
+       inappropriate) and the typed text in ?q=, so the banner says Ally
+       could not understand - never "doesn't require company". */
+    if (aiVet.reason === "inappropriate" || aiVet.reason === "garbage") {
+      redirect(`/chats/new?error=${aiVet.reason}&why=${encodeURIComponent(aiVet.message)}`
+        + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
     }
     /* PM 2026-12-17: the typed question rides back in ?q= so it stays in
        the textbox - the person sees which question was refused. */

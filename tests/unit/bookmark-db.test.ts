@@ -92,15 +92,16 @@ test("bookmarkRows() answers with every bookmark, dated, latest first, and drops
   assert.ok(liked[0].at && disliked[0].at, "like and dislike are stored with date-time");
 });
 
-test("bookmarks never show a raw pick id as the name; the unsave control reads Save (PM 2026-12-18)", () => {
+test("bookmarks never show a raw pick id as the name; the unsave control says 'Bookmarked. Tap to unbookmark' (PM 2026-12-26)", () => {
   const storeSrc = readFileSync(join(ROOT, "src/frontend/lib/store.ts"), "utf8");
   assert.match(storeSrc, /const snap = db\(\)\.savedSnapshots\.find\(\(s2\) => s2\.pickId === id\);/,
     "snapshot name resolves the display name");
   assert.match(storeSrc, /const name = snap\?\.name && snap\.name !== id \? snap\.name : id;/);
   const page = readFileSync(join(ROOT, "src/frontend/app/(app)/bookmarks/BookmarksList.tsx"), "utf8");
   assert.ok(!page.includes("Remove the bookmark"), "no remove wording");
-  assert.match(page, /title="Save"/);
-  assert.match(page, /aria-label=\{`Save \$\{item\.name\}`\}/);
+  assert.match(page, /title="Bookmarked\. Tap to unbookmark"/);
+  assert.match(page, /aria-label=\{`Bookmarked\. Tap to unbookmark \$\{item\.name\}`\}/);
+  assert.ok(!/title="Save"/.test(page), "no 'Save' hover text on the bookmark screen");
 });
 
 test("PM 2026-12-25: the bookmarks tab carries no Home back arrow (it is a tab, like Home)", () => {

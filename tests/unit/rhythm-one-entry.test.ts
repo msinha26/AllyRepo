@@ -140,3 +140,39 @@ describe("PM 2026-12-26: after adding, the Add-more panel collapses to its butto
     assert.match(A, /<form action=\{submit\}/);
   });
 });
+
+describe("PM 2026-12-26: editing a rhythm slot saves AND persists", () => {
+  test("updateSlot mirrors the edited slot to the database", () => {
+    const STORE = F("lib", "store.ts");
+    const block = STORE.slice(STORE.indexOf("export function updateSlot("));
+    assert.match(block, /persist\.mirror\(\(\) => persist\.persistRhythmSlot\(slot\)\);/);
+  });
+  test("both edit forms collapse on Save (the tap visibly does something)", () => {
+    const CARD = F("app", "(app)", "rhythm", "SlotCard.tsx");
+    const ADD = F("app", "(app)", "rhythm", "AddSlot.tsx");
+    assert.equal((CARD.match(/action=\{updateSlotAction\}[\s\S]*?onSubmit=\{\(\) => setEditing\(false\)\}/g) ?? []).length, 1);
+    assert.match(ADD, /action=\{updateSlotAction\}[\s\S]*?onSubmit=\{\(\) => setEditing\(false\)\}/);
+  });
+});
+
+describe("PM 2026-12-26: the yellow clash-warning section is gone from all rhythm forms", () => {
+  test("SlotFields renders no notice-warn / 'already has' block", () => {
+    const FIELDS = F("app", "(app)", "rhythm", "SlotFields.tsx");
+    assert.ok(!/notice-warn/.test(FIELDS), "no yellow notice in the shared fields");
+    assert.ok(!/already has/.test(FIELDS), "no clash text in the shared fields");
+  });
+});
+
+describe("PM 2026-12-26: Add / Add more buttons are the KYC button's 44px height", () => {
+  test("the collapsed Add button and the AddSlot row button are 44px", () => {
+    const A = F("app", "(app)", "rhythm", "AddAnything.tsx");
+    assert.match(A, /className="btn2"[\s\S]*?minHeight: 44/);
+    const S = F("app", "(app)", "rhythm", "AddSlot.tsx");
+    assert.match(S, /<button type="button" className="btn2"/);
+    const CSS = F("app", "globals.css");
+    assert.match(CSS, /\.btn2 \{\s*min-height: 44px;/);
+    assert.match(CSS, /\.btn \{[\s\S]*?min-height: 44px;/);
+    assert.match(CSS, /\.btn-slim-dark,[\s\S]*?height: 44px;/);
+    assert.match(CSS, /\.st-btn \{\s*width: 100%;\s*height: 44px;/);
+  });
+});

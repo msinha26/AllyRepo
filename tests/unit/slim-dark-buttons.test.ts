@@ -3,7 +3,7 @@
    like the KYC button. DO NOT CHANGE THE HORIZONTAL WIDTH OF THE SAVE AND
    EDIT BUTTONS." The KYC button is .st-btn.st-btn-dark (dark --st-ink,
    white text). One shared class, .btn-slim-dark, carries the dark color and
-   the slimmer 38px height; it is added alongside the existing button class
+   the KYC button's 44px height; it is added alongside the existing button class
    so width (full-width .st-btn, minWidth/flex inline styles) is untouched. */
 
 import { test, describe } from "node:test";
@@ -23,7 +23,7 @@ const SLOT_CARD = read("app/(app)/rhythm/SlotCard.tsx");
 const ADD_SLOT = read("app/(app)/rhythm/AddSlot.tsx");
 
 describe(".btn-slim-dark is the dark, slimmer EDIT/SAVE style", () => {
-  test("black background, dark border, white text, 38px tall", () => {
+  test("black background, dark border, white text, 44px tall (the KYC height)", () => {
     const block = CSS.match(/\.btn-slim-dark,[\s\S]*?\{[^}]+\}/);
     assert.ok(block, ".btn-slim-dark rule exists");
     /* PM 2026-12-26: --st-ink is scoped under .st only, so the rule carries
@@ -32,8 +32,8 @@ describe(".btn-slim-dark is the dark, slimmer EDIT/SAVE style", () => {
     assert.match(block[0], /background:\s*var\(--st-ink, var\(--accent\)\)/);
     assert.match(block[0], /border:\s*1px solid var\(--st-ink, var\(--accent\)\)/);
     assert.match(block[0], /color:\s*(#ffffff|var\(--st-ink-ink, #ffffff\))/);
-    assert.match(block[0], /height:\s*38px/);
-    assert.match(block[0], /min-height:\s*38px/);
+    assert.match(block[0], /height:\s*44px/);
+    assert.match(block[0], /min-height:\s*44px/);
   });
 
   test("it pairs with every base button class so it wins over .st-btn too", () => {

@@ -48,7 +48,8 @@ describe("the Bookmarks tab UI", () => {
     assert.match(LIST, /name="action" value="unsave"/, "delete is the unsave toggle");
     assert.match(LIST, /Bookmarked on/, "bookmarked date is shown");
     assert.match(BM, /<BookmarksList items=/, "the list is the paginated client component");
-    assert.match(LIST, /title="Save"/, "hover reads Save (PM 2026-12-18)");
+    /* PM 2026-12-26: hover reads "Bookmarked. Tap to unbookmark", not "Save". */
+    assert.match(LIST, /title="Bookmarked\. Tap to unbookmark"/);
   });
 });
 

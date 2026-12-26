@@ -57,7 +57,7 @@ export type CompanyVetVerdict =
          its question "doesn't require company - Ally can answer it in the
          Home chat", which invites it to be asked again somewhere else. */
       read: true;
-      reason: "not-company" | "dating" | "inappropriate";
+      reason: "not-company" | "dating" | "inappropriate" | "garbage";
       message: string;
     };
 
@@ -99,13 +99,23 @@ export async function vetCompanyWithAI(text: string): Promise<CompanyVetVerdict>
            Built HERE rather than trusted from the reply: the wording is
            Ally's, and it must never carry the question back or point at
            the Home chat - there is nowhere else to ask this. */
-        const allowed = ["violence", "sexual content", "danger", "crime",
-                         "fraud", "profanity", "abuse"];
+        const allowed = ["violence", "sexual content", "dating", "danger", "crime",
+                         "fraud", "profanity", "abuse", "hate", "terror", "threat",
+                         "blackmail", "vulgar"];
         const named = String(parsed.category ?? "").trim().toLowerCase();
         const category = allowed.includes(named) ? named : "this";
         return {
           ok: false, read: true, reason: "inappropriate",
           message: `I am sorry but questions pertains to ${category}. Pls ask another question.`,
+        };
+      }
+      if (parsed.reason === "garbage") {
+        /* PM 2026-12-26: unintelligible text ("aadadadada") is NOT
+           "not-company" and NOT profanity - tell the person Ally could not
+           understand and they should re-type. */
+        return {
+          ok: false, read: true, reason: "garbage",
+          message: "Sorry, I could not understand what you typed. Please re-type your question again.",
         };
       }
       const reason = parsed.reason === "dating" ? "dating" : "not-company";

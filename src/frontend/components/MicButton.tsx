@@ -80,13 +80,21 @@ export function MicButton({ onTranscript, onPhaseChange }: Props) {
             body: blob,
           });
           const data = (await res.json()) as { text?: string; error?: string };
-          if (!res.ok || !data.text) {
+          if (!res.ok) {
             setPhase("error");
             setError(
               data?.error === "recording too long"
                 ? "That recording was too long - please keep it under a few minutes, or type your answer."
                 : "Speech-to-text is not available right now - please type your answer.",
             );
+            return;
+          }
+          /* PM 2026-12-26: 200 with EMPTY text means no words were caught
+             (a sound, not a sentence) - say so, and never hand "Okay" to
+             the answer box. */
+          if (!data.text) {
+            setPhase("idle");
+            setError("I couldn\u2019t catch any words - please speak again, or type your answer.");
             return;
           }
           setPhase("idle");

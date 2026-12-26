@@ -120,3 +120,39 @@ test("the STT backend stays whole though no screen offers the per-question mic",
   if (!example.includes("SPEECH_TO_TEXT="))
     throw new Error(".env.example must document SPEECH_TO_TEXT like the other server keys");
 });
+
+
+test("PM 2026-12-26: isFillerTranscript catches hallucinated fillers but keeps yes/no and real answers", async () => {
+  const { isFillerTranscript } = await import(FRONTEND + "/lib/speech.ts");
+  for (const f of ["Okay", "Okay.", "okay okay", "um", "hmm, yeah", "uh", "wow!", "hi", "thank you"]) {
+    assert.ok(isFillerTranscript(f), `"${f}" is filler-only`);
+  }
+  for (const real of ["yes", "no", "I moved to Delhi last week", "yes, I have a place"]) {
+    assert.ok(!isFillerTranscript(real), `"${real}" is a real answer`);
+  }
+});
+
+test("PM 2026-12-26: transcribeAudio maps a filler-only transcript to EMPTY text (no speech), not an answer", async () => {
+  process.env.SPEECH_TO_TEXT = "test-key";
+  try {
+    const { transcribeAudio, setSpeechFetcherForTests } = await import(FRONTEND + "/lib/speech.ts");
+    setSpeechFetcherForTests((async () => ({
+      ok: true,
+      json: async () => ({ results: { channels: [{ alternatives: [{ transcript: "Okay" }] }] } }),
+    })) as never);
+    const t = await transcribeAudio(new ArrayBuffer(8), "audio/webm");
+    assert.deepEqual(t, { text: "" });
+    setSpeechFetcherForTests(null);
+  } finally {
+    delete process.env.SPEECH_TO_TEXT;
+  }
+});
+
+test("PM 2026-12-26: route answers 200 with empty text for no-speech; MicButton says so and never stores it", () => {
+  const ROUTE = readFileSync(resolve(FRONTEND, "app/api/stt/route.ts"), "utf8");
+  assert.match(ROUTE, /return Response\.json\(\{ text: transcript\.text \}\)/);
+  assert.match(ROUTE, /if \(!transcript\)/);
+  const MIC = readFileSync(resolve(FRONTEND, "components/MicButton.tsx"), "utf8");
+  assert.match(MIC, /if \(!data\.text\) \{\s*setPhase\("idle"\);\s*setError\("I couldn/);
+  assert.ok(!/if \(!res\.ok \|\| !data\.text\)/.test(MIC), "empty text is no longer lumped with errors");
+});

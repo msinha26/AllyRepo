@@ -134,3 +134,42 @@ describe("PM 2026-12-26: search scope hydrates so the home curation does not cha
     assert.match(STORE, /meScope\.searchSeq = latestSearch\.seq \?\? \(meScope\.searchSeq \?\? 0\);/);
   });
 });
+
+describe("PM 2026-12-26: bookmark-screen hover text and note-button heights", () => {
+  test("the bookmark icon's hover text is 'Bookmarked. Tap to unbookmark', never 'Save'", () => {
+    const LIST = read("src/frontend/app/(app)/bookmarks/BookmarksList.tsx");
+    assert.match(LIST, /title="Bookmarked\. Tap to unbookmark"/);
+    assert.match(LIST, /aria-label=\{`Bookmarked\. Tap to unbookmark \$\{item\.name\}`\}/);
+    assert.ok(!/title="Save"/.test(LIST) && !/aria-label=\{`Save /.test(LIST), "no 'Save' hover text left on the bookmark screen");
+  });
+  test("PM 2026-12-26: Cancel under notes is the same 44px height as Save (the KYC height)", () => {
+    const NOTE = read("src/frontend/app/(app)/bookmarks/BookmarkNote.tsx");
+    const cancel = NOTE.match(/<button\s+type="button"[\s\S]*?style=\{\{[^}]*\}\}[\s\S]*?>\s*Cancel\s*<\/button>/);
+    assert.ok(cancel);
+    assert.ok(!/minHeight: 38|height: 38/.test(cancel[0]), "no 38px override - Cancel is plain .btn2 (44px)");
+    const CSS = read("src/frontend/app/globals.css");
+    assert.match(CSS, /\.btn2 \{\s*min-height: 44px;/);
+    assert.match(CSS, /\.btn \{[\s\S]*?min-height: 44px;/);
+    assert.match(CSS, /\.st-btn \{[\s\S]*?height: 44px;/);
+  });
+});
+
+describe("PM 2026-12-26: source popup keeps its fields on hydrated (legacy) picks", () => {
+  test("a null picks.source hydrates to a source built from the pick row, never the empty stub", () => {
+    const STORE = read("src/frontend/lib/store.ts");
+    const block = STORE.slice(STORE.indexOf("a legacy pick row"));
+    assert.match(block, /confidenceReason: p\.reason \|\| "Curated for you from live city data"/);
+    assert.match(block, /whyRecommended: p\.reason \|\| null/);
+    assert.match(block, /query_place_id=\$\{p\.placeId\}/);
+    assert.ok(!/name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: ""/.test(block));
+  });
+  test("the plan ADD button is the add-to-rhythm shape at the KYC 44px height", () => {
+    const CSS = read("src/frontend/app/globals.css");
+    const block = CSS.slice(CSS.indexOf(".pl-add {"));
+    assert.match(block, /min-height: 44px;[^}]*border: none;/);
+    assert.match(block, /font-size: 12px;/);
+    assert.match(block, /color: var\(--accent-deep\);/);
+    const TRUST = read("src/frontend/components/Trust.tsx");
+    assert.match(TRUST, /\+ Add to rhythm/);
+  });
+});

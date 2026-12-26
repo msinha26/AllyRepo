@@ -47,7 +47,12 @@ export function SlotCard({ slot, existing, busy, configured }: {
   /* ---- being moved ---------------------------------------------------- */
   if (editing) {
     return (
-      <form action={updateSlotAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <form
+        action={updateSlotAction}
+        onSubmit={() => setEditing(false)}
+        className="card"
+        style={{ display: "flex", flexDirection: "column", gap: 10 }}
+      >
         <input type="hidden" name="slotId" value={slot.id} />
         <strong className="h2" style={{ fontSize: 15 }}>{slot.title}</strong>
         {/* Its own id goes in, so it never reports clashing with itself. */}

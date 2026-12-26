@@ -10,15 +10,15 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "..", "..", "src/frontend");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-const PROMPT = read("lib/prompts/local-need.v1.md");
+const PROMPT = read("lib/prompts/local-need.v2.md");
 const COMPOSE = read("lib/prompts/compose.ts");
 const VET = read("lib/localNeedVet.ts");
 const ACTIONS = read("lib/actions.ts");
 const ASKPAGE = read("app/(app)/ask/page.tsx");
 
-describe("local-need.v1 is the live prompt and teaches the public-vs-local rule", () => {
+describe("local-need.v2 is the live prompt and teaches the public-vs-local rule", () => {
   test("pointer", () => {
-    assert.match(COMPOSE, /LOCAL_NEED_PROMPT = "local-need\.v1\.md"/);
+    assert.match(COMPOSE, /LOCAL_NEED_PROMPT = "local-need\.v2\.md"/);
   });
   test("public examples refused, local examples allowed", () => {
     assert.match(PROMPT, /What is the weather today\?" -> \{"ok": false, "reason": "public"\}/);
@@ -62,5 +62,36 @@ describe("the ask page shows the notice and keeps the typed question", () => {
   test("error notice renders with why, textarea prefills from q", () => {
     assert.match(ASKPAGE, /\{error && \(\s*\n\s*<div role="alert"/);
     assert.match(ASKPAGE, /defaultValue=\{q \? decodeURIComponent\(q\) : ""\}/);
+  });
+});
+
+describe("PM 2026-12-26: garbage in the ask-locals box gets the re-type message", () => {
+  test("local-need.v2 defines the garbage verdict, distinct from inappropriate and public", () => {
+    assert.match(PROMPT, /"reason": "garbage"/);
+    assert.match(PROMPT, /never classify\s+unintelligible text\s+as inappropriate/i);
+    assert.match(PROMPT, /aadadadada/);
+    assert.match(VET, /if \(parsed\.reason === "garbage"\)/);
+    assert.match(VET, /Sorry, I could not understand what you typed\. Please re-type your question again\./);
+  });
+  test("the full guardrail category list is enforced", () => {
+    for (const c of ["violence", "sexual content", "dating", "vulgar", "profanity", "hate", "terror", "threat", "blackmail", "fraud", "crime"])
+      assert.ok(PROMPT.includes(c), `prompt names ${c}`);
+    assert.match(VET, /"hate", "terror", "threat",\s*"blackmail", "vulgar"/);
+  });
+  test("garbage is vetted functionally", async () => {
+    process.env.MISTRAL_API_KEY = "test-key";
+    const { vetLocalNeedWithAI, setLocalNeedFetcherForTests } = await import("../../src/frontend/lib/localNeedVet.ts");
+    setLocalNeedFetcherForTests((async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({ ok: false, reason: "garbage" }) } }] }),
+    })) as never);
+    const v = await vetLocalNeedWithAI("aadadadada");
+    assert.equal(v.ok, false);
+    if (!v.ok) {
+      assert.equal(v.reason, "garbage");
+      assert.match(v.message, /could not understand/i);
+      assert.doesNotMatch(v.message, /profanity|Home chat/i);
+    }
+    setLocalNeedFetcherForTests(null);
   });
 });

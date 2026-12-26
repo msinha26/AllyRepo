@@ -115,34 +115,9 @@ export function SlotFields({
         </div>
       )}
 
-      {clashes.length > 0 && (
-        <div className="notice notice-warn" role="status">
-          <strong>
-            {DAYS[weekday]} {startTime}–{endTime} already has{" "}
-            {clashes.map((c) => c.title).filter(Boolean).join(" and ") || "something else"}.
-          </strong>
-          <span style={{ display: "block", marginTop: 4, fontSize: 13, lineHeight: 1.55 }}>
-            {alternatives.length > 0
-              ? "You can still add it here - or take one of these instead:"
-              : "You can still add it here. There is no free window of this length left that day."}
-          </span>
-          {alternatives.length > 0 && (
-            <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-              {alternatives.map((a) => (
-                <button
-                  key={a.startTime}
-                  type="button"
-                  className="btn2"
-                  style={{ minHeight: 36, fontSize: 13 }}
-                  onClick={() => { setStartTime(a.startTime); setEndTime(a.endTime); }}
-                >
-                  {a.startTime}–{a.endTime}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* PM 2026-12-26: the yellow clash-warning section is REMOVED from
+          every rhythm form (new and existing). A clash warns never blocks,
+          and the yellow box is gone from the UI. */}
     </>
   );
 }
