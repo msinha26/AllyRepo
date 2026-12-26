@@ -379,7 +379,7 @@ export function markOnboardingCompleted(confirmedAt: string): void {
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, latestSearch] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -459,6 +459,24 @@ export async function hydrateUserContent(userId: string): Promise<void> {
         lastErr instanceof Error ? lastErr.message : lastErr);
       return [] as Awaited<ReturnType<typeof persist.fetchRequestsForUserStrict>>;
     })(),
+    /* PM 2026-12-26: the latest "where" gesture too - the search scope was
+       in-memory only, so a cold lambda fell back to the home area and the
+       home curation lists keyed differently than the persisted ones and were
+       REBUILT into a different list on every return to Home. */
+    (async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await persist.fetchLatestSearchEventStrict(userId);
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      console.error("[hydrateUserContent] latest search_event read failed 3x -",
+        lastErr instanceof Error ? lastErr.message : lastErr);
+      return null;
+    })(),
   ]);
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
@@ -473,6 +491,22 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       }
     }
     if (u?.cityId && cities.cityById(u.cityId)) areas.setActiveCity(u.cityId);
+  }
+  /* PM 2026-12-26, constitutional: restore the search scope from the latest
+     search_events row, so homeListId keys the SAME persisted curation the
+     person last saw instead of missing it and rebuilding a different list.
+     In-process scope wins (a warm lambda already has it); the restored
+     area's name is healed against the active city's areas, like the setters. */
+  const meScope = d.users.find((x) => x.id === userId);
+  if (meScope && latestSearch && !meScope.searchAreaId && !meScope.searchLandmark) {
+    meScope.searchOrigin = latestSearch.origin === "cleared" ? null
+      : (latestSearch.origin as User["searchOrigin"]);
+    meScope.searchAreaId = latestSearch.areaId;
+    meScope.searchLandmark = latestSearch.landmark;
+    meScope.searchSeq = latestSearch.seq ?? (meScope.searchSeq ?? 0);
+    meScope.searchAreaName = latestSearch.areaId
+      ? areas.areaById(latestSearch.areaId)?.name ?? null
+      : null;
   }
   /* PM 2026-12-25 URGENT: merge the persisted raw answers into this
      account's in-memory record (in-process rows win, so a warm lambda is
@@ -581,7 +615,7 @@ export async function hydrateUserContent(userId: string): Promise<void> {
         reason: p.reason, saved: d.savedPickIds.includes(p.id), unbacked: false,
         safetyFlag: null, categories: [], whyItFits: [], reviewSummary: null,
         travelTimeEstimated: false, startsAt: null,
-        source: { name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: "" },
+        source: (p.source as Pick["source"]) ?? { name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: "" },
       } as Pick);
       picksByRequest.set(reqId, list);
     }
@@ -2399,7 +2433,7 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
   /* Constitutional audit 2026-12-16: the "where" gesture is stored in the
      database with its date-time. */
   persist.mirror(() => persist.persistSearchEvent(
-    me.id, me.searchOrigin ?? "cleared", areaId, me.searchLandmark, nowIso()));
+    me.id, me.searchOrigin ?? "cleared", areaId, me.searchLandmark, nowIso(), me.searchSeq));
   refreshForYou();
 }
 
@@ -2423,7 +2457,7 @@ export function setSearchFromPosition(areaId: string | null, seq?: number): bool
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   persist.mirror(() => persist.persistSearchEvent(
-    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso()));
+    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq));
   refreshForYou();
   return true;
 }
@@ -2534,7 +2568,7 @@ export function setSearchArea(areaId: string | null, seq?: number): void {
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   persist.mirror(() => persist.persistSearchEvent(
-    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso()));
+    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq));
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
      in (PRD 8.1). */
@@ -6339,15 +6373,24 @@ export function applyOnboardingAnswers(
      2026-12-03: "All the credentials are correct. Why is data not getting
      saved"). Chained, the answers always land after their user row. */
   persist.mirror(async () => {
-    await persist.persistUser({ id: u.id, email: u.email, name: u.displayName, isNew: u.memberKind === "newcomer" });
-    await persist.persistOnboardingAnswers(p.userId, answers);
+    /* Each write is guarded: the mirror swallows failures, and one failed
+       write must not skip the ones after it - the approved public summary
+       below is the one Settings reads on a cold lambda. */
+    try {
+      await persist.persistUser({ id: u.id, email: u.email, name: u.displayName, isNew: u.memberKind === "newcomer" });
+    } catch (e) { console.error("[confirm] persistUser failed:", e instanceof Error ? e.message : e); }
+    try {
+      await persist.persistOnboardingAnswers(p.userId, answers);
+    } catch (e) { console.error("[confirm] persistOnboardingAnswers failed:", e instanceof Error ? e.message : e); }
     /* PM 2026-12-25: the APPROVED public summary must land in
        profile_public_summaries at confirm - it was only ever written by
        the Settings save, so a cold lambda read no row and Settings showed an
        empty "How others see you" box. visible stays as the person left it
        (false until they toggle it on; R-04). */
     if (currentUser().publicSummary.summary) {
-      await persist.persistPublicSummary(p.userId, currentUser().publicSummary.summary, currentUser().publicSummary.visible);
+      try {
+        await persist.persistPublicSummary(p.userId, currentUser().publicSummary.summary, currentUser().publicSummary.visible);
+      } catch (e) { console.error("[confirm] persistPublicSummary failed:", e instanceof Error ? e.message : e); }
     }
   });
   recordProfileVersion("onboarding", null, "ally");

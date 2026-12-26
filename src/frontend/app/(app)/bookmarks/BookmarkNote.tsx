@@ -70,11 +70,22 @@ export function BookmarkNote({
             autoFocus
             style={{ resize: "vertical", width: "100%" }}
           />
-          <div>
+          <div style={{ display: "flex", gap: 8 }}>
             {/* Same look as the profile Edit/Save button: black with white
                 text, slim-dark (PM 2026-12-24). */}
             <button type="submit" className="btn2 btn-slim-dark" style={{ fontSize: 12, minWidth: 100, padding: "0 12px" }}>
               Save
+            </button>
+            {/* PM 2026-12-26: Cancel is ALWAYS shown beside Save when the note
+                box is open - "No, I don't want to write anything" collapses the
+                box without saving. */}
+            <button
+              type="button"
+              className="btn2"
+              style={{ fontSize: 12, minWidth: 100, padding: "0 12px" }}
+              onClick={() => setOpen(false)}
+            >
+              Cancel
             </button>
           </div>
         </form>

@@ -1160,3 +1160,24 @@ test("PM 2026-12-26: the Delhi city dropdown reads the baseline THROUGH the over
   /* other states untouched */
   assert.ok(citiesInState("Maharashtra").includes("Mumbai"));
 });
+
+test("PM 2026-12-26: a Google sign-up's name claim pre-fills the onboarding name box; email sign-ups stay empty", async () => {
+  const auth = await import("../../src/frontend/lib/auth.ts");
+  const store = await import("../../src/frontend/lib/store.ts");
+  store.resetStore();
+  const g = auth.createAccount({ email: "meha.sinha@gmail.com", via: "google", name: "Meha Sinha" });
+  assert.ok(!("error" in g));
+  if (!("error" in g)) {
+    assert.equal(store.currentUser().displayName, "Meha Sinha", "Google name claim becomes the display name");
+  }
+  store.resetStore();
+  const e = auth.createAccount({ email: "meha.sinha@gmail.com", password: "ally-demo-password", via: "email" });
+  assert.ok(!("error" in e));
+  if (!("error" in e)) {
+    assert.notEqual(store.currentUser().displayName, "Meha Sinha", "email sign-up keeps the handle placeholder, not a claimed name");
+  }
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+  assert.match(page, /account\.via === "google" \? currentUser\(\)\.displayName : ""/);
+  const flow = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
+  assert.match(flow, /q\.key === "name" && !answers\.name \? googleName : ""/);
+});

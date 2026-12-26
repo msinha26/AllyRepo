@@ -92,3 +92,17 @@ describe("PM 2026-12-25: Settings 'How others see you' is prepopulated on a cold
     assert.match(STORE3, /persistPublicSummary\(/);
   });
 });
+
+describe("PM 2026-12-26: the approved public summary is persisted at 'Looks right'", () => {
+  test("applyOnboardingAnswers queues persistPublicSummary, guarded so earlier failures cannot skip it", () => {
+    const STORE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "store.ts"), "utf8");
+    const block = STORE.slice(STORE.indexOf("persist.mirror(async () => {\n    /* Each write is guarded"));
+    assert.match(block, /persistOnboardingAnswers failed[\s\S]*?persistPublicSummary\(p\.userId/);
+    assert.match(block, /if \(currentUser\(\)\.publicSummary\.summary\) \{/);
+  });
+  test("the complete route writes profile_public_summaries strictly and awaited", () => {
+    const ROUTE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "onboarding", "complete", "route.ts"), "utf8");
+    assert.match(ROUTE, /persistPublicSummary\(currentUser\(\)\.id, summaryPublicNow, currentUser\(\)\.publicSummary\.visible\)/);
+    assert.match(ROUTE, /public summary strict write failed 3x/);
+  });
+});

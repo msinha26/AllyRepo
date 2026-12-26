@@ -200,7 +200,8 @@ const GUIDED_TEXT = {
   scrollbarGutter: "stable",
 } as const;
 
-export default function OnboardingFlow({ userId }: { userId: string }) {
+export default function OnboardingFlow({ userId, googleName = "" }: { userId: string; /** PM 2026-12-26: the name claim from a Google sign-up; pre-fills the name box. Empty for email sign-ups. */
+  googleName?: string }) {
   const router = useRouter();
   /* PM 2026-12-07: the person answered question 9 and landed back on
      "What is your name?", question 1 of 31.
@@ -857,7 +858,12 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
      re-shows only until the next pick. */
   const multiNow = multi.length > 0 ? multi : storedMulti;
   const current =
-    q.type === "multi" ? multiNow.join(MULTI_SEP) : draft !== "" ? draft : answers[q.key] ?? "";
+    q.type === "multi" ? multiNow.join(MULTI_SEP)
+    : draft !== "" ? draft
+    /* PM 2026-12-26: the name question starts pre-filled with the Google
+       account's name (email sign-ups pass "" and see an empty box, never the
+       email-handle placeholder). */
+    : (answers[q.key] ?? (q.key === "name" && !answers.name ? googleName : ""));
   const needsDetail =
     q.needsDetailWhen === undefined ? false :
     Array.isArray(q.needsDetailWhen)

@@ -26,7 +26,8 @@ export function AddAnything({ existing, busy }: {
   /* PM 2026-12-20: "Add to your rythm" -> "Add to Rythm", which also
      matches the second label beside it and the "+ Add to rhythm" on a
      curation card. */
-  const label = existing.length === 0 ? "Add to Rhythm" : "Add more to Rhythm";
+  /* PM 2026-12-26: the button is simply "Add" ("Add more" when slots exist). */
+  const label = existing.length === 0 ? "Add" : "Add more";
 
   if (!open) {
     return (
@@ -41,8 +42,15 @@ export function AddAnything({ existing, busy }: {
     );
   }
 
+  /* PM 2026-12-26: once the slot is added, the open "Add more" panel must
+     collapse to just the button again - only the new slot card stays below. */
+  const submit = async (fd: FormData) => {
+    await addSlotAction(fd);
+    setOpen(false);
+  };
+
   return (
-    <form action={addSlotAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <form action={submit} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row">
         <strong className="h2" style={{ fontSize: 15 }}>{label}</strong>
         <button
@@ -70,13 +78,15 @@ export function AddAnything({ existing, busy }: {
           on this screen has had Cancel beside Add all along, so the two
           disagreed about how to leave. */}
       <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setOpen(false)}>
+        {/* PM 2026-12-26: Cancel is the BLACK button, the white one is the
+            submit ("Add") - same black-left/white-right pairing as Settings. */}
+        <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setOpen(false)}>
           Cancel
         </button>
         {/* PM 2026-12-08: same wording as the arrival-from-curation form,
             so the two ways in agree on what the submit does: it adds the
             slot to the rhythm, not to the calendar. */}
-        <button type="submit" className="btn" style={{ flex: 1.4 }}>Add to Rhythm</button>
+        <button type="submit" className="btn2" style={{ flex: 1.4 }}>Add</button>
       </div>
 
       <span className="muted" style={{ fontSize: 12 }}>

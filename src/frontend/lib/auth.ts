@@ -69,7 +69,8 @@ export function accountById(id: string): Account | undefined {
 
 export type CreateAccountError = "taken" | "invalid_email" | "weak_password";
 
-export function createAccount(input: { email: string; password?: string; via: "email" | "google" }):
+export function createAccount(input: { email: string; password?: string; via: "email" | "google"; /** PM 2026-12-26: the name claim from the Google id_token, used as the display name so the onboarding name box can be pre-filled. */
+  name?: string | null }):
   | { account: Account; token: string }
   | { error: CreateAccountError } {
   const email = norm(input.email);
@@ -79,7 +80,7 @@ export function createAccount(input: { email: string; password?: string; via: "e
   }
   if (accountByEmail(email)) return { error: "taken" };
 
-  const user = newcomerFor(email);
+  const user = newcomerFor(email, input.name ?? undefined);
   const account: Account = {
     id: `acc-${db().accounts.length + 1}-${randomBytes(3).toString("hex")}`,
     email,
@@ -136,9 +137,14 @@ export async function hydrateAuth(force = false): Promise<void> {
 }
 
 /** A fresh newcomer: pre-consent, pre-onboarding, unverified, no Lanterns. */
-function newcomerFor(email: string): User {
+function newcomerFor(email: string, googleName?: string): User {
   const handle = email.split("@")[0].replace(/[^a-zA-Z0-9]/g, " ").trim() || "Friend";
-  const displayName = handle.charAt(0).toUpperCase() + handle.slice(1);
+  /* PM 2026-12-26: a Google sign-up carries the person's real name in the
+     id_token - use it instead of deriving one from the email handle. Email
+     sign-up passes nothing and keeps the handle-derived placeholder (the
+     onboarding name question still asks for the real one). */
+  const claimed = (googleName ?? "").trim();
+  const displayName = claimed.length >= 2 ? claimed.slice(0, 80) : handle.charAt(0).toUpperCase() + handle.slice(1);
   const u: User = {
     id: `u-${createHash("sha256").update(email).digest("hex").slice(0, 8)}`,
     email,

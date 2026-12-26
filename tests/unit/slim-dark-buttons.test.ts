@@ -26,9 +26,12 @@ describe(".btn-slim-dark is the dark, slimmer EDIT/SAVE style", () => {
   test("black background, dark border, white text, 38px tall", () => {
     const block = CSS.match(/\.btn-slim-dark,[\s\S]*?\{[^}]+\}/);
     assert.ok(block, ".btn-slim-dark rule exists");
-    assert.match(block[0], /background:\s*var\(--st-ink\)/);
-    assert.match(block[0], /border:\s*1px solid var\(--st-ink\)/);
-    assert.match(block[0], /color:\s*#ffffff/);
+    /* PM 2026-12-26: --st-ink is scoped under .st only, so the rule carries
+       a global fallback - without it the button is white-on-white outside
+       Settings and invisible (rhythm Edit bug). */
+    assert.match(block[0], /background:\s*var\(--st-ink, var\(--accent\)\)/);
+    assert.match(block[0], /border:\s*1px solid var\(--st-ink, var\(--accent\)\)/);
+    assert.match(block[0], /color:\s*(#ffffff|var\(--st-ink-ink, #ffffff\))/);
     assert.match(block[0], /height:\s*38px/);
     assert.match(block[0], /min-height:\s*38px/);
   });
@@ -89,5 +92,30 @@ describe("rhythm screen EDIT and SAVE buttons", () => {
   test("AddSlot Edit and Save", () => {
     assert.match(ADD_SLOT, /className="btn2 btn-slim-dark"[\s\S]{0,160}Edit/);
     assert.match(ADD_SLOT, /className="btn btn-slim-dark"[\s\S]{0,60}Save</);
+  });
+});
+
+describe("PM 2026-12-26: loading screen matches the attached Loader UI", () => {
+  test("the animated 'll' bars, colors, keyframes and texts are all in place", () => {
+    const CSS = read("app/globals.css");
+    assert.match(CSS, /@keyframes ally-loader-b \{\s*50% \{ transform: translateY\(-10px\); \}/);
+    assert.match(CSS, /\.ally-loader-bar \{[\s\S]*?animation: ally-loader-b 1\.2s ease-in-out infinite;/);
+    assert.match(CSS, /\.ally-loader-bar-2 \{ animation-delay: 0\.2s; \}/);
+    assert.match(CSS, /prefers-reduced-motion: reduce\) \{\s*\.ally-loader-bar \{ animation: none; \}/);
+    assert.match(CSS, /background: #fbfafb;/);
+    assert.match(CSS, /color: #4a1228;/);
+    /* PM 2026-12-26: the loader's font is the app-wide one (Tinos), same as
+       the rest of the screens. */
+    assert.match(CSS, /\.ally-loader \{[\s\S]*?font-family: var\(--font-body\);/);
+    const C = read("components/AllyLoader.tsx");
+    assert.match(C, /height: 56, background: "#e8557f"/);
+    assert.match(C, /height: 48, background: "#e59a00"/);
+    assert.match(C, /heading = "Just a moment"/);
+    assert.match(C, /sub = "Ally is getting things ready for you\."/);
+    const L = read("app/(app)/loading.tsx");
+    assert.match(L, /<AllyLoader minHeight="70vh" \/>/);
+    const H = read("app/(app)/home/loading.tsx");
+    assert.match(H, /ally-just-onboarded/);
+    assert.match(H, /Give us a moment\. Ally is finding picks for you\./);
   });
 });

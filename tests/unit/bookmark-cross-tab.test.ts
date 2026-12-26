@@ -97,3 +97,40 @@ describe("PM 2026-12-26: saved_picks carries place_id so cold-lambda matching wo
     assert.match(STORE2, /placeId: existing\?\.placeId \?\? d\.placeId \?\? null/);
   });
 });
+
+describe("PM 2026-12-26: note box always shows Save AND Cancel; source persists with picks", () => {
+  test("BookmarkNote renders both Save and Cancel whenever the box is open", () => {
+    const NOTE2 = read("src/frontend/app/(app)/bookmarks/BookmarkNote.tsx");
+    const form = NOTE2.slice(NOTE2.indexOf("{open && ("));
+    assert.match(form, /<button type="submit"[^>]*>\s*Save\s*<\/button>/);
+    assert.match(form, /<button\s+type="button"[\s\S]*?onClick=\{\(\) => setOpen\(false\)\}[\s\S]*?>\s*Cancel\s*<\/button>/);
+  });
+  test("picks persist their source jsonb and hydration uses it (same popup on bookmarks)", () => {
+    const SCHEMA3 = read("supabase/schema.sql");
+    const PERSIST3 = read("src/frontend/lib/persist.ts");
+    const STORE3 = read("src/frontend/lib/store.ts");
+    assert.ok(SCHEMA3.includes("picks add column if not exists source jsonb"));
+    assert.match(PERSIST3, /source: p\.source \? JSON\.stringify\(p\.source\) : null/);
+    assert.match(PERSIST3, /select=app_key,request_id,rank,name,reason,place_id,source/);
+    assert.match(STORE3, /source: \(p\.source as Pick\["source"\]\) \?\?/);
+  });
+});
+
+describe("PM 2026-12-26: search scope hydrates so the home curation does not change on return", () => {
+  test("search_events persist the gesture seq and schema has the column", () => {
+    const SCHEMA = read("supabase/schema.sql");
+    const PERSIST = read("src/frontend/lib/persist.ts");
+    assert.ok(SCHEMA.includes("search_events add column if not exists seq integer"));
+    assert.match(PERSIST, /export async function fetchLatestSearchEventStrict\(userId: string\)/);
+    assert.match(PERSIST, /select=origin,area_id,landmark,seq&user_id=eq\./);
+    assert.match(PERSIST, /seq: seq \?\? null,/);
+    const STORE = read("src/frontend/lib/store.ts");
+    assert.equal((STORE.match(/nowIso\(\), me\.searchSeq\)\)\;/g) ?? []).length, 3);
+  });
+  test("hydrateUserContent restores origin/area/landmark/seq when the in-memory scope is empty", () => {
+    const STORE = read("src/frontend/lib/store.ts");
+    assert.match(STORE, /fetchLatestSearchEventStrict\(userId\)/);
+    assert.match(STORE, /if \(meScope && latestSearch && !meScope\.searchAreaId && !meScope\.searchLandmark\) \{/);
+    assert.match(STORE, /meScope\.searchSeq = latestSearch\.seq \?\? \(meScope\.searchSeq \?\? 0\);/);
+  });
+});

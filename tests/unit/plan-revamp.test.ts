@@ -82,7 +82,8 @@ describe("each row is a done / not-done slider with rename, dates and x", () => 
     assert.match(body, /by \{dayMonth\(step\.targetDate\)\}/);
     assert.match(body, /done \{dayMonth\(step\.completedAt\.slice\(0, 10\)\)\}/);
     assert.match(body, /startTransition\(\(\) => planDeleteStepAction\(fd\)\)/);
-    assert.match(body, /<form id=\{`rename-\$\{step\.id\}`\} action=\{planRenameStepAction\}/);
+    /* PM 2026-12-26: the title's Enter submits the one save form (name+date). */
+    assert.match(body, /id=\{`save-\$\{step\.id\}`\}\s+action=\{planTargetDateAction\}/);
     assert.match(body, /name="title"/);
     assert.match(body, /defaultValue=\{step\.title\}/, "the inline title editor keeps the current name");
     assert.match(body, /Done by \(optional\)/);
@@ -151,5 +152,39 @@ describe("the 'basics are done' card is gone for good", () => {
     assert.ok(!/allBasicsDone/.test(code), "the basics-done flag is not even computed");
     assert.ok(!/The basics are done/.test(code), "the card heading is gone from the rendered screen");
     assert.ok(!/Build a rhythm|Find company/.test(code), "its CTAs are gone from the plan screen");
+  });
+});
+
+describe("PM 2026-12-26: 'by' date keeps its own value across tabs, with the year", () => {
+  const ROW = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "plan", "PlanStepRow.tsx"), "utf8");
+  const SCHEMA = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "schema.sql"), "utf8");
+  const PERSIST = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "persist.ts"), "utf8");
+  test("dates on the plan render as Day Month Year (year always shown)", () => {
+    assert.ok(ROW.includes('day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata"'));
+    assert.ok(!ROW.includes('d.split(",")[0]'), "the year-less split is gone");
+  });
+  test("the 'by' date is shown even when the step is done", () => {
+    assert.ok(ROW.includes("{step.targetDate && <> \u00b7 by {dayMonth(step.targetDate)}</>}"));
+    assert.ok(!ROW.includes("step.targetDate && !isDone"), "no !isDone guard hides the by date");
+  });
+  test("completed_at is persisted and hydrated (done date survives a cold lambda)", () => {
+    assert.ok(SCHEMA.includes("plan_steps add column if not exists completed_at timestamptz"));
+    assert.ok(PERSIST.includes("completed_at: s.completedAt ?? null,"));
+    assert.ok(PERSIST.includes("completedAt: r.completed_at == null ? null : String(r.completed_at),"));
+  });
+});
+
+describe("PM 2026-12-26: a to-do that is not done is always editable (name AND date)", () => {
+  const ROW = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "plan", "PlanStepRow.tsx"), "utf8");
+  test("the title input submits the card's save form, so Enter saves name and date together", () => {
+    assert.ok(ROW.includes('form={`save-${step.id}`}'), "title input points at the save form");
+    assert.ok(ROW.includes('id={`save-${step.id}`}'), "the date form carries that id");
+    assert.ok(ROW.includes("action={planTargetDateAction}"), "the save form posts name+date");
+    assert.ok(!ROW.includes("rename-${step.id}"), "the rename-only form is gone");
+  });
+  test("editing is gated on NOT done only - open todos always render both editors", () => {
+    assert.ok(ROW.includes("{open && !isDone ? ("), "title editor renders when open and not done");
+    assert.ok(/\{isDone \? \(\s*<span className="muted"[\s\S]*?Done by/.test(ROW), "done shows plain text");
+    assert.ok(!/open && isDone/.test(ROW), "no path renders editors for a done step");
   });
 });

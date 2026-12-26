@@ -50,3 +50,27 @@ test("the prompt names the guardrail categories and the relevance rule", async (
     assert.ok(md.includes(w), `prompt mentions ${w}`);
   }
 });
+
+test("gibberish like QQQEQ is refused as garbage, never as profanity", async () => {
+  process.env.MISTRAL_API_KEY = "test-key";
+  stubWith({ ok: false, reason: "garbage" });
+  const v = await vetPlaceAskWithAI(CLINIC, "Anand Vihar", "QQQEQ");
+  assert.equal(v.ok, false);
+  if (!v.ok) {
+    assert.equal(v.reason, "garbage");
+    assert.match(v.message, /could not understand/i);
+    assert.match(v.message, /re-type/i);
+    assert.doesNotMatch(v.message, /profanity/i);
+  }
+});
+
+test("place-ask.v2 prompt: garbage is its own verdict, distinct from profanity", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const md = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts", "place-ask.v2.md"), "utf8");
+  assert.match(md, /"reason": "garbage"/);
+  assert.match(md, /never classify unintelligible text as\s+profanity/i);
+  assert.match(md, /QQQEQ/);
+  const { PLACE_ASK_PROMPT } = await import("../../src/frontend/lib/prompts/compose.ts");
+  assert.equal(PLACE_ASK_PROMPT, "place-ask.v2.md");
+});

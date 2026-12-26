@@ -76,7 +76,8 @@ describe("SAVE collapses the card", () => {
 describe("SAVE on one card never touches another", () => {
   test("the date form carries only its own stepId and reads only its own title input", () => {
     const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    assert.match(body, /<form\s+action=\{planTargetDateAction\}[\s\S]*?<input type="hidden" name="stepId" value=\{step\.id\} \/>/,
+    /* PM 2026-12-26: the Save form carries the id the title input submits to. */
+    assert.match(body, /<form\s+id=\{`save-\$\{step\.id\}`\}\s+action=\{planTargetDateAction\}[\s\S]*?<input type="hidden" name="stepId" value=\{step\.id\} \/>/,
       "the Save form is scoped to this row's step id");
     assert.match(body, /document\.getElementById\(`title-\$\{step\.id\}`\)/,
       "the edited title is read from this row's own input only");
