@@ -461,6 +461,27 @@ export async function persistChatbotMessage(
   }]);
 }
 
+/** STRICT variant of persistChatbotMessage for the home-chatbot textbox:
+ *  a question the person typed there must land in chatbot_messages before
+ *  the action responds (PM 2026-12-26: every textbox's content is
+ *  persisted; the mirror's swallowing write can be lost to a lambda
+ *  freeze). Throws on failure so the caller retries. */
+export async function persistChatbotMessageStrict(
+  userId: string,
+  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string },
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsertStrict("chatbot_messages", [{
+    id: mirrorUuid(msg.id),
+    user_id: mirrorUuid(userId),
+    role: msg.role,
+    text: msg.text,
+    sources: msg.sources && msg.sources.length > 0 ? JSON.stringify(msg.sources) : null,
+    request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
+    created_at: msg.at,
+  }], "id");
+}
+
 /** The app's word for what the person did, as the schema's `feedback_action`
     enum spells it - or null when it is not a pick_feedback row at all.
  

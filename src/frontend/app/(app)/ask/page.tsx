@@ -6,6 +6,7 @@
 
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 import { askAction } from "@/lib/actions";
 import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
@@ -47,7 +48,7 @@ export default async function AskEntryPage({
 
   return (
     <div className="wrap mid">
-      <Link href="/home" className="back">← Home</Link>
+      <BackLink />
       <h1 className="h1">{heading}</h1>
 
       {/* PM 2026-12-24: the AI local-need gate sends the question back here
@@ -66,9 +67,9 @@ export default async function AskEntryPage({
         <label className="field">
           What do you want?
           <textarea name="question" className="textarea" placeholder={placeholder} required defaultValue={q ? decodeURIComponent(q) : ""} />
-          {place && (
-            <span className="muted" style={{ fontSize: 12.5 }}>About {place} - people in this area will see your question.</span>
-          )}
+          {/* PM 2026-12-26: the "About {place} - people in this area will see
+              your question." line is removed - the placeholder already names
+              the place, and the line below states the audience. */}
         </label>
 
         {/* PM 2026-12-16: an ask made FROM a pick (D-Mart etc.) needs NO area
@@ -77,10 +78,12 @@ export default async function AskEntryPage({
         {place ? (
           <>
             <input type="hidden" name="areaId" value={area ?? searchAreaId()} />
+            <input type="hidden" name="place" value={place} />
             <input type="hidden" name="radiusKm" value="10" />
+            {/* PM 2026-12-26: the ONLY message below the textbox on a place
+                ask, verbatim. */}
             <span className="muted" style={{ fontSize: 13 }}>
-              About <strong>{place}</strong> in {mapArea?.name ?? "your area"} - locals within 10 km are
-              auto-selected.
+              Locals within 10 km are notified.
             </span>
           </>
         ) : area ? (

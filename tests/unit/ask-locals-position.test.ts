@@ -70,7 +70,7 @@ describe("ask-from-a-pick flow (PM 2026-12-16)", () => {
   test("a place-ask hides the area dropdown and sends radiusKm=10", () => {
     assert.match(askPage, /\{place \? \(/);
     assert.match(askPage, /name="radiusKm" value="10"/);
-    assert.match(askPage, /locals within 10 km are\s*auto-selected/i);
+    assert.match(askPage, /Locals within 10 km are notified\./);
   });
 
   test("askAction redirects a locals question to the map with from=home", () => {
