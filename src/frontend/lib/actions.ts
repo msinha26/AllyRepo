@@ -582,7 +582,7 @@ export async function feedbackAction(formData: FormData) {
             pk ? { requestId: owning?.id ?? "", rank: pk.rank, name: pk.name, reason: pk.reason } : null,
             owning,
           );
-          await persistSavedPickRowStrict(me.id, pickId, at);
+          await persistSavedPickRowStrict(me.id, pickId, at, pk?.placeId ?? null);
         } else {
           await deleteSavedPickRowStrict(me.id, pickId);
         }

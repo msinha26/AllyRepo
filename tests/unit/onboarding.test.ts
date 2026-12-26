@@ -1148,3 +1148,15 @@ describe("PM 2026-12-24: native-place help text", () => {
     assert.ok(!src.includes("Home, before here"));
   });
 });
+
+test("PM 2026-12-26: the Delhi city dropdown reads the baseline THROUGH the override (tourism ministry's 8 cities)", async () => {
+  const { citiesInState } = await import("../../src/frontend/lib/onboarding.ts");
+  const delhi = citiesInState("Delhi");
+  for (const c of ["Qila Rai Pithora", "Siri", "Tughlaqabad", "Jahanpanah", "Firozabad", "Purana Qila", "Shahjahanabad", "New Delhi"]) {
+    assert.ok(delhi.includes(c), `Delhi dropdown has ${c}`);
+  }
+  assert.ok(!delhi.includes("East Delhi") && !delhi.includes("North Delhi") && !delhi.includes("South Delhi"),
+    "raw LGD district entries are replaced, not appended");
+  /* other states untouched */
+  assert.ok(citiesInState("Maharashtra").includes("Mumbai"));
+});

@@ -523,19 +523,20 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     if (newest && newest.action === "unsave") continue;
     if (!d.savedPickIds.includes(row.pickId)) d.savedPickIds.push(row.pickId);
     if (!d.savedSnapshots.some((s2) => s2.pickId === row.pickId)) {
-      d.savedSnapshots.push({ pickId: row.pickId, placeId: null, name: row.name, at: row.at });
+      d.savedSnapshots.push({ pickId: row.pickId, placeId: row.placeId ?? null, name: row.name, at: row.at });
     }
-    if (!newest) d.feedback.unshift({ pickId: row.pickId, placeId: null, action: "save", reason: null, at: row.at });
+    if (!newest) d.feedback.unshift({ pickId: row.pickId, placeId: row.placeId ?? null, action: "save", reason: null, at: row.at });
   }
   /* PM 2026-12-25, constitutional: the query/conversation ledger hydrates too.
-     In-process rows win (a warm lambda already has them); HOME'S OWN cached
-     lists are skipped on purpose - their pick ids would sit in the homeRail
-     cache with empty picks and the rail would serve [] forever instead of
-     rebuilding. Threads and messages follow their requests. */
+     In-process rows win (a warm lambda already has them). PM 2026-12-26:
+     HOME'S OWN cached lists hydrate WITH their persisted picks - the curation
+     the person already saw is served again on a cold lambda instead of a
+     rebuilt, different list. (Before, home-list ids were skipped entirely and
+     the rail rebuilt from scratch on every fresh lambda.) Threads and
+     messages follow their requests. */
   const hydratedRequests: AllyRequest[] = [];
   for (const r of dbRequests) {
     if (d.requests.some((x) => x.id === r.id)) continue;
-    if (isHomeListRequest(r.id)) continue;
     hydratedRequests.push({
       id: r.id, userId: r.userId, kind: r.kind as AllyRequest["kind"],
       questionText: r.questionText, areaId: r.areaId,
@@ -556,12 +557,36 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     const appKeys = hydratedRequests.map((r) => r.id);
     let dbThreads: Awaited<ReturnType<typeof persist.fetchThreadsForRequestsStrict>> = [];
     let dbMessages: Awaited<ReturnType<typeof persist.fetchMessagesForThreadsStrict>> = [];
+    let dbPicks: Awaited<ReturnType<typeof persist.fetchPicksForRequestsStrict>> = [];
     try {
       dbThreads = await persist.fetchThreadsForRequestsStrict(appKeys);
       dbMessages = await persist.fetchMessagesForThreadsStrict(dbThreads.map((t) => t.id));
+      dbPicks = await persist.fetchPicksForRequestsStrict(appKeys);
     } catch (e) {
-      console.error("[hydrateUserContent] threads/messages read failed -",
+      console.error("[hydrateUserContent] threads/messages/picks read failed -",
         e instanceof Error ? e.message : e);
+    }
+    /* attach the persisted picks to their requests - pick ids are positional
+       ("pk-<requestAppKey>-<rank>"), so the request app key is read off the id */
+    const reqKeys = new Set(appKeys);
+    const picksByRequest = new Map<string, Pick[]>();
+    for (const p of dbPicks) {
+      const m = p.id.match(/^pk-(.+)-\d+$/);
+      const reqId = m ? m[1] : "";
+      if (!reqKeys.has(reqId)) continue;
+      const list = picksByRequest.get(reqId) ?? [];
+      list.push({
+        id: p.id, rank: p.rank, name: p.name, placeId: p.placeId, eventId: null,
+        distanceM: 0, travelTimeS: null, travelMode: null,
+        reason: p.reason, saved: d.savedPickIds.includes(p.id), unbacked: false,
+        safetyFlag: null, categories: [], whyItFits: [], reviewSummary: null,
+        travelTimeEstimated: false, startsAt: null,
+        source: { name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: "" },
+      } as Pick);
+      picksByRequest.set(reqId, list);
+    }
+    for (const r of hydratedRequests) {
+      r.picks = picksByRequest.get(r.id) ?? [];
     }
     for (const t of dbThreads) {
       if (d.threads.some((x) => x.id === t.id)) continue;
@@ -3434,7 +3459,7 @@ export async function bookmarkRows(): Promise<BookmarkRow[]> {
     merged.set(d.pickId, {
       pickId: d.pickId,
       name: d.name || existing?.name || db().savedSnapshots.find((s2) => s2.pickId === d.pickId)?.name || d.pickId,
-      placeId: existing?.placeId ?? null,
+      placeId: existing?.placeId ?? d.placeId ?? null,
       at: d.at || existing?.at || "",
       note: existing?.note ?? null,
     });

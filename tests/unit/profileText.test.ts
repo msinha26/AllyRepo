@@ -506,3 +506,43 @@ describe("PM profile grammar fixes (2026-12-24)", () => {
     assert.match(priv, /spiritual people/);
   });
 });
+
+test("PM 2026-12-26: a pure-praise fragment never renders - standalone or glued to a frame ('Its awesome.')", async () => {
+  const { buildParagraphs, buildPublic } = await import("../../src/frontend/lib/profileText.ts");
+  const answers: Record<string, string> = {
+    name: "TestA", is_new: "Yes, I'm new here", city: "East Delhi",
+    moved_from: "Indore, Madhya Pradesh", arrived_on: "Earlier this month",
+    moved_with: "On my own", stay_length: "long term", has_place: "No, still looking",
+    home_area: "Anand Vihar | Defence Colony",
+    native_place: "Bettiah, Bihar",
+    meeting_people: "Easygoing and balanced | The helper - I like being useful to others | Easygoing and balanced",
+    about_you: [
+      "1. What I like most about Bettiah, Bihar and Indore, Madhya Pradesh is Its awesome. And the fact that you have extended family there.",
+      "2. Personality wise, I am easygoing and balanced",
+    ].join("\n"),
+  };
+  const priv = buildParagraphs(answers as never).flat().join("\n");
+  assert.ok(!/its awesome/i.test(priv), "praise fragment gone from the private profile");
+  assert.match(priv, /extended family there\./, "the real content survives");
+  assert.ok(!/the helper/i.test(priv), "role chip gone");
+  assert.ok(!/easygoing and balanced.*easygoing and balanced/i.test(priv), "trait not duplicated");
+  const pub = buildPublic(answers as never);
+  assert.ok(!/its awesome/i.test(pub) && !/the helper/i.test(pub), "public summary clean too");
+});
+
+test("PM 2026-12-26: a typed drink never appears in the 'I eat ...' summary line", async () => {
+  const { buildPublic, buildParagraphs } = await import("../../src/frontend/lib/profileText.ts");
+  const answers: Record<string, string> = {
+    name: "TestA",
+    food_veg: "coconut water with chia seeds",
+    food_drink: "black coffee or coconut water with chia seeds",
+    meeting_people: "Easygoing and balanced | The helper - I like being useful to others | Easygoing and balanced",
+  };
+  const pub = buildPublic(answers as never);
+  assert.ok(!/I eat[^.]*coconut water/i.test(pub), "no 'I eat coconut water...' in the summary");
+  assert.ok(!/the helper/i.test(pub) && !/easygoing and balanced.*easygoing and balanced/i.test(pub),
+    "summary personality: no 'the helper', no duplicated trait");
+  assert.match(pub, /I'd say I'm easygoing and balanced\./);
+  const priv = buildParagraphs(answers as never).flat().join("\n");
+  assert.ok(!/you love coconut water/i.test(priv), "private profile: drink not in the food-love line");
+});

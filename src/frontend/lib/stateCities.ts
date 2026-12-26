@@ -203,6 +203,16 @@ function baselineWithOverrides(stateKey: string): RawStateCity[] {
   return ov ?? baselineStateCities(stateKey);
 }
 
+/** The baseline city list for a STATE LABEL ("Delhi"), with the
+ *  per-state overrides applied - exported so the onboarding dropdown reads
+ *  the same list the rest of the app does. Without this, citiesInState in
+ *  onboarding.ts read the raw LGD baseline and Delhi showed only its five
+ *  administrative entries instead of the overridden city list (PM
+ *  2026-12-26). */
+export function baselineCitiesForStateLabel(state: string): RawStateCity[] {
+  return baselineWithOverrides(stateNameKey(state));
+}
+
 export function mergeBaselineInto(state: string, live: RawStateCity[]): RawStateCity[] {
   const base = baselineWithOverrides(stateNameKey(state));
   const out = [...live];
@@ -303,6 +313,15 @@ export function baselineCoordsFor(
   for (const [state, rows] of Object.entries(BASELINE_STATE_CITIES)) {
     const hit = rowsOf(state, rows);
     if (hit) return hit;
+  }
+  /* PM 2026-12-26: an OVERRIDE city must resolve even when no state was
+     passed - the /api/areas route asks by city name alone, and without
+     this the Delhi override cities (Firozabad, Purana Qila, ...) fell
+     through to null and the route answered "no areas" for them. Override
+     entries carry null coordinates; the caller geocodes on demand. */
+  for (const [stateKey2, rows] of Object.entries(BASELINE_OVERRIDES)) {
+    const hit = rows.find((c) => stateNameKey(c.name) === key);
+    if (hit) return { name: hit.name, state: stateKey2, lat: hit.lat, lng: hit.lng };
   }
   return null;
 }

@@ -26,3 +26,18 @@ describe("home route loading screen (post-onboarding)", () => {
     assert.match(LOADING, /role="status"/);
   });
 });
+
+describe("PM 2026-12-26: the message shows ONLY on the landing right after 'Looks right'", () => {
+  const ROUTE = readFileSync(join(FE, "app", "api", "onboarding", "complete", "route.ts"), "utf8");
+  const PAGE = readFileSync(join(FE, "app", "(app)", "home", "page.tsx"), "utf8");
+  test("the complete route sets a short-lived ally-just-onboarded cookie", () => {
+    assert.match(ROUTE, /res\.cookies\.set\("ally-just-onboarded", "1", \{ maxAge: \d+, path: "\/"/);
+  });
+  test("loading.tsx renders the message only when the cookie is present, else nothing", () => {
+    assert.match(LOADING, /cookies\(\)/);
+    assert.match(LOADING, /jar\.get\("ally-just-onboarded"\)\?\.value !== "1"\) return null/);
+  });
+  test("the home page clears the cookie once landed (one-visit only)", () => {
+    assert.match(PAGE, /cookies\(\)\)\.delete\("ally-just-onboarded"\)/);
+  });
+});

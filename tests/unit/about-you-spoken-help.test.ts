@@ -56,3 +56,18 @@ describe("PM 2026-12-25: the help line matches the app font and the textbox widt
     assert.match(FLOW, /<div style=\{\{ position: "relative", width: "100%" \}\}>/);
   });
 });
+
+test("PM 2026-12-26: every onboarding help line is justified (all three render paths)", () => {
+  const src = FLOW;
+  const paths = src.match(/textAlign: "justify"/g) ?? [];
+  assert.ok(paths.length >= 3, `expected >=3 justified help paths, found ${paths.length}`);
+  /* the privateNote pill branch specifically - the long about-you instruction */
+  const branch = src.slice(src.indexOf("q.privateNote ?"));
+  assert.match(branch.slice(0, 600), /textAlign: "justify"/, "the privateNote pill is justified too");
+});
+
+test("PM 2026-12-26: the about-you help never hardcodes a question count (17 chips are offered, old text said 16)", async () => {
+  const { ABOUT_YOU_HELP, aboutYouChipsInOrder } = await import("../../src/frontend/lib/onboarding.ts");
+  assert.ok(!/\b\d+\s+short sentences/i.test(ABOUT_YOU_HELP), "no hardcoded count in the help text");
+  assert.equal(aboutYouChipsInOrder().length, 17, "the guided round offers 17 starters");
+});

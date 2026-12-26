@@ -28,6 +28,7 @@ import { HomeChatbot } from "@/components/HomeChatbot";
 import { ShowMore } from "@/components/ShowMore";
 import type { Area } from "@/lib/types";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import {
   chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces,
   onboardingAnswersOf,
@@ -64,6 +65,9 @@ export default async function HomePage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  /* PM 2026-12-26: the post-onboarding loading message is a one-visit thing -
+     clear the marker cookie as Home renders, so no later load shows it. */
+  try { (await cookies()).delete("ally-just-onboarded"); } catch { /* best effort */ }
   /* The city's areas, fetched at run time - this also warms the lookup
      every later line on this page does.
 

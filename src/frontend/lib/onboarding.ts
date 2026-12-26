@@ -28,7 +28,8 @@
    =========================================================================== */
 
 import { CITY_OPTIONS, UNION_TERRITORIES } from "./cities.ts";
-import { BASELINE_STATE_CITIES, baselineStateCities } from "./stateCitiesBaseline.ts";
+import { BASELINE_STATE_CITIES } from "./stateCitiesBaseline.ts";
+import { baselineCitiesForStateLabel } from "./stateCities.ts";
 
 export type QType =
   | "text" | "long" | "choice" | "boolean" | "money" | "tags"
@@ -665,7 +666,10 @@ export const citiesInState = (state: string): string[] => {
      in the list stays exactly as the LGD spells it - "Chumukedima Town"
      is how that one is written, and inventing a shorter form would be
      Ally renaming a real place. */
-  const baseline = baselineStateCities(state).map((c) => c.name).filter(Boolean);
+  /* PM 2026-12-26: read the baseline THROUGH the per-state overrides, so the
+     Delhi dropdown shows the overridden city list (the tourism ministry's
+     eight cities), not the raw LGD administrative entries. */
+  const baseline = baselineCitiesForStateLabel(state).map((c) => c.name).filter(Boolean);
   const bare = new Set(
     [...registry, ...baseline].map((n) => n.toLowerCase()).filter((n) => !n.endsWith(" town")),
   );

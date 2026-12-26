@@ -1642,7 +1642,7 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
                   onboarding cards is subtext, so every one of them is
                   now clearly visible: 14px, half-bold, in the darker
                   --ink-soft ink instead of the faint --ink-muted gray. */}
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)", textAlign: "justify", fontFamily: "var(--font-body)" }}>
                 {followUp.fu.help}
               </p>
               {retry && (
@@ -1708,7 +1708,7 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
                   {pairQ.prompt}
                 </label>
                 {pairQ.help && (
-                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>
+                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)", textAlign: "justify", fontFamily: "var(--font-body)" }}>
                     {pairQ.help}
                   </p>
                 )}
@@ -1748,7 +1748,7 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
               q.privateNote ? (
                 <span
                   className="pill pill-neutral"
-                  style={{ fontSize: 12, padding: "8px 12px", lineHeight: 1.45, whiteSpace: "pre-line", display: "block" }}
+                  style={{ fontSize: 12, padding: "8px 12px", lineHeight: 1.45, whiteSpace: "pre-line", display: "block", textAlign: "justify", fontFamily: "var(--font-body)" }}
                 >
                   {help}
                 </span>

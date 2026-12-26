@@ -74,3 +74,26 @@ describe("bookmark screen UI contract", () => {
     assert.match(LIST, /name="back" value="\/bookmarks"/);
   });
 });
+
+describe("PM 2026-12-26: saved_picks carries place_id so cold-lambda matching works by PLACE", () => {
+  const SCHEMA2 = read("supabase/schema.sql");
+  const PERSIST2 = read("src/frontend/lib/persist.ts");
+  const STORE2 = read("src/frontend/lib/store.ts");
+  const ACTIONS2 = read("src/frontend/lib/actions.ts");
+  test("schema adds saved_picks.place_id", () => {
+    assert.ok(SCHEMA2.includes("saved_picks add column if not exists place_id text"));
+  });
+  test("the strict write stores place_id and the strict read returns it", () => {
+    assert.match(PERSIST2, /place_id: placeId \?\? null/);
+    assert.match(PERSIST2, /select=created_at,app_key,place_id,picks\(name,reason\)/);
+    assert.match(PERSIST2, /placeId: typeof r\.place_id === "string" \? r\.place_id : null/);
+  });
+  test("feedbackAction passes the pick's placeId into the saved_picks row", () => {
+    assert.match(ACTIONS2, /persistSavedPickRowStrict\(me\.id, pickId, at, pk\?\.placeId \?\? null\)/);
+  });
+  test("hydration keeps the place id on snapshots, feedback rows and merged bookmark rows", () => {
+    assert.match(STORE2, /savedSnapshots\.push\(\{ pickId: row\.pickId, placeId: row\.placeId \?\? null/);
+    assert.match(STORE2, /action: "save", reason: null, at: row\.at \}\)/);
+    assert.match(STORE2, /placeId: existing\?\.placeId \?\? d\.placeId \?\? null/);
+  });
+});

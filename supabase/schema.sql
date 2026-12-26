@@ -681,3 +681,13 @@ alter table if exists threads add column if not exists app_key text;
 alter table if exists threads add column if not exists request_app_key text;
 alter table if exists messages add column if not exists app_key text;
 alter table if exists messages add column if not exists thread_app_key text;
+
+-- PM 2026-12-26: saved_picks carries the place id too, so a cold lambda can
+-- match bookmarks by PLACE (unsave-by-place, isSavedPlace), not just pick id.
+alter table if exists saved_picks add column if not exists place_id text;
+
+-- PM 2026-12-26: picks carry the app's own id and the place id, so a cold
+-- lambda can hydrate Home's persisted curation (same list every visit) and
+-- match bookmarks to places.
+alter table if exists picks add column if not exists app_key text;
+alter table if exists picks add column if not exists place_id text;

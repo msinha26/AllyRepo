@@ -69,8 +69,8 @@ describe("hydrateUserContent restores the ledger on a cold lambda", () => {
   test("requests are read strictly with retries", () => {
     assert.match(hyd, /persist\.fetchRequestsForUserStrict\(userId\)/);
   });
-  test("home-list requests are NOT hydrated (they would poison the rail cache with empty picks)", () => {
-    assert.match(hyd, /if \(isHomeListRequest\(r\.id\)\) continue;/);
+  test("home-list requests ARE hydrated now - WITH their persisted picks (PM 2026-12-26)", () => {
+    assert.ok(!/if \(isHomeListRequest\(r\.id\)\) continue;/.test(hyd), "no skip anymore - see the 12-26 describe below");
   });
   test("in-process rows win", () => {
     assert.match(hyd, /if \(d\.requests\.some\(\(x\) => x\.id === r\.id\)\) continue;/);
@@ -103,5 +103,27 @@ describe("Ask lands on My Queries with the question + pins", () => {
     assert.match(QL, /q\.areaNames\.map/);
     assert.match(QL, /q\.prefLabels\.map/);
     assert.match(QL, /aria-label="Areas and preferences this was posted with"/);
+  });
+});
+
+describe("PM 2026-12-26: the curation a person already saw is served again on a cold lambda", () => {
+  const SCHEMA2 = read("supabase/schema.sql");
+  const PERSIST2 = read("src/frontend/lib/persist.ts");
+  const STORE2 = read("src/frontend/lib/store.ts");
+  test("picks carry app_key + place_id (schema + all write paths)", () => {
+    assert.ok(SCHEMA2.includes("picks add column if not exists app_key text"));
+    assert.ok(SCHEMA2.includes("picks add column if not exists place_id text"));
+    assert.ok((PERSIST2.match(/app_key: (?:p\.id|pick\.id|pickId)/g) ?? []).length >= 4, "persistCuration + feedback/saved + ensure all write app_key");
+  });
+  test("fetchPicksForRequestsStrict reads picks by request app keys", () => {
+    assert.match(PERSIST2, /export async function fetchPicksForRequestsStrict\(/);
+    assert.match(PERSIST2, /select=app_key,request_id,rank,name,reason,place_id/);
+  });
+  test("hydration no longer skips home-list requests and attaches their persisted picks", () => {
+    const hyd = STORE2.slice(STORE2.indexOf("export async function hydrateUserContent"));
+    assert.ok(!/if \(isHomeListRequest\(r\.id\)\) continue;/.test(hyd), "home-list ids hydrate too");
+    assert.match(hyd, /persist\.fetchPicksForRequestsStrict\(appKeys\)/);
+    assert.match(hyd, /r\.picks = picksByRequest\.get\(r\.id\) \?\? \[\]/);
+    assert.match(hyd, /saved: d\.savedPickIds\.includes\(p\.id\)/);
   });
 });

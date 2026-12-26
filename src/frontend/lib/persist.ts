@@ -552,6 +552,7 @@ export async function persistPickFeedback(
     await sbUpsert("requests", [requestRow(request)], "id");
     await sbUpsert("picks", [{
       id: mirrorUuid(pick.id),
+      app_key: pick.id,
       request_id: mirrorUuid(pick.requestId),
       rank: pick.rank,
       name: pick.name,
@@ -586,6 +587,7 @@ export async function persistSavedPick(
     await sbUpsert("requests", [requestRow(request)], "id");
     await sbUpsert("picks", [{
       id: mirrorUuid(pick.id),
+      app_key: pick.id,
       request_id: mirrorUuid(pick.requestId),
       rank: pick.rank,
       name: pick.name,
@@ -610,6 +612,8 @@ export interface DbSavedPick {
   pickId: string;
   name: string;
   at: string;
+  /** null on rows written before the place_id column existed. */
+  placeId?: string | null;
 }
 
 /** PM 2026-12-17: the bookmark SCREEN reads the bookmarked items from the
@@ -621,7 +625,7 @@ export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick
   if (!supabaseOn()) return [];
   const rows = await sbSelect(
     "saved_picks",
-    `select=created_at,app_key,picks(name,reason)` +
+    `select=created_at,app_key,place_id,picks(name,reason)` +
     `&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc`,
   );
   return rows
@@ -632,6 +636,7 @@ export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick
         pickId: appKey,
         name: pick && typeof pick.name === "string" ? pick.name : appKey,
         at: typeof r.created_at === "string" ? r.created_at : "",
+        placeId: typeof r.place_id === "string" ? r.place_id : null,
       };
     })
     .filter((r) => r.pickId !== "");
@@ -738,7 +743,7 @@ export async function deleteChatDraftStrict(userId: string, draftId: string): Pr
 export async function fetchSavedPicksFromDbStrict(userId: string): Promise<DbSavedPick[]> {
   const rows = await sbSelectStrict(
     "saved_picks",
-    `select=created_at,app_key,picks(name,reason)` +
+    `select=created_at,app_key,place_id,picks(name,reason)` +
     `&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc`,
   );
   return rows
@@ -749,6 +754,7 @@ export async function fetchSavedPicksFromDbStrict(userId: string): Promise<DbSav
         pickId: appKey,
         name: pick && typeof pick.name === "string" ? pick.name : appKey,
         at: typeof r.created_at === "string" ? r.created_at : "",
+        placeId: typeof r.place_id === "string" ? r.place_id : null,
       };
     })
     .filter((r) => r.pickId !== "");
@@ -800,6 +806,7 @@ export async function ensureBookmarkParentsStrict(
   }], "id");
   await sbUpsertIgnoreStrict("picks", [{
     id: mirrorUuid(pickId),
+    app_key: pickId,
     request_id: mirrorUuid(reqId),
     rank: pick?.rank ?? 0,
     name: pick?.name ?? pickId,
@@ -811,11 +818,12 @@ export async function ensureBookmarkParentsStrict(
  *  (with retries by the caller) in feedbackAction - the mirror's swallowing
  *  write can be lost to a lambda freeze, and then the next lambda's bookmark
  *  screen never sees the bookmark. */
-export async function persistSavedPickRowStrict(userId: string, pickId: string, at: string): Promise<void> {
+export async function persistSavedPickRowStrict(userId: string, pickId: string, at: string, placeId?: string | null): Promise<void> {
   await sbUpsertStrict("saved_picks", [{
     user_id: mirrorUuid(userId),
     pick_id: mirrorUuid(pickId),
     app_key: pickId,
+    place_id: placeId ?? null,
     created_at: at,
   }], "user_id,pick_id");
 }
@@ -872,6 +880,32 @@ export async function fetchRequestsForUserStrict(userId: string): Promise<DbRequ
       needsLocalJudgement: r.needs_local_judgement == null ? null : Boolean(r.needs_local_judgement),
     };
   }).filter((r) => r.id !== "");
+}
+
+export interface DbPick {
+  id: string; requestId: string; rank: number; name: string; reason: string; placeId: string | null;
+}
+
+/** The persisted picks of the given requests, for cold-lambda hydration of
+ *  Home's curation lists - PM 2026-12-26: the list a person already saw must
+ *  be served again on the next lambda, not rebuilt into a different one.
+ *  requestId is filled by the caller (the uuid column is the one-way hash;
+ *  match through the requests' app_key). */
+export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Promise<DbPick[]> {
+  if (requestAppKeys.length === 0) return [];
+  const rows = await sbSelectStrict(
+    "picks",
+    `select=app_key,request_id,rank,name,reason,place_id` +
+    `&request_id=in.(${requestAppKeys.map((k) => `"${mirrorUuid(k)}"`).join(",")})&order=rank.asc`,
+  );
+  return rows.map((r) => ({
+    id: String(r.app_key ?? ""),
+    requestId: "",
+    rank: Number(r.rank ?? 0),
+    name: String(r.name ?? ""),
+    reason: String(r.reason ?? ""),
+    placeId: typeof r.place_id === "string" ? r.place_id : null,
+  })).filter((r) => r.id !== "");
 }
 
 export interface DbThread {
@@ -1186,7 +1220,7 @@ export async function persistSearchEvent(
  *  was the curation which was displayed" before any like/dislike on it. */
 export async function persistCuration(
   req: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
-  picks: Array<{ id: string; rank: number; name: string; reason: string }>,
+  picks: Array<{ id: string; rank: number; name: string; reason: string; placeId?: string | null }>,
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsert("requests", [requestRow(req)], "id");
@@ -1197,6 +1231,8 @@ export async function persistCuration(
        constraint (seen in the server logs). */
     await sbUpsert("picks", picks.map((p) => ({
       id: mirrorUuid(p.id),
+      app_key: p.id,
+      place_id: p.placeId ?? null,
       request_id: mirrorUuid(req.id),
       rank: p.rank,
       name: p.name,

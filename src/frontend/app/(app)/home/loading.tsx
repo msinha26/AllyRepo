@@ -1,8 +1,15 @@
-/* PM 2026-12-24: landing on Home right after onboarding shows this while
-   the curation rails build. A named main line plus a sub line, in the same
-   body font as every other screen, so the wait reads as Ally working on
-   the person's picks - not a blank screen. */
-export default function HomeLoading() {
+/* PM 2026-12-26: the "Give us a moment. Ally is finding picks for you."
+   message shows ONLY on the landing that follows onboarding's "Looks right"
+   (the complete route sets a short-lived ally-just-onboarded cookie, and the
+   home page clears it once landed). Every other visit to Home loads with no
+   message at all. */
+import { cookies } from "next/headers";
+
+export const dynamic = "force-dynamic";
+
+export default async function HomeLoading() {
+  const jar = await cookies();
+  if (jar.get("ally-just-onboarded")?.value !== "1") return null;
   return (
     <div
       className="wrap mid"

@@ -40,7 +40,7 @@ test("saved_picks carries the app's own pick id and the click's date-time", () =
 test("the bookmark screen reads bookmarks FROM the database, latest first", () => {
   assert.match(PERSIST, /export async function fetchSavedPicksFromDb\(userId: string\)/);
   assert.match(PERSIST, /sbSelect\(\s*"saved_picks",[\s\S]*?user_id=eq\.\$\{mirrorUuid\(userId\)\}[\s\S]*?order=created_at\.desc/);
-  assert.match(PERSIST, /select=created_at,app_key,picks\(name,reason\)/, "name joined through picks");
+  assert.match(PERSIST, /select=created_at,app_key,place_id,picks\(name,reason\)/, "name joined through picks, place_id read too");
   /* the page itself goes through the store merge, which fetches the DB */
   assert.match(PAGE, /await bookmarkRows\(\)/, "the bookmarks page awaits bookmarkRows()");
   assert.match(STORE, /export async function bookmarkRows\(\): Promise<BookmarkRow\[\]>/);

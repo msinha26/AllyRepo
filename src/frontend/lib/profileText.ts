@@ -382,6 +382,12 @@ const OCCUPATION_PHRASE: Record<string, string> = {
    2026-12-03: "this has been phrased redundantly - Food-wise, you're
    north indian and coffee lover. And to drink, it's coffee."). */
 const DRINK_LABELS = ["Coffee lover", "Tea lover", "Green tea", "Black coffee"];
+/* PM 2026-12-26: a TYPED drink ("coconut water with chia seeds") must not
+   land in the "I eat ..." line - DRINK_LABELS only covers the chips, so the
+   typed answer sailed straight into the food sentence in the summary. */
+const isDrinkItem = (l: string): boolean =>
+  DRINK_LABELS.includes(l)
+  || /\b(coffee|tea|juice|coconut water|smoothie|shake|lassi|beer|wine|soda|cola|water|drink)\b/i.test(l);
 
 /** A multi-select answer, back to a list. */
 const multi = (v: string | undefined): string[] =>
@@ -637,12 +643,15 @@ function buildParagraphs(a: Record<string, string>): string[] {
     .map(shortLabel)
     /* PM profile report: "I'd say I'm quiet and reserved, the helper." -
        "the helper" is the role chip on the question, not a personality
-       trait the person chose to be described by. */
-    .filter((l) => l.toLowerCase() !== "the helper");
+       trait the person chose to be described by. PM 2026-12-26: drop it
+       even when embedded in a longer label, and never list a trait twice
+       ("easygoing and balanced, the helper, easygoing and balanced"). */
+    .filter((l) => !/\bthe helper\b/i.test(l))
+    .filter((l, i, arr) => arr.findIndex((x) => x.toLowerCase() === l.toLowerCase()) === i);
   if (personality.length) days.push(`You'd describe yourself as ${personality.map(lc).join(", ")}.`);
   const allEating = multi(a.food_veg);
-  const eating = allEating.filter((l) => !DRINK_LABELS.includes(l));
-  const drinkLabels = allEating.filter((l) => DRINK_LABELS.includes(l));
+  const eating = allEating.filter((l) => !isDrinkItem(l));
+  const drinkLabels = allEating.filter((l) => isDrinkItem(l));
   /* A DIET is something you ARE; a DISH is something you love. PM
      2026-12-14: "Food-wise, you're pani puri, gulab jamun, ice cream
      and chole kulche." The one phrasing fitted the chip labels it was
@@ -723,7 +732,7 @@ function buildPublic(a: Record<string, string>): string {
   bits.push(isNew ? `I'm ${name}, new to ${to}${area}.` : `I'm ${name}, I've been in ${to}${area} a while now.`);
   if (areaSentence) bits.push(areaSentence);
 
-  const eating = multi(a.food_veg).filter((l) => !DRINK_LABELS.includes(l));
+  const eating = multi(a.food_veg).filter((l) => !isDrinkItem(l));
   /* PM rule 2026-12-04 ("In what others see 'I eat south indian and
      thai. ' is written. Neither profile nor how others see captures all
      the food preferences. PLS FIX IT"): EVERY picked option is said, in
@@ -769,8 +778,11 @@ function buildPublic(a: Record<string, string>): string {
     .map(shortLabel)
     /* PM profile report: "I'd say I'm quiet and reserved, the helper." -
        "the helper" is the role chip on the question, not a personality
-       trait the person chose to be described by. */
-    .filter((l) => l.toLowerCase() !== "the helper");
+       trait the person chose to be described by. PM 2026-12-26: drop it
+       even when embedded in a longer label, and never list a trait twice
+       ("easygoing and balanced, the helper, easygoing and balanced"). */
+    .filter((l) => !/\bthe helper\b/i.test(l))
+    .filter((l, i, arr) => arr.findIndex((x) => x.toLowerCase() === l.toLowerCase()) === i);
   /* EVERY pick, like the eating line above. The slice(0, 2) here was the
      same defect the PM reported for food on 2026-12-04 ("Neither profile
      nor how others see captures all the food preferences"), left behind
@@ -870,6 +882,14 @@ const contentWords = (line: string): string[] =>
  *  when there are no structured lines at all (no key, nothing extracted),
  *  everything survives, because then their own words are all the profile
  *  has. */
+/* PM 2026-12-26: a pure-praise fragment ("Its awesome.") is not a fact.
+   A sentence that is ONLY praise - standalone ("Its awesome.") or glued to
+   a frame ("...is Its awesome.") - is dropped whole; the real content of the
+   answer (the next sentence) still comes through, and the fact itself is
+   already a structured line. */
+const PRAISE_ONLY =
+  /^(?:.*?\b(?:is|was|are|feels?|looks?|seems?)\s+)?(?:it'?s|its|that'?s|so|very|really|just|absolutely)?\s*(?:awesome|amazing|great|good|nice|wonderful|fantastic|perfect|incredible)\s*[.!?]*$/i;
+
 export function fillRevoiced(
   paragraphs: string[][], slot: string, revoiced: string,
 ): string[][] {
@@ -879,6 +899,7 @@ export function fillRevoiced(
   const kept = sentenceRows(sentence(revoiced)).split("\n").filter((line) => {
     const words = contentWords(line);
     if (words.length === 0) return false;           // "Okay." and friends
+    if (PRAISE_ONLY.test(line.trim())) return false;
     const seen = words.filter((w) => known.has(w)).length;
     return seen / words.length < 0.8;
   });
