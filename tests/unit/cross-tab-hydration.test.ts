@@ -127,3 +127,76 @@ describe("PM 2026-12-26: the curation a person already saw is served again on a 
     assert.match(hyd, /saved: d\.savedPickIds\.includes\(p\.id\)/);
   });
 });
+
+describe("PM 2026-12-26: 'Ask locals instead' on a pick detail always lands on My Queries", () => {
+  test("askAction maps mode=ask_locals to kindOverride ask_locals (skips the AI local-need gate)", () => {
+    const fn = ACTIONS.slice(ACTIONS.indexOf("export async function askAction"));
+    const body = fn.slice(0, fn.indexOf("export async function", 10));
+    assert.match(body, /modeRaw === "ask_locals" \? "ask_locals"/);
+    /* and the gate only runs when there is no kind override */
+    assert.match(body, /if \(!kindOverride\) \{/);
+  });
+  test("ask_locals requests are needsLocalJudgement and redirect to /chats with posted date-time", () => {
+    assert.match(STORE, /label: "ask_locals", needsLocalJudgement: true/);
+    const fn = ACTIONS.slice(ACTIONS.indexOf("export async function askAction"));
+    const body = fn.slice(0, fn.indexOf("export async function", 10));
+    assert.match(body, /redirect\("\/chats"\)/);
+    assert.match(body, /persist\.persistRequestStrict\(request\)/);
+    /* My Queries card shows the posted date-time */
+    assert.match(QL, /Posted \{stamp\(q\.postedAt\)\}/);
+  });
+});
+
+describe("PM 2026-12-26: ask screen has ← Back (history) and no duplicated About-place message", () => {
+  const ASKPAGE = read("src/frontend/app/(app)/ask/page.tsx");
+  test("← Home replaced by the BackLink (router.back with /home fallback)", () => {
+    assert.ok(!ASKPAGE.includes("← Home"), "no ← Home on the ask screen");
+    assert.match(ASKPAGE, /<BackLink \/>/);
+    const BL = read("src/frontend/components/BackLink.tsx");
+    assert.match(BL, /router\.back\(\)/);
+    assert.match(BL, /← Back/);
+  });
+  test("the 'About {place} ... people in this area' line is gone; only the 10 km note remains", () => {
+    assert.ok(!/people in this area will see your question/.test(ASKPAGE));
+    assert.ok(!/About <strong>\{place\}<\/strong> in/.test(ASKPAGE));
+    assert.match(ASKPAGE, /Locals within 10 km are notified\./);
+    /* and it is the only muted line in the place branch */
+    const branch = ASKPAGE.slice(ASKPAGE.indexOf('{place ? ('), ASKPAGE.indexOf(') : area ? ('));
+    assert.equal((branch.match(/className="muted"/g) ?? []).length, 1, "exactly one message below the textbox");
+  });
+});
+
+describe("PM 2026-12-26: button colour pairs (Settings KYC + pick detail)", () => {
+  test("pick detail: Open in maps is black (btn), Ask locals instead is white (btn2)", () => {
+    const pa = read("src/frontend/app/(app)/picks/[placeId]/PickActions.tsx");
+    const mapsBtn = pa.slice(pa.indexOf('href={mapsUrl}'), pa.indexOf("</a>"));
+    assert.match(mapsBtn, /className="btn"/);
+    const askBtn = pa.slice(pa.indexOf("mode=ask_locals"), pa.indexOf("</Link>"));
+    assert.match(askBtn, /className="btn2"/);
+  });
+  test("settings KYC: Start KYC black (st-btn-dark), Why KYC white (st-btn)", () => {
+    const sp = read("src/frontend/app/(app)/settings/page.tsx");
+    assert.match(sp, /className="st-btn st-btn-dark"[^>]*>\s*\{m\.verification\.state === "verified" \? "View KYC" : "Start KYC"\}/);
+    const popup = read("src/frontend/components/WhyKycPopup.tsx");
+    assert.match(popup, /className="st-btn"/);
+  });
+});
+
+describe("PM 2026-12-26: place-ask AI gate is wired into askAction", () => {
+  test("the ask form posts the place; askAction vets safety+relevance when present", () => {
+    const fn = ACTIONS.slice(ACTIONS.indexOf("export async function askAction"));
+    const body = fn.slice(0, fn.indexOf("export async function", 10));
+    assert.match(body, /formData\.get\("place"\)/);
+    assert.match(body, /if \(place\) \{\s*\n\s*const placeVet = await placeAskVet\.vetPlaceAskWithAI\(place, areaId \?\? "", questionText\)/);
+    assert.match(body, /&error=\$\{placeVet\.reason\}&why=/);
+    assert.match(body, /&place=\$\{encodeURIComponent\(place\)\}/);
+    const askPage = read("src/frontend/app/(app)/ask/page.tsx");
+    assert.match(askPage, /name="place" value=\{place\}/);
+  });
+  test("the offline safety net still runs first for every ask", () => {
+    const fn = ACTIONS.slice(ACTIONS.indexOf("export async function askAction"));
+    const body = fn.slice(0, fn.indexOf("export async function", 10));
+    assert.ok(body.indexOf("rules.vetAddition(questionText)") < body.indexOf("vetPlaceAskWithAI"),
+      "offline guardrail before the AI relevance vet");
+  });
+});

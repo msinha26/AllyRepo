@@ -35,7 +35,10 @@ export function PickActions({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <a href={mapsUrl} target="_blank" rel="noreferrer" className="btn2" style={{ flex: 1, minWidth: 140 }}>
+        {/* PM 2026-12-26: Maps is the primary action - black (btn), like
+            Start KYC on Settings; "Ask locals instead" stays white (btn2),
+            like Why KYC. */}
+        <a href={mapsUrl} target="_blank" rel="noreferrer" className="btn" style={{ flex: 1, minWidth: 140 }}>
           Open in maps
         </a>
         {/* PM 2026-12-16: the question asked from a pick is ABOUT that pick -

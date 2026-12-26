@@ -67,6 +67,9 @@ export const PICKS_WRITER_PROMPT = "picks-writer.v5.md";
    v1.md's own header already said v2). */
 export const COMPANY_NEED_PROMPT = "company-need.v4.md";
 export const LOCAL_NEED_PROMPT = "local-need.v1.md";
+/* The curation-item "Ask the locals" box gate (PM 2026-12-26): safety +
+   relevance to the selected place. v1 is its first version. */
+export const PLACE_ASK_PROMPT = "place-ask.v1.md";
 /* The helper-reply assessment call's live version. */
 export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
 /* The voice interview's live version (PM design 2026-12-08: the spoken

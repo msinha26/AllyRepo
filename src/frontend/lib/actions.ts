@@ -17,6 +17,7 @@ import * as auth from "./auth";
 import * as rules from "./rules";
 import * as companyVetAI from "./companyVet";
 import * as localNeedVet from "@/lib/localNeedVet";
+import * as placeAskVet from "./placeAskVet.ts";
 import * as persist from "./persist";
 import { isRealPlace } from "./onboarding";
 import { clearSessionCookie, requireUser, setSessionCookie } from "./session";
@@ -179,8 +180,16 @@ export async function askAction(formData: FormData) {
   if (!questionText) return;
 
   const modeRaw = String(formData.get("mode") ?? "");
+  /* PM 2026-12-26: mode=ask_locals (the pick detail screen's "Ask locals
+     instead", /ask?mode=ask_locals&place=...) is a locals ask BY
+     CONSTRUCTION - it must skip the AI local-need gate (which can refuse a
+     perfectly local question) and always land on My Queries with the
+     question and its posted date-time. */
   const kindOverride: RequestKind | undefined =
-    modeRaw === "company" ? "company" : modeRaw === "housing" ? "housing" : undefined;
+    modeRaw === "company" ? "company"
+    : modeRaw === "housing" ? "housing"
+    : modeRaw === "ask_locals" ? "ask_locals"
+    : undefined;
 
   const areaId = String(formData.get("areaId") ?? "") || undefined;
   /* PM 2026-12-24: "Where should Ally look?" is multi-select, MAX 5 areas.
@@ -205,6 +214,9 @@ export async function askAction(formData: FormData) {
   const radiusKm = Number.isFinite(radiusRaw) && radiusRaw > 0 && radiusRaw <= 20 ? radiusRaw : undefined;
   /* Housing ask from an area row: only locals OF that area are notified. */
   const areaOnly = formData.get("areaOnly") === "1";
+  /* PM 2026-12-26: the curation item the ask is about - posted by the form so
+     the AI can vet the question for safety AND relevance to that item. */
+  const place = String(formData.get("place") ?? "").trim();
 
   /* PM 2026-12-24: SAFETY FIRST, offline, for ask-locals too - a harmful
      question must never reach locals and must never be told "use the
@@ -226,6 +238,19 @@ export async function askAction(formData: FormData) {
     const localVet = await localNeedVet.vetLocalNeedWithAI(questionText);
     if (!localVet.ok) {
       redirect(`/ask?error=${localVet.reason}&why=${encodeURIComponent(localVet.message)}&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+    }
+  }
+
+  /* PM 2026-12-26: a question ABOUT a curation item (the pick detail's "Ask
+     locals instead") is additionally vetted by the AI for RELEVANCE to that
+     item on top of the offline safety net above - a spine clinic gets only
+     health/clinic questions, never music/dance/sports. Refused questions go
+     back to the same screen with the text kept in the box. */
+  if (place) {
+    const placeVet = await placeAskVet.vetPlaceAskWithAI(place, areaId ?? "", questionText);
+    if (!placeVet.ok) {
+      redirect(`/ask?mode=ask_locals&area=${encodeURIComponent(areaId ?? "")}&place=${encodeURIComponent(place)}`
+        + `&error=${placeVet.reason}&why=${encodeURIComponent(placeVet.message)}&q=${encodeURIComponent(questionText.slice(0, 400))}`);
     }
   }
 
@@ -1161,6 +1186,24 @@ export async function chatbotAskAction(formData: FormData) {
   await store.chatbotAsk(question);
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
+  /* PM 2026-12-26: every question typed in the home-chatbot textbox is also
+     written STRICTLY (awaited, retried) - the mirror's write alone can be
+     lost to a freeze, and the exchange must be in chatbot_messages. */
+  {
+    const s = store.chatbotSession();
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try {
+        for (const m of s.messages.slice(-2)) {
+          await persist.persistChatbotMessageStrict(store.actingUserId(), {
+            id: m.id, role: m.role, text: m.text, at: m.at,
+          });
+        }
+        ok = true;
+      } catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("chatbotAskAction: chatbot_messages strict write failed 3x:", err instanceof Error ? err.message : err);
+  }
   revalidatePath("/home");
   revalidatePath("/chats");
 }
