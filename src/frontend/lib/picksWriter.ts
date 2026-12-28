@@ -44,7 +44,18 @@ const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
    Keeping the timeout tight matters because /home awaits the ranker on the
    login path (PM 2026-12-16: "User Login takes > 30 seconds"; a hanging
    endpoint must not cost 20 s per rail). */
-const TIMEOUT_MS = 10_000;
+/* PM 2026-12-28: 6s, and it MUST stay below RAIL_BUILD_TIMEOUT_MS (9s).
+   Lowering the rail cap to keep two sequential builds inside the platform's
+   ~30s limit left this at 10s - above the cap - so the RAIL died first and
+   this timeout became unreachable. The difference matters to the person
+   looking at the screen: when the ranker aborts, the rail still returns the
+   list it just built, in Ally's own order; when the RAIL times out, the
+   screen falls back to the last good list, which is older.
+
+   6s is generous against measured latency: the real call - full composed
+   prompt, json_schema reply, 11 candidates - answered in 4.05s. Anything
+   slower than 6s is the hang, not the work. */
+const TIMEOUT_MS = 6_000;
 
 export interface RankCandidate {
   id: string;
@@ -313,10 +324,19 @@ export async function rankPicks(
        content, so it must not stop the next rail from trying. */
     const name = e instanceof Error ? e.name : "";
     const msg = e instanceof Error ? e.message : String(e);
+    /* NOT a bare `name === "TypeError"`. Node reports a dead socket as a
+       TypeError("fetch failed"), but so is any ordinary programming
+       mistake in this file - and tripping the breaker on one of those
+       would silently disable ranking for 30s because of a bug, which is
+       exactly the kind of thing that hides. Found by my own harness
+       passing a wrong-shaped person and watching it cool the ranker down.
+       Only the network shapes count. */
     const worthCoolingDown =
-      name === "AbortError" || name === "TimeoutError" || name === "TypeError"
+      name === "AbortError" || name === "TimeoutError"
       || /^mistral 5\d\d$/.test(msg) || /^mistral 429$/.test(msg)
-      || msg === "fetch failed" || msg === "terminated";
+      || msg === "fetch failed" || msg === "terminated"
+      || msg.includes("ECONNRESET") || msg.includes("ETIMEDOUT")
+      || msg.includes("ENOTFOUND") || msg.includes("EAI_AGAIN");
     if (worthCoolingDown) noteRankerFailure();
     console.warn(
       `picks writer: ranking failed, Ally's own order stands - ${

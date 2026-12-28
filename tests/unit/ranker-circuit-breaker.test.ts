@@ -57,7 +57,20 @@ describe("what counts as 'will fail again in a second'", () => {
   test("only transport-level faults trip the breaker", () => {
     /* A timeout, a dead socket, a 5xx or a rate limit will answer the same
        way immediately, so each is named in the predicate. */
-    assert.match(SRC, /name === "AbortError" \|\| name === "TimeoutError" \|\| name === "TypeError"/);
+    assert.match(SRC, /name === "AbortError" \|\| name === "TimeoutError"/);
+    /* NOT a bare TypeError. Node reports a dead socket as
+       TypeError("fetch failed") - but so is any ordinary programming
+       mistake in this file, and tripping the breaker on one of those
+       would disable ranking for 30s because of a BUG. Found exactly that
+       way: a harness passing a wrong-shaped person cooled the ranker
+       down. The message is what distinguishes them. */
+    const predicate = SRC.slice(SRC.indexOf("const worthCoolingDown ="),
+                                SRC.indexOf("if (worthCoolingDown)"));
+    assert.ok(!/name === "TypeError"/.test(predicate),
+      "a code TypeError must not disable ranking");
+    for (const code of ["ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN"]) {
+      assert.ok(SRC.includes(code), `${code} is a real network fault and should trip it`);
+    }
     assert.ok(SRC.includes("mistral 5"), "a 5xx trips it");
     assert.ok(SRC.includes("mistral 429"), "a rate limit trips it");
     assert.match(SRC, /msg === "fetch failed" \|\| msg === "terminated"/);
@@ -86,5 +99,33 @@ describe("the fallback is unchanged - Ally's own order still stands", () => {
     assert.ok(m, "named constant");
     const ms = Number(m![1]!.replace(/_/g, ""));
     assert.ok(ms >= 10_000 && ms <= 60_000, `30s-ish, got ${ms}`);
+  });
+});
+
+describe("the two timeouts must not fight each other", () => {
+  test("the ranker aborts BEFORE the rail gives up", () => {
+    /* PM 2026-12-28. Lowering the rail cap to 9s (so two sequential builds
+       fit inside the platform's ~30s limit) left this at 10s - ABOVE the
+       cap - so the rail died first and the ranker's own timeout became
+       unreachable. The difference is what the person sees: when the ranker
+       aborts, the rail still returns the list it just built in Ally's own
+       order; when the RAIL times out, the screen falls back to the LAST
+       GOOD list, which is older. */
+    const STORE = readFileSync(
+      new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
+    const num = (src: string, name: string) =>
+      Number(new RegExp(`${name} = ([0-9_]+)`).exec(src)![1]!.replace(/_/g, ""));
+    const ranker = num(SRC, "TIMEOUT_MS");
+    const rail = num(STORE, "RAIL_BUILD_TIMEOUT_MS");
+    assert.ok(ranker < rail,
+      `the ranker (${ranker}ms) must abort before the rail gives up (${rail}ms)`);
+  });
+
+  test("and it is generous against the latency actually measured", () => {
+    /* The real call - full composed prompt, json_schema reply, 11
+       candidates - answered in 4.05s. The budget must clear that with
+       room, or a healthy call gets cut off. */
+    const ranker = Number(/TIMEOUT_MS = ([0-9_]+)/.exec(SRC)![1]!.replace(/_/g, ""));
+    assert.ok(ranker >= 5_000, `a measured 4.05s call must fit, got ${ranker}ms`);
   });
 });
