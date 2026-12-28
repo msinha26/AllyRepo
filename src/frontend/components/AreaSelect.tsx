@@ -52,7 +52,54 @@ function FetchingNote({
   neutral?: boolean;
 }) {
   const { pending } = useFormStatus();
+  /* THE LOADER MUST NOT BE ABLE TO SPIN FOREVER.
+   *
+   * PM 2026-12-28: "Loading still" - the card sat on "Preparing a
+   * recommendation for Padgol" and never cleared. The log says why, and it
+   * was not a slow fetch:
+   *
+   *   POST /home   status 404   duration 0.36s
+   *
+   * A 404 on a server action is a STALE ACTION ID: the page had been open
+   * since an earlier build, and the id it posted no longer exists in the
+   * deployed one. The action never ran, so `pending` never cleared, and
+   * this overlay had no other way out - it is driven by useFormStatus and
+   * nothing else.
+   *
+   * A deploy is the common cause, but anything that stops the action
+   * returning looks identical from here. So the wait is bounded: past the
+   * point where a real build would have finished (RAIL_BUILD_TIMEOUT_MS is
+   * 9s per rail, two rails plus the render), the card stops claiming to be
+   * working and offers the one thing that actually fixes a stale id.
+   *
+   * Every hook runs before the early return below - the order is fixed. */
+  const [tooLong, setTooLong] = useState(false);
+  useEffect(() => {
+    if (!pending) { setTooLong(false); return; }
+    const t = setTimeout(() => setTooLong(true), 25_000);
+    return () => clearTimeout(t);
+  }, [pending]);
   if (!pending) return null;
+  if (tooLong) {
+    return (
+      <span className="working-overlay" role="status" aria-live="polite">
+        <span className="working-card">
+          <strong className="ally-loader-h">This is taking longer than it should.</strong>
+          <span className="ally-loader-p">
+            Nothing you did was lost. Reloading the page usually sorts it.
+          </span>
+          <button
+            type="button"
+            className="btn2"
+            style={{ marginTop: 10, minHeight: 44 }}
+            onClick={() => { try { window.location.reload(); } catch { /* ignore */ } }}
+          >
+            Reload the page
+          </button>
+        </span>
+      </span>
+    );
+  }
   const name = neutral ? null : (label ?? areas.find((a) => a.id === chosen)?.name ?? "this area");
   return (
     <span className="working-overlay" role="status" aria-live="polite">
