@@ -117,7 +117,13 @@ describe("PM 2026-12-26: note box always shows Save AND Cancel; source persists 
     assert.ok(SCHEMA3.includes("picks add column if not exists source jsonb"));
     assert.match(PERSIST3, /source: p\.source \? JSON\.stringify\(p\.source\) : null/);
     assert.match(PERSIST3, /select=app_key,request_id,rank,name,reason,place_id,source/);
-    assert.match(STORE3, /source: \(p\.source as Pick\["source"\]\) \?\?/);
+    /* 2026-12-29: still read from the stored row - but no longer handed
+       back blindly. A stored source missing whyRecommended now gets the
+       fallback; one that has it is returned untouched. The point of this
+       assertion is that the PERSISTED source is what hydration uses, and
+       that still holds. */
+    assert.match(STORE3, /const stored = p\.source as Pick\["source"\] \| undefined;/);
+    assert.match(STORE3, /return stored\.whyRecommended \? stored : \{ \.\.\.stored, whyRecommended: why \};/);
   });
 });
 
@@ -177,7 +183,11 @@ describe("PM 2026-12-26: source popup keeps its fields on hydrated (legacy) pick
     const STORE = read("src/frontend/lib/store.ts");
     const block = STORE.slice(STORE.indexOf("a legacy pick row"));
     assert.match(block, /confidenceReason: p\.reason \|\| "Curated for you from live city data"/);
-    assert.match(block, /whyRecommended: personalisationLine\(p\.name\) \?\? \(p\.reason \|\| null\)/);
+    /* 2026-12-29: the same fallback, lifted to a `why` const because a
+       STORED source that is missing whyRecommended now gets it too - an
+       old row kept a null one and the library's popup stayed blank. */
+    assert.match(block, /const why = personalisationLine\(p\.name\) \?\? \(p\.reason \|\| null\);/);
+    assert.match(block, /whyRecommended: why,/);
     assert.match(block, /query_place_id=\$\{p\.placeId\}/);
     assert.ok(!/name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: ""/.test(block));
   });
