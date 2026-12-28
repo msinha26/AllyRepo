@@ -25,7 +25,6 @@
    saved"). */
 
 import { useOptimistic, useState, useTransition } from "react";
-import { SavingNote } from "@/components/SavingNote";
 import { connectCalendarAction, removeSlotAction, updateSlotAction } from "@/lib/actions";
 import { SlotFields } from "./SlotFields";
 import { weekdayNameOf } from "@/lib/when";
@@ -46,6 +45,13 @@ export function SlotCard({ slot, existing, busy, configured }: {
   /* EVERY HOOK ABOVE THE FIRST RETURN - check-jsx enforces it. */
   const [, startTransition] = useTransition();
   const [removed, applyRemoved] = useOptimistic(false, (_s, _v: true) => true);
+  /* PM 2026-12-29: the card going IS the feedback on a delete, so there is
+     no loader here - one was added and never rendered, because applyRemoved
+     unmounts this whole card in the same commit. What was missing is the
+     other half: when the action FAILS, useOptimistic unwinds and the card
+     reappears with no explanation, which looks exactly like the bug it was
+     meant to prevent. */
+  const [problem, setProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   /* Removed optimistically: the card is gone the moment Delete is tapped. */
   if (removed) return null;
@@ -161,16 +167,33 @@ export function SlotCard({ slot, existing, busy, configured }: {
             is claimed that did not happen. */}
         <form
           action={(fd) => {
+            setProblem(null);
             applyRemoved(true);
-            startTransition(() => removeSlotAction(fd));
+            startTransition(async () => {
+              try {
+                await removeSlotAction(fd);
+              } catch {
+                /* The optimistic removal unwinds on its own; this says why
+                   the card came back. Nothing was written, so nothing is
+                   lost - and the person is told that, not left guessing. */
+                setProblem("Ally couldn't remove that just now. Nothing was lost - try again.");
+              }
+            });
           }}
           style={{ flex: 1, minWidth: 120 }}
         >
-          <SavingNote heading="Please wait, the rhythm is being removed." sub={null} />
           <input type="hidden" name="slotId" value={slot.id} />
           <button type="submit" className="btn2" style={{ width: "100%" }}>Delete</button>
         </form>
       </div>
+      {/* Only ever seen when the card came BACK: the optimistic removal
+          unwound because the action failed. role="alert" so it is announced,
+          not just drawn. */}
+      {problem && (
+        <span role="alert" className="notice notice-warn" style={{ fontSize: 13, marginTop: 8 }}>
+          {problem}
+        </span>
+      )}
     </div>
   );
 }

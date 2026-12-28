@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import { addSlotAction } from "@/lib/actions";
+import { SavingNote } from "@/components/SavingNote";
 import { SlotFields } from "./SlotFields";
 import type { SlotWindow } from "@/lib/rules";
 
@@ -51,6 +52,20 @@ export function AddAnything({ existing, busy }: {
 
   return (
     <form action={submit} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {/* PM 2026-12-29: "when he clicks Add, we should show the same loader
+          ... row 1 ally, row 2 please wait, rhythm is getting saved. Then
+          the user will not be clueless thinking that there's a bug."
+
+          The panel stayed open and perfectly still for the whole round trip
+          - the action hydrates, writes, awaits the mirror drain, then
+          revalidates and the re-render hydrates again. Several seconds of
+          nothing, after a tap on a button labelled Add.
+
+          Inside the form on purpose: useFormStatus only reports a pending
+          action to a component rendered within it, and `submit` is an async
+          function action, so this covers the whole await - right up to the
+          moment the panel closes and the new card appears. */}
+      <SavingNote heading="Please wait, your rhythm is getting saved." sub={null} />
       <div className="row">
         <strong className="h2" style={{ fontSize: 15 }}>{label}</strong>
         <button

@@ -46,11 +46,30 @@ describe("deleting a rhythm is instant, not eventual", () => {
   });
 
   test("the delete posts inside a transition, so the optimistic state holds", () => {
-    assert.match(CARD, /applyRemoved\(true\);\s*\n\s*startTransition\(\(\) => removeSlotAction\(fd\)\);/);
+    /* The transition is async now, so the failure can be caught - but the
+       apply still comes FIRST and the post still happens inside it, which
+       is what keeps the optimistic state from being thrown away. */
+    assert.match(CARD, /applyRemoved\(true\);\s*\n\s*startTransition\(async \(\) => \{/);
+    assert.match(CARD, /await removeSlotAction\(fd\);/);
   });
 
-  test("and a loader covers the round trip behind it", () => {
-    assert.match(CARD, /<SavingNote heading="Please wait, the rhythm is being removed\." sub=\{null\} \/>/);
+  test("NO loader on the card - it would unmount before it drew", () => {
+    /* PM 2026-12-29, after asking what delete actually does: applyRemoved
+       unmounts the whole card in the same commit, so a SavingNote inside
+       it could never appear. One was there and was dead code. The card
+       going IS the feedback. */
+    assert.ok(!/SavingNote/.test(CARD),
+      "a loader inside a card that unmounts itself can never render");
+    assert.match(CARD, /if \(removed\) return null;/);
+  });
+
+  test("but a FAILED delete is not silent", () => {
+    /* The optimistic removal unwinds and the card reappears. Without this
+       it reappears with no explanation - which looks exactly like the bug
+       it was meant to prevent. */
+    assert.match(CARD, /setProblem\("Ally couldn't remove that just now\. Nothing was lost - try again\."\)/);
+    assert.match(CARD, /role="alert"/);
+    assert.match(CARD, /try \{\s*\n\s*await removeSlotAction\(fd\);\s*\n\s*\} catch \{/);
   });
 
   test("the delete inside the EDIT panel says so too", () => {
