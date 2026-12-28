@@ -30,6 +30,7 @@
 import { CITY_OPTIONS, UNION_TERRITORIES } from "./cities.ts";
 import { BASELINE_STATE_CITIES } from "./stateCitiesBaseline.ts";
 import { baselineCitiesForStateLabel } from "./stateCities.ts";
+import { asksNothing, COULD_NOT_UNDERSTAND } from "./chatbot.ts";
 
 export type QType =
   | "text" | "long" | "choice" | "boolean" | "money" | "tags"
@@ -168,6 +169,46 @@ const isNew = (a: Answers) => a.is_new === IS_NEW_YES;
 
 /** Letters only - no digits, no symbols. Spaces between words are fine,
     because names are more than one word; a trailing space is not. */
+/* FREE-TEXT ANSWERS MUST BE WORDS.
+ *
+ * PM 2026-12-28: "=========22222" was accepted for "What do you usually
+ * drink, and how do you take it?" and the journey moved on.
+ *
+ * Only four of the 35 questions validated anything at all - name, the two
+ * places and the money figure. The eight free-text ones (about_you,
+ * anchor_address, passion, food_drink, weekdays, weekends, free_time,
+ * hopes) took whatever was typed, and every one of them feeds the profile
+ * the AI writes from. A profile built on "=========22222" is worse than a
+ * missing answer, because the person is never asked again.
+ *
+ * DELIBERATELY NARROW, because a real answer here is often very short -
+ * "chai", "none", "tea", "no" must all pass, and so must a non-Latin
+ * script (\p{L}, not [a-z]: she has areas named in Gujarati). What is
+ * refused is text containing no WORD at all - digits, punctuation or a
+ * single stray letter - and the placeholders the rest of the app already
+ * refuses.
+ *
+ * That second half is asksNothing(), imported rather than restated: the
+ * chatbot and the three ask boxes vet with it, and a rule about what
+ * counts as an answer should not exist twice with two sets of words. */
+export const FREE_TEXT_ERROR =
+  "Please answer in your own words - letters, not only numbers or symbols.";
+
+export function freeTextRejection(value: string): string | null {
+  const t = value.trim();
+  /* Blank is "unanswered", which the mandatory rule handles - not an
+     invalid answer, and saying both at once would be two errors for one
+     empty box. */
+  if (!t) return null;
+  /* \p{L} AND \p{M}: in Indic scripts a syllable is a letter plus a vowel
+     MARK, so "ચા" (chai, Gujarati) is one \p{L} and one \p{M}. Counting
+     letters alone refused it - caught by the test, not in production. */
+  const letters = (t.match(/[\p{L}\p{M}]/gu) ?? []).length;
+  if (letters < 2) return FREE_TEXT_ERROR;
+  if (asksNothing(t)) return COULD_NOT_UNDERSTAND;
+  return null;
+}
+
 export const NAME_RE = /^[A-Za-z]+(?:[ ][A-Za-z]+)*$/;
 
 export const NAME_ERROR = "Please enter a valid name - letters only, no numbers or symbols.";
@@ -1133,6 +1174,8 @@ export function noFixedPlace(a: Answers): boolean {
          wired questions keep their place until it does. --- */
   {
     key: "about_you", group: "you", mandatory: true,
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "Tell us something about yourself",
     help: ABOUT_YOU_HELP,
     type: "long", voice: true,
@@ -1360,6 +1403,8 @@ export function noFixedPlace(a: Answers): boolean {
     /* promptFor covers the three branches; the base prompt exists for the
        catalogue integrity check and is never shown (the question is not
        applicable until a move reason names work or studies). */
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "Where is your office or college?",
     mandatory: true,
     promptFor: (a) => {
@@ -1716,6 +1761,8 @@ export function noFixedPlace(a: Answers): boolean {
 
   {
     key: "passion", group: "you",
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "What are you passionate about? What do you do for fun?",
     help: "Hobbies, side projects, the thing you lose track of time doing.",
     type: "long", voice: true,
@@ -1745,6 +1792,8 @@ export function noFixedPlace(a: Answers): boolean {
        The two common cases keep their nudge in the help line, which
        already named them and already said "or none of it". */
     key: "food_drink", group: "you",
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "What do you usually drink, and how do you take it?", type: "text",
     help: "For example: filter coffee, chai, green tea, fresh juice, or none of it.",
   },
@@ -1762,11 +1811,15 @@ export function noFixedPlace(a: Answers): boolean {
          rich answer may name one as already answered. --- */
   {
     key: "weekdays", group: "you",
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "What does your typical weekday look like?", type: "long", voice: true,
   },
 
   {
     key: "weekends", group: "you",
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "How do you like to spend a weekend?", type: "long", voice: true,
     /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 6.01.21
        PM"), verbatim: "On weekend I like to " was already specified in a
@@ -1781,11 +1834,15 @@ export function noFixedPlace(a: Answers): boolean {
 
   {
     key: "free_time", group: "you",
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "What would you do with a free evening?", type: "long", voice: true,
   },
 
   {
     key: "hopes", group: "you",
+    /* PM 2026-12-28: words, not "=========22222". */
+    validate: freeTextRejection,
     prompt: "What will make your stay comfortable, pleasant and memorable?", type: "long", voice: true,
   },
 
