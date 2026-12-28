@@ -585,7 +585,6 @@ export default async function HomePage({
                 const nearer = ans.anchor_nearer?.value ?? "";
                 const beyondOk = /further is fine|anywhere is fine/i.test(nearer);
                 const withinOnly = /within 10/i.test(nearer);
-                const hasChosen = picked.length > 0;
                 /* Beyond-10 km only when the person said so; otherwise
                    the 10 km preference caps the suggestions. */
                 const capKm = beyondOk ? rules.HOUSING_FAR_KM : rules.ANCHOR_PREFERRED_KM;
@@ -630,12 +629,22 @@ export default async function HomePage({
                 const showAreas = chosenRows.length + exploreRows.length > 0;
                 return (
                   <>
+                    {/* PM 2026-12-29: "The areas you chose" appeared TWICE in a row -
+                        once here, once as HousingAreas' group header just below. The
+                        two arrived in DIFFERENT commits (9095105 added this branch
+                        with the six-case housing corner; 7e43f9f added the header
+                        when the restyle split chosen from explore), so neither
+                        author saw the other.
+                        The HEADER is load-bearing: it is what tells the chosen group
+                        from "Also explore", and the suite pins it
+                        (housing-areas.test.ts). Nothing pinned this branch. So this
+                        line goes back to saying WHERE Ally looked, and the header
+                        says WHOSE choice these are - two facts, rather than the same
+                        one twice. */}
                     <span className="meta">
                       {anchor
                         ? `Areas near your office in ${ref?.name}`
-                        : hasChosen
-                          ? "The areas you chose"
-                          : `Areas near ${ref?.name ?? cityName}`}
+                        : `Areas near ${ref?.name ?? cityName}`}
                     </span>
                     <span style={{ fontSize: 13 }}>
                       You can connect with locals in {ref?.name ?? cityName} to know of
