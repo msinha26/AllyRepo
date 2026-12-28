@@ -1448,14 +1448,30 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
      The labels in plan/page.tsx were ALWAYS written that way; this rule was
      shouting them. Only text-transform is dropped, so the size, weight,
      colour and the font itself are exactly as they were. */
-  /* PM 2026-12-29: and the same font style, colour, size and weight as
-     "Places you might like" on Home - which is .h2 at an inline 15px:
-     --font-head 700 / 15px / 1.3 / -0.02em, in --ink. The old 11px 600
-     with +0.55px tracking was a leftover of the small-caps treatment this
-     label used to have; with the caps gone it just read as fine print. */
+  /* PM 2026-12-29: the same font style, colour, size and weight as
+     "Places you might like" on Home.
+
+     READ THE WHOLE CASCADE, not just .h2. That heading is .h2 with an
+     inline 15px, but the entire Home page sits inside <div class="wrap hm">
+     and `.hm .h2` (0,2,0) outranks `.h2` (0,1,0) on two properties:
+
+       .hm .h1, .hm .h2, .hm-serif {
+         font-family: var(--font-head);
+         font-weight: 400;        <- not .h2's 700
+         letter-spacing: -0.5px;  <- not .h2's -0.02em
+       }
+
+     So it computes to --font-head 400 / 15px / 1.3 / -0.5px in --ink, and
+     these are those values. A first pass took .h2's 700 and -0.02em and
+     the labels came out bold and tight against a regular-weight heading.
+     The Plan screen is NOT .hm-scoped, so they are written out here.
+
+     (The old 11px 600 with +0.55px tracking was a leftover of the
+     small-caps treatment this label used to have; with the caps gone it
+     just read as fine print.) */
   font-family: var(--font-head);
-  font-size: 15px; line-height: 1.3; font-weight: 700;
-  letter-spacing: -0.02em; color: var(--pl-section); margin: 0;
+  font-size: 15px; line-height: 1.3; font-weight: 400;
+  letter-spacing: -0.5px; color: var(--pl-section); margin: 0;
 }
 /* PM 2026-12-26/27: the plan ADD button is the standard BLACK button
    (.btn look: accent background, white text, 12px radius, 15px text) at the
