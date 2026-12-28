@@ -3938,6 +3938,15 @@ export interface BookmarkRow {
   placeId: string | null;
   at: string;
   note: string | null;
+  /* PM 2026-12-28: what the saved_picks row itself knows, so the bookmarks
+     screen can render a full row WITHOUT finding the pick in memory. It
+     could only ever find a pick the curation rail had just built, which is
+     why a bookmarked EVENT showed as a bare line - the events rail is never
+     rendered on that screen. */
+  reason?: string | null;
+  distanceM?: number | null;
+  travelTimeS?: number | null;
+  travelMode?: string | null;
 }
 
 /** PM 2026-12-17: the bookmark screen FETCHES the bookmarked items from the
@@ -4029,12 +4038,20 @@ export async function bookmarkRows(): Promise<BookmarkRow[]> {
       continue;
     }
     const existing = merged.get(d.pickId);
+    /* A name that IS the id is no name. That happens on rows written before
+       the pick carried a real one - an event bookmarked as "ev-8h566" - so
+       any snapshot that does have one is preferred over it. */
+    const dbName = d.name && d.name !== d.pickId ? d.name : "";
     merged.set(d.pickId, {
       pickId: d.pickId,
-      name: d.name || existing?.name || db().savedSnapshots.find((s2) => s2.pickId === d.pickId)?.name || d.pickId,
+      name: dbName || existing?.name || db().savedSnapshots.find((s2) => s2.pickId === d.pickId)?.name || d.pickId,
       placeId: existing?.placeId ?? d.placeId ?? null,
       at: d.at || existing?.at || "",
       note: existing?.note ?? null,
+      reason: d.reason ?? existing?.reason ?? null,
+      distanceM: d.distanceM ?? existing?.distanceM ?? null,
+      travelTimeS: d.travelTimeS ?? existing?.travelTimeS ?? null,
+      travelMode: d.travelMode ?? existing?.travelMode ?? null,
     });
   }
   return [...merged.values()].sort((a, b) => b.at.localeCompare(a.at));

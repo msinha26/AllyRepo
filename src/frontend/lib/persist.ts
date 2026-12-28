@@ -935,6 +935,8 @@ export interface DbSavedPick {
   distanceM?: number | null;
   travelTimeS?: number | null;
   travelMode?: string | null;
+  /** The pick's own line, for a bookmark whose rail is not in memory. */
+  reason?: string | null;
 }
 
 /** PM 2026-12-17: the bookmark SCREEN reads the bookmarked items from the
@@ -1118,11 +1120,18 @@ export async function fetchSavedPicksFromDbStrict(userId: string): Promise<DbSav
   );
   return rows
     .map((r) => {
-      const pick = r.picks as { name?: unknown } | null;
+      const pick = r.picks as { name?: unknown; reason?: unknown } | null;
       const appKey = typeof r.app_key === "string" ? r.app_key : "";
       return {
         pickId: appKey,
         name: pick && typeof pick.name === "string" ? pick.name : appKey,
+        /* PM 2026-12-28: the join has ALWAYS selected reason and this mapper
+           has always dropped it. The bookmarks screen then had to find the
+           pick in MEMORY to show its line - which works for a place the
+           curation rail just built, and never for an event, because the
+           events rail is not rendered on that screen. So a bookmarked event
+           arrived with no line, no source and no date: a bare row. */
+        reason: pick && typeof pick.reason === "string" ? pick.reason : null,
         at: typeof r.created_at === "string" ? r.created_at : "",
         placeId: typeof r.place_id === "string" ? r.place_id : null,
         distanceM: r.distance_m == null ? null : Number(r.distance_m),

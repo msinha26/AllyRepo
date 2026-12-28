@@ -55,16 +55,21 @@ export default async function BookmarksPage() {
            still finds it. */
         <BookmarksList items={await Promise.all(saved.map(async (pk) => {
           const placeId = pk.placeId ?? "";
-          const pick = placeId
-            ? myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId)
-            : undefined;
+          /* PM 2026-12-28: by PICK ID as well as by place. An EVENT has no
+             Google place id of its own, so a place-only lookup could never
+             match one - half of why a bookmarked event came out bare. */
+          const pick = myRequests().flatMap((r) => r.picks)
+            .find((p) => p.id === pk.pickId || (!!placeId && p.placeId === placeId));
           /* PM 2026-12-23: the display name is the PLACE's own name, the
              way the curation card shows it - never a raw pick id or Google
              place id, which is what reached the screen when the snapshot
              name was missing. Resolved from the place record itself. */
-          const looksLikeId = !pk.name || pk.name === pk.pickId || /^(pk-|ChIJ)/i.test(pk.name);
+          /* "ev-" too: an event's id is as meaningless on screen as a pick
+             id, and one reached it ("ev-8h566"). */
+          const looksLikeId = !pk.name || pk.name === pk.pickId || /^(pk-|ev-|ChIJ)/i.test(pk.name);
           const detail = placeId ? await placeDetail(placeId).catch(() => null) : null;
-          const name = looksLikeId ? (detail?.name ?? pk.name) : pk.name;
+          /* A rail in memory still knows the title when the stored row does not. */
+          const name = looksLikeId ? (detail?.name ?? pick?.name ?? pk.name) : pk.name;
           const categories = detail?.categories ?? pick?.categories ?? [];
           const item: BookmarkItem = {
             pickId: pk.pickId,
@@ -73,6 +78,11 @@ export default async function BookmarksPage() {
             placeId: pk.placeId,
             at: pk.at,
             note: pk.note,
+            /* The in-memory pick when the rail is loaded; otherwise the
+               saved_picks row's OWN reason, distance and travel - which it
+               has always carried and this screen always ignored. That is
+               what gives a bookmarked event the same structure as every
+               other row instead of a name and nothing else. */
             pick: pick ? {
               reason: pick.reason,
               distanceM: pick.distanceM,
@@ -81,6 +91,14 @@ export default async function BookmarksPage() {
               travelTimeEstimated: pick.travelTimeEstimated,
               source: pick.source,
               whyItFits: pickWhyItFits(pick),
+            } : pk.reason ? {
+              reason: pk.reason,
+              distanceM: pk.distanceM ?? 0,
+              travelTimeS: pk.travelTimeS ?? null,
+              travelMode: null,
+              travelTimeEstimated: false,
+              source: null,
+              whyItFits: [],
             } : null,
           };
           return item;

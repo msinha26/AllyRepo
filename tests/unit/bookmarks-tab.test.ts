@@ -122,7 +122,12 @@ describe("PM 2026-12-23: a bookmark shows the place's own name, never a raw id",
     assert.match(PAGE, /looksLikeId/);
     assert.match(PAGE, /\/\^\(pk-|ChIJ\)\/i\.test\(pk\.name\)/);
     assert.match(PAGE, /placeDetail\(placeId\)/);
-    assert.match(PAGE, /detail\?\.name \?\? pk\.name/);
+    /* 2026-12-28: the chain gained one more step before the raw id - a
+       live pick's own name - because an EVENT has no place record to
+       resolve from (no Google place id), and "ev-8h566" was reaching the
+       screen. The rule this test is about is unchanged: a stored name that
+       looks like an id is never displayed as-is. */
+    assert.match(PAGE, /detail\?\.name \?\? pick\?\.name \?\? pk\.name/);
     assert.match(LIST, /categories: string\[\]/, "the card carries the place's categories");
   });
 

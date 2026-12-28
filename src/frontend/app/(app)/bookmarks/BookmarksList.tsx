@@ -33,7 +33,10 @@ export interface BookmarkItem {
     travelTimeS: number | null;
     travelMode: TravelMode | null;
     travelTimeEstimated: boolean;
-    source: Source;
+    /* PM 2026-12-28: nullable. A bookmark rendered from the saved_picks
+       row alone - an event, or any row whose rail is not in memory - has
+       no source stored, and Ally shows no link rather than inventing one. */
+    source: Source | null;
     whyItFits: string[];
   } | null;
 }
@@ -98,7 +101,7 @@ function BookmarkCard({ item }: { item: BookmarkItem }) {
             {pick.travelTimeS ? ` · ${formatTravel(pick.travelTimeS, pick.travelMode, pick.travelTimeEstimated)}` : ""}
           </span>
           <span className="row" style={{ gap: 8, alignItems: "baseline" }}>
-            <SourceLink source={pick.source} />
+            {pick.source && <SourceLink source={pick.source} />}
             <span className="muted" style={{ fontSize: 12 }}>
               · Bookmarked on {at ? stamp(at) : "-"}
             </span>
