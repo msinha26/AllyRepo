@@ -2348,9 +2348,25 @@ async function buildPicksAsync(
        obvious ones nobody says out loud - the need it answers. Ally's
        own category names, not Google's, so the table reads them. */
     const matched = categoriesOfPlace(k.result);
+    /* EVERY PICK CARRIES A LINE. PM 2026-12-28: "every source popup for
+       every curation item must have a personalisation line, because the
+       curation is shown by AI on the basis of some personalisation
+       logic. Do not restrict to mall, cafe, eatery, restaurant."
+    
+       rules.whyRecommended answers from four tables - interest,
+       household, essential, explore - and returns NULL for anything
+       none of them names. A library is in no list, so its popup had no
+       line at all while a mall's did.
+    
+       The tables still LEAD, because they say why this kind of place
+       was asked for, in the person's own terms. When they have nothing,
+       usefulFor answers from what the place itself is: its categories,
+       then the API's own review summary, then "Somewhere to check out".
+       Each is a fact Ally fetched - the line is never invented to fill
+       the space (constitution 1). */
     const whyAsked = rules.whyRecommended({
       matched, interestTags: interestTags(), householdTags: householdTags(),
-    });
+    }) ?? usefulFor(matched, k.result.reviewSummary);
     return { ...k, fit: fit.score, because: fit.because, against: fit.against, whyAsked, matched };
   });
 

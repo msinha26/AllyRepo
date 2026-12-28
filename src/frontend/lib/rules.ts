@@ -258,6 +258,9 @@ const WHY_ESSENTIAL: Record<string, string> = {
   clinic: "somewhere to be seen when you're unwell",
   hospital: "worth knowing before an emergency, not during one",
   physio: "treatment within reach",
+  /* PM 2026-12-28: dentist was in ESSENTIAL_CATEGORIES and NOT here, so
+     every dental pick fell through to null and showed no reason at all. */
+  dentist: "a dentist you can get to",
   gym: "somewhere to keep moving",
   park: "green space does the mind good",
   /* PM 2026-12-20. Each says the NEED, never a preference: nobody has to
