@@ -95,7 +95,22 @@ export function SlotCard({ slot, existing, busy, configured }: {
              callback lands back on this screen. */
           <form action={connectCalendarAction}>
             <input type="hidden" name="slotId" value={slot.id} />
-            <button type="submit" className="pill pill-neutral" style={{ whiteSpace: "nowrap", cursor: "pointer" }}>
+            {/* PM 2026-12-28: DISABLED while the Google app is pending
+                verification. Tapping it reached Google and came straight back
+                with "Error 403: access_denied" - an unverified app admits only
+                the test users listed on it, so this control was offering
+                something it could not do. It stays visible and says why on
+                hover, rather than vanishing and leaving the person wondering
+                where it went. Deleting `disabled` and the two style values
+                turns it back on; the per-write consent rule is untouched. */}
+            <button
+              type="submit"
+              disabled
+              title="Pending Google verification"
+              aria-disabled="true"
+              className="pill pill-neutral"
+              style={{ whiteSpace: "nowrap", cursor: "not-allowed", opacity: 0.55 }}
+            >
               Add to Google Calendar
             </button>
           </form>
