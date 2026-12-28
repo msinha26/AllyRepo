@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SavingNote } from "@/components/SavingNote";
 import { addSlotAction, removeSlotAction, updateSlotAction } from "@/lib/actions";
 import { SlotFields } from "./SlotFields";
 import { weekdayNameOf } from "@/lib/when";
@@ -51,6 +52,7 @@ export function AddSlot({
             Edit
           </button>
           <form action={removeSlotAction} style={{ flex: 1 }}>
+            <SavingNote heading="Please wait, the rhythm is being removed." sub={null} />
             <input type="hidden" name="slotId" value={mine.id ?? ""} />
             <button type="submit" className="btn2" style={{ width: "100%" }}>Delete</button>
           </form>
@@ -99,6 +101,10 @@ export function AddSlot({
 
   return (
     <form action={addSlotAction} style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+      {/* PM 2026-12-28: a new rhythm took a few seconds with nothing on
+          screen to say so. The same card every other wait in Ally
+          uses, inside the form so useFormStatus drives it. */}
+      <SavingNote heading="Please wait, your rhythm is being added." sub={null} />
       <input type="hidden" name="placeId" value={placeId} />
       <input type="hidden" name="title" value={title} />
       <strong style={{ fontSize: 14, fontFamily: "var(--font-head)" }}>{title}</strong>

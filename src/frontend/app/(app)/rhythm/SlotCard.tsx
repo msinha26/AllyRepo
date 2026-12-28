@@ -24,7 +24,8 @@
    ideally be redirected back to this screen after the calendar has been
    saved"). */
 
-import { useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
+import { SavingNote } from "@/components/SavingNote";
 import { connectCalendarAction, removeSlotAction, updateSlotAction } from "@/lib/actions";
 import { SlotFields } from "./SlotFields";
 import { weekdayNameOf } from "@/lib/when";
@@ -42,7 +43,12 @@ export function SlotCard({ slot, existing, busy, configured }: {
       still a real add, never a claimed one. */
   configured: boolean;
 }) {
+  /* EVERY HOOK ABOVE THE FIRST RETURN - check-jsx enforces it. */
+  const [, startTransition] = useTransition();
+  const [removed, applyRemoved] = useOptimistic(false, (_s, _v: true) => true);
   const [editing, setEditing] = useState(false);
+  /* Removed optimistically: the card is gone the moment Delete is tapped. */
+  if (removed) return null;
 
   /* ---- being moved ---------------------------------------------------- */
   if (editing) {
@@ -139,7 +145,28 @@ export function SlotCard({ slot, existing, busy, configured }: {
         <button type="button" className="btn2 btn-slim-dark" style={{ flex: 1, minWidth: 120 }} onClick={() => setEditing(true)}>
           Edit
         </button>
-        <form action={removeSlotAction} style={{ flex: 1, minWidth: 120 }}>
+        {/* PM 2026-12-28: "when user adds a new rhythm or deletes an
+            existing one it takes a few seconds, and during these few
+            seconds user doesn't know whether anything is going on."
+
+            Nothing on this screen said anything: no optimistic state, no
+            pending indicator, nothing. The action pays hydration, the
+            awaited mirror drain, and then hydration AGAIN on the
+            revalidated render - several seconds of a card sitting
+            perfectly still under the finger that just tapped Delete.
+
+            The card goes NOW, the same way a plan row does, and the
+            loader covers the round trip. If the action fails the
+            optimistic state unwinds and the card comes back, so nothing
+            is claimed that did not happen. */}
+        <form
+          action={(fd) => {
+            applyRemoved(true);
+            startTransition(() => removeSlotAction(fd));
+          }}
+          style={{ flex: 1, minWidth: 120 }}
+        >
+          <SavingNote heading="Please wait, the rhythm is being removed." sub={null} />
           <input type="hidden" name="slotId" value={slot.id} />
           <button type="submit" className="btn2" style={{ width: "100%" }}>Delete</button>
         </form>
