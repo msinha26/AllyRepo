@@ -39,9 +39,9 @@ describe("the wait has an end", () => {
     assert.match(SRC, /const \[tooLong, setTooLong\] = useState\(false\);/);
     assert.match(SRC, /const active = pending \|\| Boolean\(force\);/,
       "the card is raised by a running action OR by the dropdown's own flag");
-    assert.match(SRC, /const delay = pending \? [0-9_]+ : started \? [0-9_]+ : null;/);
-    assert.match(SRC, /if \(delay === null\) return;/,
+    assert.match(SRC, /if \(!started\) return;/,
       "before the action has started there is no timer at all");
+    assert.match(SRC, /const t = setTimeout\(\(\) => setTooLong\(true\), [0-9_]+\);/);
   });
 
   test("and it is cleared when the action returns, so a fast one never trips it", () => {
@@ -49,17 +49,27 @@ describe("the wait has an end", () => {
     assert.match(SRC, /return \(\) => clearTimeout\(t\);/);
   });
 
+  /* PM 2026-12-29, third report: the card appeared on a pick that then
+     SUCCEEDED unaided. There is ONE bound, not two.
+
+     The earlier split rested on "once the POST returns, nothing more is
+     coming". False: the action only records the area, and revalidatePath
+     then triggers the RSC re-render that rebuilds the rail. `current`
+     cannot move until that lands, so the gap between the POST returning
+     and the area changing is routinely seconds. A 4s give-up in that
+     window made the false alarm the EXPECTED outcome of a healthy pick. */
   test("the bound clears a real build, which is two rails of 9s each", () => {
-    const m = /const delay = pending \? ([0-9_]+) : started \? ([0-9_]+) : null;/.exec(SRC)!;
-    const running = Number(m[1]!.replace(/_/g, ""));
-    assert.ok(running >= 20_000, `must not fire while a genuine build runs, got ${running}ms`);
-    assert.ok(running <= 30_000, `but must fire before the person gives up, got ${running}ms`);
-    /* The forced branch runs only AFTER the POST has returned without the
-       area changing - nothing more is coming, so it may be far shorter.
-       Still long enough to rule out a slow revalidation. */
-    const forced = Number(m[2]!.replace(/_/g, ""));
-    assert.ok(forced >= 3_000, `must outlast a slow revalidation, got ${forced}ms`);
-    assert.ok(forced < running, "a returned action must give up sooner than a running one");
+    const ms = Number(/setTooLong\(true\), ([0-9_]+)\)/.exec(SRC)![1]!.replace(/_/g, ""));
+    assert.ok(ms >= 20_000, `must not fire while a genuine build runs, got ${ms}ms`);
+    assert.ok(ms <= 30_000, `but must fire before the person gives up, got ${ms}ms`);
+  });
+
+  test("the wait covers the revalidation render, not just the POST", () => {
+    const body = SRC.slice(SRC.indexOf("function FetchingNote"), SRC.indexOf("\nexport function"));
+    assert.doesNotMatch(body, /pending \? [0-9_]+ : /,
+      "no shorter bound once the action has returned - the rebuild happens AFTER it returns");
+    assert.match(body, /\}, \[active, started\]\);/,
+      "and the bound no longer restarts when pending flips");
   });
 
   /* PM 2026-12-29, the second report: "ally loader for ~10ms, then the
@@ -79,7 +89,7 @@ describe("the wait has an end", () => {
     assert.match(SRC, /useEffect\(\(\) => \{ if \(pending\) setStarted\(true\); \}, \[pending\]\);/,
       "started is set by the action going pending - nothing else can claim it");
     const body = SRC.slice(SRC.indexOf("function FetchingNote"), SRC.indexOf("\nexport function"));
-    assert.match(body, /\}, \[active, pending, started\]\);/,
+    assert.match(body, /\}, \[active, started\]\);/,
       "and the give-up effect re-runs when it changes");
   });
 

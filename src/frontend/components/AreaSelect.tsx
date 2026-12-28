@@ -105,15 +105,33 @@ function FetchingNote({
   useEffect(() => { if (pending) setStarted(true); }, [pending]);
   useEffect(() => {
     if (!active) { setTooLong(false); return; }
-    /* While the round trip is still running, a real build may legitimately
-       take ~18s (two rails at 9s). Once it has RETURNED and the area still
-       has not changed, nothing more is coming - 4s is long enough to rule
-       out a slow revalidation and short enough not to strand anyone. */
-    const delay = pending ? 25_000 : started ? 4_000 : null;
-    if (delay === null) return;
-    const t = setTimeout(() => setTooLong(true), delay);
+    /* PM 2026-12-29, THIRD report: the card appeared on a pick that then
+       SUCCEEDED on its own, with no reload - dropdown and rail both landed
+       on Kavitha a moment later.
+
+       The split bound rested on a premise that is simply wrong: "once the
+       POST has returned, nothing more is coming". Plenty is coming. The
+       action itself only records the area; revalidatePath then triggers an
+       RSC re-render, and THAT is what rebuilds the rail - 9s per rail plus
+       the ranking call. `current` cannot move until that render lands, so
+       the window between the POST returning and the area changing is
+       normally several seconds and legitimately up to ~20.
+
+       Arming a 4s give-up in that window made a false alarm the EXPECTED
+       outcome of a healthy slow pick, which is what was reported.
+
+       So there is one bound, not two: 25s from the moment the action
+       starts, covering the whole round trip including the revalidation
+       render. A dead action (404'd stale id) now shows the loader for 25s
+       before offering the reload rather than 4s - slower to help, but it
+       no longer cries wolf on every pick that was going to work. We cannot
+       tell a dead action from a slow one from in here, and the honest
+       response to not knowing is to wait out the longest legitimate
+       case. */
+    if (!started) return;
+    const t = setTimeout(() => setTooLong(true), 25_000);
     return () => clearTimeout(t);
-  }, [active, pending, started]);
+  }, [active, started]);
   if (!active) return null;
   if (tooLong) {
     return (
