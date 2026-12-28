@@ -64,6 +64,36 @@ describe("both screens are given it, and show it beside the label", () => {
     assert.match(SETTINGS_PAGE, /savedAt=\{m\.publicSummary\.updatedAt \?\? null\}/);
   });
 
+  test("BOTH screens group the two pills the same way, pinned right", () => {
+    /* PM 2026-12-28: .row is space-between, so three loose children pushed
+       the date to the middle while only the label sat right. Settings
+       groups them; Profile now does too, so the two screens read the
+       same. */
+    for (const [name, src] of [["profile", PRIVATE_FORM], ["settings", CONTROLS]] as const) {
+      assert.match(src, /<span className="row" style=\{\{ gap: 8, alignItems: "center"/,
+        `${name} must group the pills in one row`);
+      const group = src.slice(src.indexOf('className="row" style={{ gap: 8'));
+      assert.ok(group.indexOf("Updated: {stamp(savedAt)}") < group.indexOf("</span>\n        </span>") + 10_000,
+        `${name}: the date sits inside the group`);
+    }
+  });
+
+  test("and the date comes BEFORE the label on both", () => {
+    for (const [name, src, label] of [
+      ["profile", PRIVATE_FORM, "Private to you"],
+      ["settings", CONTROLS, '{on ? "Shown" : "Hidden"}'],
+    ] as const) {
+      assert.ok(src.indexOf("Updated: {stamp(savedAt)}") < src.indexOf(label),
+        `${name}: the date sits to the LEFT of the label`);
+    }
+  });
+
+  test("both use the same green chip class", () => {
+    for (const src of [PRIVATE_FORM, CONTROLS]) {
+      assert.match(src, /<span className="st-pill st-pill-green">Updated: \{stamp\(savedAt\)\}<\/span>/);
+    }
+  });
+
   test("the pill sits next to 'Private to you', after the loader", () => {
     assert.match(PRIVATE_FORM, /Updated: \{stamp\(savedAt\)\}/);
     assert.ok(PRIVATE_FORM.indexOf("Updated: {stamp(savedAt)}") < PRIVATE_FORM.indexOf('"pill pill-neutral">Private to you'),
