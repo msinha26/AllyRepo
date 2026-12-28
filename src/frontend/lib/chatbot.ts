@@ -61,6 +61,20 @@ const PII_PATTERNS = [
 const DATING = /\b(dating|a date|date night|romantic|girlfriend|boyfriend|boy friend|girl friend|hook ?up|matrimony|marry me)\b/i;
 const CONNECT = /\b(meet\s?(new\s?)?people|people to meet|hang\s?out|for drinks?|beer|companion|company|make friends?|friend|buddy|where.*people.*(meet|drinks?)|like-minded|connect with (people|locals|others|someone))\b/i;
 
+/** The notice above the home chat: what may be asked, then how to ask it.
+ *
+ *  PM 2026-12-28: "update the message to inform that user can ask questions
+ *  pertaining to {settle in state name} here", followed by the courtesy and
+ *  ID wording unchanged.
+ *
+ *  `placeName` is passed in rather than read here, so the one caller decides
+ *  what the chat is scoped to and this module keeps no opinion about it. */
+export function chatNotice(placeName: string): string {
+  const where = placeName.trim();
+  return (where ? `You can ask questions pertaining to ${where} here. ` : "")
+    + LANGUAGE_NOTICE;
+}
+
 export const LANGUAGE_NOTICE =
   "Please keep it courteous: sexual, rude, obscene, vulgar language or profanity is not tolerated here. " +
   "Don't share ID details (PAN, Aadhaar, voter ID) - and no images or multimedia, text only.";
@@ -93,6 +107,51 @@ export function findCompanyMessage(cityName: string): string {
 export const FALLBACK =
   "I'm sorry, I don't have a reliable answer for that right now.";
 
+
+/** Tidy the model's answer for a chat bubble.
+ *
+ *  PM 2026-12-28, the second report of this: "visible gap between the 2nd
+ *  last and last line. Gap looks odd and should not exist."
+ *
+ *  The bubble renders with white-space: pre-wrap, so every newline the
+ *  model emits is a real break and every blank line is a real gap. The
+ *  first fix collapsed /\n{2,}/ - which only catches CONSECUTIVE newlines.
+ *  A line holding a SPACE ("in the\n   \nQueries tab."), a trailing space
+ *  before the break, or CRLF all slipped through and still drew the gap.
+ *
+ *  Two passes, in this order:
+ *
+ *  1. Normalise line endings and strip trailing spaces per line FIRST, so
+ *     a whitespace-only line becomes empty and then collapses.
+ *
+ *  2. Re-join a break that falls MID-SENTENCE. Her screenshot breaks after
+ *     "...ask locals directly through Find Company in the", which is not a
+ *     new thought - it is the model wrapping. A line that does not end on
+ *     sentence punctuation runs on, so it is joined with a space.
+ *
+ *  A deliberate break still breaks: after a full stop, a colon, or before
+ *  a list marker, the newline is kept - a short list must not be folded
+ *  into one paragraph. */
+export function tidyAnswerText(text: string): string {
+  const flat = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+  const lines = flat.split("\n");
+  const out: string[] = [];
+  for (const line of lines) {
+    const prev = out[out.length - 1];
+    const startsList = /^\s*(?:[-*\u2022]|\d+[.)])\s/.test(line);
+    const prevEnds = prev !== undefined && /[.!?:;\u2026]["')\]]?$/.test(prev);
+    if (prev !== undefined && !prevEnds && !startsList && prev !== "") {
+      out[out.length - 1] = `${prev} ${line.trim()}`;
+    } else {
+      out.push(line.trim());
+    }
+  }
+  return out.join("\n");
+}
 
 /* The sentence Ally says when it cannot understand - the SAME one the other
    three free-text boxes use (companyVet, localNeedVet, placeAskVet), so one

@@ -205,8 +205,12 @@ describe("PM 2026-12-24 URGENT: Home must not render empty on a cold lambda", ()
        trailing space too), and runs of newlines INSIDE the answer now
        collapse - a blank line under pre-wrap was far taller than a
        soft-wrapped line's leading, which is the inconsistent gap. */
-    assert.match(C, /\.replace\(\/\\s\+\$\/, ""\)/);
-    assert.match(C, /m\.text\.replace\(\/\\n\{2,\}\/g, "\\n"\)/);
+/* 2026-12-28: the collapse moved into tidyAnswerText (lib/chatbot.ts),
+       because the inline /\n{2,}/ only caught CONSECUTIVE newlines - a line
+       holding a SPACE slipped through and drew the gap again. The helper has
+       its own tests; what matters HERE is that the bubble renders through it
+       rather than doing its own thing. */
+    assert.match(C, /\{tidyAnswerText\(m\.text\)\}/);
     /* PM 2026-12-27: 44x44 thumb target; the padding carries the gap. */
     assert.match(C, /gap: 2, marginTop: 0 \}\}/);
     assert.match(C, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/);

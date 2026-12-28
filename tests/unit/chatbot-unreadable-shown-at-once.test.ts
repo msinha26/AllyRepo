@@ -55,7 +55,9 @@ describe("one rule, not two", () => {
 
 describe("the refusal is shown with the question, not after the round trip", () => {
   test("the screen imports the rule rather than restating it", () => {
-    assert.match(CHAT, /import \{ asksNothing, COULD_NOT_UNDERSTAND, LANGUAGE_NOTICE \} from "@\/lib\/chatbot"/);
+    /* tidyAnswerText joined the import on 2026-12-28; what this asserts is
+       that the RULE comes from the shared module, not which names ride along. */
+    assert.match(CHAT, /import \{[^}]*asksNothing[^}]*COULD_NOT_UNDERSTAND[^}]*\} from "@\/lib\/chatbot"/);
     /* The giveaways of a second copy: the sentence typed out, or the
        placeholder/vowel test rebuilt in the component. */
     assert.doesNotMatch(CHAT, /could not understand what you typed/i,

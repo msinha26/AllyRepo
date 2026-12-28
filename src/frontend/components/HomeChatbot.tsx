@@ -8,7 +8,7 @@
 
 import { useEffect, useOptimistic, useRef } from "react";
 import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
-import { asksNothing, COULD_NOT_UNDERSTAND, LANGUAGE_NOTICE } from "@/lib/chatbot";
+import { asksNothing, chatNotice, COULD_NOT_UNDERSTAND, tidyAnswerText } from "@/lib/chatbot";
 
 interface Msg {
   id: string;
@@ -117,10 +117,14 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
 
 export function HomeChatbot({
   city,
+  scope,
   open,
   messages,
 }: {
   city: string;
+  /** What the chat says it answers about, named in the notice above it
+      (PM 2026-12-28). Home passes the settle-in state. */
+  scope: string;
   open: boolean;
   messages: Msg[];
 }) {
@@ -297,7 +301,9 @@ export function HomeChatbot({
         </form>
       </div>
 
-      <span className="muted" style={{ fontSize: 11.5, lineHeight: 1.5 }}>{LANGUAGE_NOTICE}</span>
+      {/* PM 2026-12-28: the notice now names what may be asked about, before
+          the courtesy and ID wording. `scope` is given by Home. */}
+      <span className="muted" style={{ fontSize: 11.5, lineHeight: 1.5 }}>{chatNotice(scope)}</span>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 320, overflowY: "auto" }}>
         {messages.length === 0 && (
@@ -338,7 +344,7 @@ export function HomeChatbot({
                 single newline, so every line in a bubble is spaced the
                 same. A deliberate single break (a short list) still
                 breaks. */}
-            {m.text.replace(/\n{2,}/g, "\n").replace(/\s+$/, "")}
+            {tidyAnswerText(m.text)}
             {/* PM 2026-12-27: "why was this suggested" - the reasoning lines,
                 personalised first, right under the answer. */}
             {m.role === "ally" && m.whySuggested && m.whySuggested.length > 0 && (

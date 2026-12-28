@@ -775,6 +775,8 @@ export default async function HomePage({
       <div className="hm-dock">
         <HomeChatbot
           city={cityName}
+          /* PM 2026-12-28: the notice names the settle-in STATE. */
+          scope={cityById(currentUser().cityId ?? "")?.state ?? cityName}
           open={chatbotSession().open}
           messages={chatbotSession().messages}
         />

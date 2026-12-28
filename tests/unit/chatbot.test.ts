@@ -194,7 +194,10 @@ describe("the UI pins", () => {
     assert.ok(!/type="file"/.test(bare), "no image/multimedia upload");
     assert.match(bare, /name="question"/, "text input only");
     assert.match(bare, /requestSubmit/, "Enter submits the form");
-    assert.match(bare, /LANGUAGE_NOTICE/, "the rules are shown upfront");
+    /* 2026-12-28: the notice NAMES what may be asked about before the
+       courtesy wording - chatNotice(scope). Still shown upfront, which is
+       what this asserts; the sentence itself lives in lib/chatbot.ts. */
+    assert.match(bare, /chatNotice\(scope\)/, "the rules are shown upfront");
     assert.match(bare, /Source: \{s\.name\}/, "answers carry a source link");
     assert.ok(!/Seen in your questions/.test(bare), "no 'Seen in your questions' hyperlink");
   });
@@ -337,8 +340,12 @@ test("a clear gap separates the last text character from the thumbs, on cards an
      answer now collapse, because a blank line rendered under pre-wrap was
      far taller than a soft-wrapped line's 1.35 leading ("the gap between
      the second last and the last line is inconsistent"). */
-  assert.match(CHATBOT, /\.replace\(\/\\s\+\$\/, ""\)/, "trailing whitespace is trimmed so pre-wrap cannot paint a phantom line");
-  assert.match(CHATBOT, /m\.text\.replace\(\/\\n\{2,\}\/g, "\\n"\)/, "and a blank line inside the answer cannot make one gap taller");
+/* 2026-12-28: the collapse moved into tidyAnswerText (lib/chatbot.ts),
+       because the inline /\n{2,}/ only caught CONSECUTIVE newlines - a line
+       holding a SPACE slipped through and drew the gap again. The helper has
+       its own tests; what matters HERE is that the bubble renders through it
+       rather than doing its own thing. */
+  assert.match(CHATBOT, /\{tidyAnswerText\(m\.text\)\}/, "trailing whitespace and blank lines are tidied before the bubble sees them");
 });
 
 test("sign-up works in production: /signup/sent reads the live confirm link from Supabase; dev keeps the mailbox card", () => {

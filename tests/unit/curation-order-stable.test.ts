@@ -84,12 +84,17 @@ describe("a chat bubble spaces every line the same", () => {
     join(import.meta.dirname, "..", "..", "src/frontend/components/HomeChatbot.tsx"), "utf8");
 
   test("runs of newlines inside the answer are collapsed", () => {
-    assert.match(CHATBOT, /m\.text\.replace\(\/\\n\{2,\}\/g, "\\n"\)/,
+/* 2026-12-28: the collapse moved into tidyAnswerText (lib/chatbot.ts),
+       because the inline /\n{2,}/ only caught CONSECUTIVE newlines - a line
+       holding a SPACE slipped through and drew the gap again. The helper has
+       its own tests; what matters HERE is that the bubble renders through it
+       rather than doing its own thing. */
+    assert.match(CHATBOT, /\{tidyAnswerText\(m\.text\)\}/,
       "a blank line in the text is what made one gap taller than the rest");
   });
 
   test("trailing whitespace is still trimmed", () => {
-    assert.match(CHATBOT, /\.replace\(\/\\s\+\$\/, ""\)/);
+    assert.match(CHATBOT, /\{tidyAnswerText\(m\.text\)\}/, "trimmed inside the helper");
   });
 
   test("pre-wrap stays, so a deliberate single break still breaks", () => {
