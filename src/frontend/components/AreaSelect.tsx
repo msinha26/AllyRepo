@@ -36,7 +36,7 @@ import {
  *  wait reads as progress without moving anything. pointer-events: none,
  *  so the controls underneath stay usable while the fetch runs. */
 function FetchingNote({
-  areas, chosen, label, neutral = false,
+  areas, chosen, label, neutral = false, force = false,
 }: {
   areas: Array<{ id: string; name: string }>;
   chosen: string;
@@ -50,6 +50,19 @@ function FetchingNote({
      card must NOT name the PREVIOUS area (that is how "test" showed
      "Abupur"). Neutral shows no area name at all. */
   neutral?: boolean;
+  /** PM 2026-12-29: shown even when useFormStatus reports nothing.
+   *
+   *  The dropdown's pick is applied to LOCAL state instantly and the server
+   *  action is posted separately. When that POST comes back 404 - a stale
+   *  action id, which happens to every tab left open across a deploy - the
+   *  action function never runs, `pending` flickers true then false inside
+   *  0.3s, and the person sees no loader at all while the rail keeps the
+   *  old area. That is the reported bug.
+   *
+   *  So the AREA form drives this from its own state too. Scoped
+   *  deliberately: only that instance is given `force`, so the landmark
+   *  form's note and the "Where I am now" button are untouched. */
+  force?: boolean;
 }) {
   const { pending } = useFormStatus();
   /* THE LOADER MUST NOT BE ABLE TO SPIN FOREVER.
@@ -73,13 +86,18 @@ function FetchingNote({
    * working and offers the one thing that actually fixes a stale id.
    *
    * Every hook runs before the early return below - the order is fixed. */
+  const active = pending || Boolean(force);
   const [tooLong, setTooLong] = useState(false);
   useEffect(() => {
-    if (!pending) { setTooLong(false); return; }
-    const t = setTimeout(() => setTooLong(true), 25_000);
+    if (!active) { setTooLong(false); return; }
+    /* While the round trip is still running, a real build may legitimately
+       take ~18s (two rails at 9s). Once it has RETURNED and the area still
+       has not changed, nothing more is coming - 4s is long enough to rule
+       out a slow revalidation and short enough not to strand anyone. */
+    const t = setTimeout(() => setTooLong(true), pending ? 25_000 : 4_000);
     return () => clearTimeout(t);
-  }, [pending]);
-  if (!pending) return null;
+  }, [active, pending]);
+  if (!active) return null;
   if (tooLong) {
     return (
       <span className="working-overlay" role="status" aria-live="polite">
@@ -189,6 +207,11 @@ export function AreaSelect({
   const suppressLandmarkBlur = useRef(false);
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  /* PM 2026-12-29: the dropdown's own "I have asked" flag - see FetchingNote.
+     Cleared when `current` catches up, which is the only honest proof the
+     server took the gesture. A 404'd action never changes it, so the card
+     stays up and the bounded fallback offers a reload. */
+  const [areaSubmitting, setAreaSubmitting] = useState(false);
 
   /* CONTROLLED, not uncontrolled.
      `defaultValue` applies only when the node first mounts, so after the
@@ -231,6 +254,12 @@ export function AreaSelect({
       return storedPick()?.id ?? "";
     });
   }, [current]);
+  /* PM 2026-12-29: the server has answered when `current` moves - that is
+     the only honest proof the gesture was taken. A 404'd action never moves
+     it, so the card stays and FetchingNote's bounded fallback offers the
+     reload that actually fixes a stale action id. */
+  useEffect(() => { setAreaSubmitting(false); }, [current]);
+
   /* NOTE: the guard above is kept for a remount where `current` is "" while
      a pick is visible; with the seq guard on the server a stale action can
      no longer produce that state from a dropdown pick. */
@@ -342,6 +371,8 @@ export function AreaSelect({
               suppressLandmarkBlur.current = true;
               if (landmarkRef.current) landmarkRef.current.value = "";
               if (seqInputRef.current) seqInputRef.current.value = String(nextSeq());
+              /* The card goes up on the PICK, not on the server's reply. */
+              setAreaSubmitting(true);
               setChosen(e.target.value);
               const label = e.target.selectedOptions[0]?.text ?? "";
               setChosenName(label);
@@ -394,7 +425,7 @@ export function AreaSelect({
               </option>
             )}
           </select>
-          <FetchingNote areas={areas} chosen={chosen} />
+          <FetchingNote areas={areas} chosen={chosen} force={areaSubmitting} />
           <noscript>
             <button type="submit" className="chip" style={{ minHeight: 36, marginLeft: 6 }}>Change</button>
           </noscript>

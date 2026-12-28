@@ -2823,7 +2823,19 @@ export function setSearchLandmark(text: string | null): void {
    and is ignored - it must not steal the origin and reset the dropdown
    (PM report 2026-12-16, Nuna). */
 function applySearchSeq(me: ReturnType<typeof currentUser>, seq?: number): boolean {
-  if (seq !== undefined && seq <= (me.searchSeq ?? 0)) return false;
+  if (seq !== undefined && seq <= (me.searchSeq ?? 0)) {
+    /* PM 2026-12-29: SAY SO. A dropped gesture returns false here and the
+       caller returns early - but revalidatePath still runs, so the page
+       re-renders with the OLD area while the dropdown shows the new one.
+       On screen that is identical to an action that never ran at all, and
+       in the function log it was identical to one that succeeded, because
+       nothing was written either way. One line makes the two
+       distinguishable without changing what happens. */
+    console.warn(
+      `search gesture ignored as stale: seq ${seq} <= current ${me.searchSeq ?? 0}`,
+    );
+    return false;
+  }
   me.searchSeq = seq ?? (me.searchSeq ?? 0) + 1;
   return true;
 }
