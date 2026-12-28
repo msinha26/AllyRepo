@@ -240,21 +240,55 @@ function live(key: string): GeocodingClient {
       /* OK, but only because Google fell back to the city in the query. */
       if (!isRealLandmark(body)) return forwardViaNominatim(text, cityName);
 
-      /* Google's own named area first, when Ally covers it. */
+      /* THE POINT DECIDES THE AREA, NOT THE LABEL.
+       *
+       * PM 2026-12-28: "Tower Bazar" was typed, the caption read "Near
+       * Tower Bazar", and the rail said "near Vallabh Vidyanagar" - a
+       * different suburb about 3 km away.
+       *
+       * This used to call matchAreaName FIRST. That walks every address
+       * component of every result and returns the first name Ally also
+       * knows. Google orders components most-specific-first, and on that
+       * side of Anand the sublocality component reads "Vallabh
+       * Vidyanagar" - so the LABEL won and the landmark's own
+       * coordinates were kept only as the search origin.
+       *
+       * A component is Google's DESCRIPTION of an address; geometry
+       * .location is where the place actually is. When the two disagree
+       * the point is the fact, and curation runs on facts
+       * (constitution 1). So the point resolves the area, and the label
+       * answers only when there is no point.
+       *
+       * This does NOT make resolution exact. resolve() is still
+       * nearest-centroid, because an Area carries a centroid and no
+       * boundary, so a point near a border can still land in the
+       * neighbour. That is a data-model limit, not a tie-break one.
+       * What this removes is the larger error: taking a NAME from one
+       * suburb while holding coordinates in another. */
+      const point = pointOf(body);
+      if (point) {
+        const byPoint = resolve(point);
+        /* resolve() says "outside the city" when nothing is within
+           CITY_RADIUS_M. Google's label is the better answer then - it
+           at least names somewhere Ally covers. */
+        if (!byPoint.outsideCity && byPoint.areaId) {
+          return {
+            areaId: byPoint.areaId, areaName: byPoint.areaName,
+            notFound: false, outsideCity: false, point,
+          };
+        }
+      }
+
+      /* No usable point: Google's named area, when Ally covers it. */
       const name = matchAreaName(body);
       const a = name ? areas.areaByName(name) : undefined;
-      /* Even when Google named an area Ally covers, the response still
-         carries where the LANDMARK is - and that is the search origin. */
       if (a) {
         return {
           areaId: a.id, areaName: a.name, notFound: false, outsideCity: false,
-          point: pointOf(body),
+          point: point ?? undefined,
         };
       }
 
-      /* Otherwise the point, used once to find the nearest area Ally
-         covers, and then dropped - it is never returned or stored. */
-      const point = pointOf(body);
       if (!point) return forwardViaNominatim(text, cityName);
       const r = resolve(point);
       return {
