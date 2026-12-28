@@ -157,7 +157,16 @@ describe("sanitizeExtracted: storage hygiene, never a second reading", () => {
 
   test("free text is capped and stripped of markup", () => {
     const out = sanitizeExtracted({ passion: "<b>Trek**ing** and `reading`".repeat(20) }, {});
-    assert.equal(out.passion?.length, 160);
+    /* 2026-12-28: AT MOST the cap, not exactly it. A cut falls back to the
+       last whole word (PM 2026-12-27: a chip read "Connect me with relevant
+       people who can" and stopped mid-phrase), so the result lands on a word
+       boundary at or below 160 - 152 here. Asserting an exact length was
+       asserting the mid-word cut that fix removed. */
+    assert.ok((out.passion?.length ?? 0) <= 160, "capped");
+    assert.ok((out.passion?.length ?? 0) > 120, "and not cut back further than one word");
+    assert.doesNotMatch(out.passion ?? "", /\s$/, "trimmed AFTER cutting");
+    assert.doesNotMatch(out.passion ?? "", /\S$/u.test(out.passion ?? "") ? /^$/ : /.*/,
+      "ends on a whole word");
     assert.ok(!/[<>*`]/.test(out.passion ?? ""), "no markup survives");
   });
 

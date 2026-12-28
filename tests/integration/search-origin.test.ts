@@ -704,7 +704,15 @@ describe("PM 2026-12-27: a failed landmark then a dropdown pick must stick (no w
   });
   test("homeRail bounds the whole build so a hung upstream cannot wedge /home in the loader", () => {
     const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
-    assert.match(S, /const RAIL_BUILD_TIMEOUT_MS = 20_000;/);
+    /* 2026-12-28: 9s, down from 20s. Home builds TWO rails in sequence, so
+       20s each was a 40s worst case - past the platform's ~30s execution
+       limit, which cut the render off mid-stream and drew the error
+       boundary ("loading and loading and then something went wrong",
+       observed at 30.238s on main). The cap must keep the PAIR inside the
+       limit, so what is asserted is the bound, not one magic number. */
+    const cap = Number(/const RAIL_BUILD_TIMEOUT_MS = ([0-9_]+);/.exec(S)![1]!.replace(/_/g, ""));
+    assert.ok(cap * 2 < 25_000, `two rails must fit inside the limit, got ${cap}ms each`);
+    assert.ok(cap >= 5_000, `and still long enough for a real build, got ${cap}ms`);
     const fn = S.slice(S.indexOf("async function homeRail"));
     const body = fn.slice(0, fn.indexOf("\n}\n"));
     assert.match(body, /Promise\.race\(\[\s*\n\s*build\(\),\s*\n\s*new Promise<Pick\[\]>\(\(resolve\) => setTimeout\(\(\) => resolve\(\[\]\), RAIL_BUILD_TIMEOUT_MS\)\)/);

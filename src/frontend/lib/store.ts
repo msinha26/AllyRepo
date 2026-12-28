@@ -3311,8 +3311,31 @@ function reviveIfEmpty(req: AllyRequest): void {
  * So a build is shared, not raced: whoever asks second awaits the SAME
  * promise and gets the same finished list. */
 /** PM 2026-12-27: hard cap on one home-rail build, so a hung upstream can
- *  never leave /home showing the loader forever. */
-const RAIL_BUILD_TIMEOUT_MS = 20_000;
+ *  never leave /home showing the loader forever.
+ *
+ *  PM 2026-12-28, and this is why the number came down. Changing the area
+ *  in the dropdown "was loading and loading and loading, and then the
+ *  screen loaded as something went wrong" - on BOTH branches. The function
+ *  log gives the mechanism exactly:
+ *
+ *    POST /home   status 200   duration 30.238s   (itsmyally, main)
+ *    POST /home   status 200   duration 30.240s   (itsmyallylatency)
+ *
+ *  Both pinned to ~30s, which is the platform's execution limit. The edge
+ *  still answers 200, but the render is cut off mid-stream, so the browser
+ *  gets a truncated RSC payload and draws the error boundary. The duration
+ *  IS the bug.
+ *
+ *  Home builds TWO rails, one after the other, because For You excludes
+ *  what Essentials shows. At 20s each that is a 40s worst case - over the
+ *  limit before anything else is counted. At 9s the pair cannot exceed
+ *  ~18s, which leaves room for hydration and the render and lands well
+ *  inside the limit.
+ *
+ *  The cost of the lower cap is a rail that falls back to its LAST GOOD
+ *  list more often. That is the right trade: a slightly older list is a
+ *  screen, and a cut-off stream is an error page. */
+const RAIL_BUILD_TIMEOUT_MS = 9_000;
 const buildsInFlight = new Map<string, Promise<Pick[]>>();
 onResetStore(() => buildsInFlight.clear());
 

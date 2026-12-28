@@ -162,6 +162,49 @@ function orderSchema() {
   };
 }
 
+/* WHEN THE RANKER IS DOWN, STOP PAYING FOR IT ON EVERY RAIL.
+ *
+ * PM 2026-12-28: a dropdown change "was loading and loading and loading,
+ * and then the screen loaded as something went wrong". The function log
+ * named it, twice in one request, eleven seconds apart:
+ *
+ *   picks writer: ranking failed, Ally's own order stands
+ *     - AbortError: This operation was aborted
+ *
+ * Home builds BOTH rails and each one awaits this call, so when the model
+ * is unreachable every /home render burns 2 x TIMEOUT_MS before drawing
+ * anything - 24s of the 30s request, for a result that was discarded both
+ * times. The fallback was already correct ("Ally's own order stands"); what
+ * was wrong is that it was bought again and again at full price.
+ *
+ * So a failure is remembered for a short while. The FIRST rail still tries,
+ * and still waits its 10s; the second one - and any render in the next
+ * half-minute - skips straight to Ally's own order. One timeout per
+ * outage window instead of one per rail.
+ *
+ * Deliberately short. This is a circuit breaker, not a cache of the
+ * verdict: a model that recovers must be used again quickly, and 30s is
+ * about one person's pause between taps. */
+const RANKER_COOLDOWN_MS = 30_000;
+let rankerDownUntil = 0;
+
+/** Exported for the tests, and for a caller that wants to say why it did
+ *  not rank. Never throws. */
+export function rankerIsCoolingDown(now = Date.now()): boolean {
+  return now < rankerDownUntil;
+}
+
+/** Called when a ranking attempt fails for a reason that will very likely
+ *  fail again immediately - a timeout, a 5xx, a dead endpoint. */
+export function noteRankerFailure(now = Date.now()): void {
+  rankerDownUntil = now + RANKER_COOLDOWN_MS;
+}
+
+/** A successful call clears it at once: one good answer proves it is back. */
+export function noteRankerSuccess(): void {
+  rankerDownUntil = 0;
+}
+
 async function callMistral(apiKey: string, candidates: RankCandidate[], person: RankPerson): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -254,14 +297,31 @@ export async function rankPicks(
   const ids = candidates.map((c) => c.id);
   const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
   if (!apiKey || candidates.length < 2) return { order: ids, why: new Map() };
+  /* The ranker just failed for this process. Home builds TWO rails and each
+     awaits this call, so without this the second one pays another full
+     timeout to learn the same thing (PM 2026-12-28: a 30s /home, 24s of it
+     spent on two aborted calls). Ally's own order is the fallback either
+     way; this only declines to buy it twice. */
+  if (rankerIsCoolingDown()) return { order: ids, why: new Map() };
   try {
     const raw = await callMistral(apiKey, candidates, person);
+    noteRankerSuccess();
     return { order: applyOrder(ids, raw), why: reasonsFrom(ids, raw) };
   } catch (e) {
+    /* A timeout or a dead endpoint will fail the same way in a second's
+       time. A REFUSAL or a malformed reply is about this request's own
+       content, so it must not stop the next rail from trying. */
+    const name = e instanceof Error ? e.name : "";
+    const msg = e instanceof Error ? e.message : String(e);
+    const worthCoolingDown =
+      name === "AbortError" || name === "TimeoutError" || name === "TypeError"
+      || /^mistral 5\d\d$/.test(msg) || /^mistral 429$/.test(msg)
+      || msg === "fetch failed" || msg === "terminated";
+    if (worthCoolingDown) noteRankerFailure();
     console.warn(
       `picks writer: ranking failed, Ally's own order stands - ${
         e instanceof Error ? `${e.name}: ${e.message}` : String(e)
-      }`,
+      }${worthCoolingDown ? " (skipping the ranker briefly)" : ""}`,
     );
     return { order: ids, why: new Map() };
   }
