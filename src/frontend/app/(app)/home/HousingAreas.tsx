@@ -87,7 +87,13 @@ export function HousingAreas({
     <>
       {chosen.length > 0 && (
         <>
-          <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
+          {/* PM 2026-12-29: the same font style and colour as the section's
+              own "Areas near {city}" line directly above - that line is
+              .meta (13px, --ink-muted), so these group headers are .meta
+              too. The colour was ALREADY identical (.muted and .meta both
+              resolve to --ink-muted); what differed was 12px/600 here
+              against 13px/400 there. */}
+          <span className="meta">
             {chosen.length === 1 ? "The area you chose" : "The areas you chose"}
           </span>
           {chosen.map((r) => <Row key={r.id || r.name} row={r} preferredKm={preferredKm} />)}
@@ -96,13 +102,15 @@ export function HousingAreas({
 
       {explore.length > 0 && (
         <>
-          <span
-            className="muted"
-            style={{ fontSize: 12, fontWeight: 600, marginTop: chosen.length > 0 ? 6 : 0 }}
-          >
+          {/* Its pair - changed with it. These two are one matched set of
+              group headers; restyling only the first would leave the
+              second visibly out of step. The weight override on the count
+              below went with it: at 400 it was undoing a 600 that is no
+              longer set. */}
+          <span className="meta" style={{ marginTop: chosen.length > 0 ? 6 : 0 }}>
             Also explore
             {totalPages > 1 && (
-              <span style={{ fontWeight: 400 }}>
+              <span>
                 {" "}· {explore.length} areas, nearest first
               </span>
             )}
