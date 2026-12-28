@@ -762,19 +762,37 @@ export async function hydrateUserContent(userId: string): Promise<void> {
            confidence reason and whyRecommended, and place_id gives the
            Google Maps URL. Rows written since PR#3 carry the full source
            (rating, review count, summary) and are used as-is. */
-        source: (p.source as Pick["source"]) ?? {
-          name: "Ally curation",
-          date: "",
-          confidence: "high" as const,
-          confidenceReason: p.reason || "Curated for you from live city data",
-          /* PM 2026-12-26: bring back the AI/profile personalisation reason
-             ("coffee and tea are your thing") on hydrated legacy picks - the
-             empty stub dropped it. */
-          whyRecommended: personalisationLine(p.name) ?? (p.reason || null),
-          openUrl: p.placeId
-            ? `https://www.google.com/maps/search/?api=1&query=Google&query_place_id=${p.placeId}`
-            : "",
-        },
+        /* A STORED SOURCE IS NOT NECESSARILY A COMPLETE ONE.
+           PM 2026-12-29: the library's popup STILL had no personalisation
+           line after the fix that guarantees one. The fix was real, but it
+           only reached picks built FRESH. This row was persisted before it,
+           with whyRecommended null, and this branch handed the stored source
+           straight back - so an old row kept the hole for as long as the
+           cached list survived.
+           Healed at render instead of by migration: the stored source is
+           used as-is EXCEPT for a missing whyRecommended, which falls back
+           exactly the way the legacy stub below does. Nothing is invented -
+           p.reason is the line Ally already wrote for this very pick. */
+        source: ((): Pick["source"] => {
+          const stored = p.source as Pick["source"] | undefined;
+          const why = personalisationLine(p.name) ?? (p.reason || null);
+          if (stored) {
+            return stored.whyRecommended ? stored : { ...stored, whyRecommended: why };
+          }
+          return {
+            name: "Ally curation",
+            date: "",
+            confidence: "high" as const,
+            confidenceReason: p.reason || "Curated for you from live city data",
+            /* PM 2026-12-26: bring back the AI/profile personalisation reason
+               ("coffee and tea are your thing") on hydrated legacy picks - the
+               empty stub dropped it. */
+            whyRecommended: why,
+            openUrl: p.placeId
+              ? `https://www.google.com/maps/search/?api=1&query=Google&query_place_id=${p.placeId}`
+              : "",
+          };
+        })(),
       } as Pick);
       picksByRequest.set(reqId, list);
     }
