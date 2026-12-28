@@ -88,15 +88,32 @@ function FetchingNote({
    * Every hook runs before the early return below - the order is fixed. */
   const active = pending || Boolean(force);
   const [tooLong, setTooLong] = useState(false);
+  /* PM 2026-12-29, SECOND report: "ally loader for ~10ms, then the message,
+     then the curation arrives with no reload". Two defects, both mine.
+
+     `!pending` was read as "the action has returned". It also means "the
+     action has not started yet". onChange sets the flag and calls
+     requestSubmit() synchronously, but useFormStatus only goes pending on
+     a later update - so the effect's FIRST run after a pick saw
+     active=true, pending=false and armed the 4s give-up before any request
+     existed. A healthy pick then raced its own give-up card.
+
+     So the short bound arms only once the action has demonstrably STARTED.
+     Before that there is no timer at all: nothing has been asked of the
+     server, so nothing can be late. */
+  const [started, setStarted] = useState(false);
+  useEffect(() => { if (pending) setStarted(true); }, [pending]);
   useEffect(() => {
     if (!active) { setTooLong(false); return; }
     /* While the round trip is still running, a real build may legitimately
        take ~18s (two rails at 9s). Once it has RETURNED and the area still
        has not changed, nothing more is coming - 4s is long enough to rule
        out a slow revalidation and short enough not to strand anyone. */
-    const t = setTimeout(() => setTooLong(true), pending ? 25_000 : 4_000);
+    const delay = pending ? 25_000 : started ? 4_000 : null;
+    if (delay === null) return;
+    const t = setTimeout(() => setTooLong(true), delay);
     return () => clearTimeout(t);
-  }, [active, pending]);
+  }, [active, pending, started]);
   if (!active) return null;
   if (tooLong) {
     return (
@@ -212,6 +229,8 @@ export function AreaSelect({
      server took the gesture. A 404'd action never changes it, so the card
      stays up and the bounded fallback offers a reload. */
   const [areaSubmitting, setAreaSubmitting] = useState(false);
+  /* One per dropdown gesture. Only identity matters, never the value. */
+  const [attempt, setAttempt] = useState(0);
 
   /* CONTROLLED, not uncontrolled.
      `defaultValue` applies only when the node first mounts, so after the
@@ -373,6 +392,7 @@ export function AreaSelect({
               if (seqInputRef.current) seqInputRef.current.value = String(nextSeq());
               /* The card goes up on the PICK, not on the server's reply. */
               setAreaSubmitting(true);
+              setAttempt((n) => n + 1);
               setChosen(e.target.value);
               const label = e.target.selectedOptions[0]?.text ?? "";
               setChosenName(label);
@@ -425,7 +445,19 @@ export function AreaSelect({
               </option>
             )}
           </select>
-          <FetchingNote areas={areas} chosen={chosen} force={areaSubmitting} />
+          {/* PM 2026-12-29: keyed by the ATTEMPT, so each pick starts clean.
+              The second defect: `tooLong` is only reset where active is
+              false, and after a 404 `current` never moves, so the flag
+              stayed true and the dead pick's "taking longer" card was
+              still mounted when the next pick arrived - one frame of
+              loader, then straight back to the old message. A new key
+              discards that state instead of inheriting it. */}
+          <FetchingNote
+            key={attempt}
+            areas={areas}
+            chosen={chosen}
+            force={areaSubmitting}
+          />
           <noscript>
             <button type="submit" className="chip" style={{ minHeight: 36, marginLeft: 6 }}>Change</button>
           </noscript>

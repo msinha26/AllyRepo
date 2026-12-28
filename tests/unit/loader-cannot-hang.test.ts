@@ -39,7 +39,9 @@ describe("the wait has an end", () => {
     assert.match(SRC, /const \[tooLong, setTooLong\] = useState\(false\);/);
     assert.match(SRC, /const active = pending \|\| Boolean\(force\);/,
       "the card is raised by a running action OR by the dropdown's own flag");
-    assert.match(SRC, /const t = setTimeout\(\(\) => setTooLong\(true\), pending \? [0-9_]+ : [0-9_]+\);/);
+    assert.match(SRC, /const delay = pending \? [0-9_]+ : started \? [0-9_]+ : null;/);
+    assert.match(SRC, /if \(delay === null\) return;/,
+      "before the action has started there is no timer at all");
   });
 
   test("and it is cleared when the action returns, so a fast one never trips it", () => {
@@ -48,7 +50,7 @@ describe("the wait has an end", () => {
   });
 
   test("the bound clears a real build, which is two rails of 9s each", () => {
-    const m = /setTooLong\(true\), pending \? ([0-9_]+) : ([0-9_]+)\)/.exec(SRC)!;
+    const m = /const delay = pending \? ([0-9_]+) : started \? ([0-9_]+) : null;/.exec(SRC)!;
     const running = Number(m[1]!.replace(/_/g, ""));
     assert.ok(running >= 20_000, `must not fire while a genuine build runs, got ${running}ms`);
     assert.ok(running <= 30_000, `but must fire before the person gives up, got ${running}ms`);
@@ -58,6 +60,34 @@ describe("the wait has an end", () => {
     const forced = Number(m[2]!.replace(/_/g, ""));
     assert.ok(forced >= 3_000, `must outlast a slow revalidation, got ${forced}ms`);
     assert.ok(forced < running, "a returned action must give up sooner than a running one");
+  });
+
+  /* PM 2026-12-29, the second report: "ally loader for ~10ms, then the
+     message, then the curation arrives with no reload". Two defects.
+
+     ONE. `!pending` was read as "the action returned". It is also true
+     BEFORE the action starts - onChange calls requestSubmit() but
+     useFormStatus only goes pending on a later update - so a healthy pick
+     armed the 4s give-up against itself.
+
+     TWO. `tooLong` is only reset where active is false. After a 404
+     `current` never moves, so the flag stayed true and the dead pick's
+     card was still mounted when the next pick arrived: one frame of
+     loader, then the stale message. */
+  test("the short bound cannot arm before the action has started", () => {
+    assert.match(SRC, /const \[started, setStarted\] = useState\(false\);/);
+    assert.match(SRC, /useEffect\(\(\) => \{ if \(pending\) setStarted\(true\); \}, \[pending\]\);/,
+      "started is set by the action going pending - nothing else can claim it");
+    const body = SRC.slice(SRC.indexOf("function FetchingNote"), SRC.indexOf("\nexport function"));
+    assert.match(body, /\}, \[active, pending, started\]\);/,
+      "and the give-up effect re-runs when it changes");
+  });
+
+  test("each pick starts clean - no card inherited from the one before", () => {
+    assert.match(SRC, /const \[attempt, setAttempt\] = useState\(0\);/);
+    assert.match(SRC, /setAttempt\(\(n\) => n \+ 1\);/, "a new attempt per dropdown gesture");
+    assert.match(SRC, /key=\{attempt\}/,
+      "the key discards tooLong/started instead of inheriting a dead pick's state");
   });
 
   test("the forced flag is raised on the pick and cleared only by the server", () => {

@@ -432,7 +432,7 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
        action is seen; `force` only covers the action that never runs
        (a 404'd stale id), which useFormStatus cannot report. So the note
        must STILL be a descendant of the area form. */
-    assert.match(SRC, /<FetchingNote areas=\{areas\} chosen=\{chosen\} force=\{areaSubmitting\} \/>/,
+    assert.match(SRC, /<FetchingNote\s+key=\{attempt\}\s+areas=\{areas\}\s+chosen=\{chosen\}\s+force=\{areaSubmitting\}\s*\/>/,
       "the note must be a descendant of the area form for useFormStatus to see it");
     assert.match(SRC, /Preparing a recommendation for \{name\}/);
     /* PM 2026-12-27, proposal B: the area wait shows the animated "ll"
@@ -691,7 +691,7 @@ describe("PM 2026-12-27: the landmark submit shows the same loading card, NEUTRA
     assert.match(SRC2, /curationAreaName\?: string;/);
     /* the dropdown form still names the area being fetched for */
     const dropdownForm = forms.find((f) => f.includes("setSearchAreaAction"))!;
-    assert.match(dropdownForm, /<FetchingNote areas=\{areas\} chosen=\{chosen\} force=\{areaSubmitting\} \/>/);
+    assert.match(dropdownForm, /<FetchingNote\s+key=\{attempt\}\s+areas=\{areas\}\s+chosen=\{chosen\}\s+force=\{areaSubmitting\}\s*\/>/);
     /* and `force` is scoped to it: the landmark form must NOT get the flag,
        or a landmark submit would raise a card the dropdown's state owns. */
     assert.doesNotMatch(landmarkForm, /force=/);
