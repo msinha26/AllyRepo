@@ -133,9 +133,27 @@ export const FALLBACK =
  *  a list marker, the newline is kept - a short list must not be folded
  *  into one paragraph. */
 export function tidyAnswerText(text: string): string {
+  /* PM 2026-12-29, the SAME gap reported again: "the gap between last row
+     and 2nd last row must be removed".
+
+     The first pass normalised \r\n and stripped trailing SPACE and TAB.
+     That is not the whole of whitespace. A model's output can separate
+     paragraphs with U+2028 or U+2029, which CSS breaks a line on exactly
+     like \n but which /\n{2,}/ never sees, or leave a "blank" line holding
+     a no-break space or an en-space, which /[ \t]+$/ does not strip - so
+     the line stayed non-empty, the run was never a run, and pre-wrap drew
+     a real empty line.
+
+     I could not tell from a screenshot WHICH character it was, so this
+     does not guess at one. Every Unicode line break becomes \n, every
+     other run of whitespace becomes a single space, and only then are
+     blank lines collapsed. After that there is no invisible character
+     left that can hold a line open. */
   const flat = text
-    .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]+$/gm, "")
+    .replace(/\r\n?|\u2028|\u2029|\u0085/g, "\n")
+    /* \S with a newline exception: tabs, NBSP, en/em spaces, the lot. */
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ *\n */g, "\n")
     .replace(/\n{2,}/g, "\n")
     .trim();
   const lines = flat.split("\n");
