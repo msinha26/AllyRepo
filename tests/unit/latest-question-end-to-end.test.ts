@@ -66,14 +66,20 @@ describe("(a) Home shows the last question asked, refused or not", () => {
 describe("(b) Queries lists only what Ally engaged with", () => {
   test("a chatbot question with nothing attached is left out", () => {
     const fn = STORE.slice(STORE.indexOf("export function myQuestions()"));
-    assert.match(fn.slice(0, 2600), /if \(r\.picks\.length > 0 \|\| \(r\.answer && r\.answer\.length > 0\)\) return true;/);
-    assert.match(fn.slice(0, 2600), /inSession\.some\(\(m\) => m\.requestId === r\.id\)/,
+    /* PM 2026-12-29, second pass: picks were dropped from this test. The
+       places pipeline attaches nearby places to ANY text - "jashdsjdhr"
+       came back with five, which Home read as "5 picks near Vanskhilia"
+       for a question the chat had refused. Counting them as engagement
+       kept exactly the rows this filter exists to remove. */
+    assert.match(fn.slice(0, 3200), /if \(r\.answer && r\.answer\.length > 0\) return true;/);
+    assert.doesNotMatch(fn.slice(0, 3200), /r\.picks\.length > 0/);
+    assert.match(fn.slice(0, 3200), /inSession\.some\(\(m\) => m\.requestId === r\.id\)/,
       "a chat message carrying this request's id IS the engagement");
   });
 
   test("a notified local counts as engagement too", () => {
     const fn = STORE.slice(STORE.indexOf("export function myQuestions()"));
-    assert.match(fn.slice(0, 2600), /db\(\)\.threads\.some\(\(t\) => t\.requestId === r\.id\)/);
+    assert.match(fn.slice(0, 3200), /db\(\)\.threads\.some\(\(t\) => t\.requestId === r\.id\)/);
   });
 
   test("a question posted to LOCALS is never judged this way", () => {
@@ -85,6 +91,6 @@ describe("(b) Queries lists only what Ally engaged with", () => {
 
   test("Home's own cached rails are still excluded", () => {
     const fn = STORE.slice(STORE.indexOf("export function myQuestions()"));
-    assert.match(fn.slice(0, 2600), /!isHomeListRequest\(r\.id\)/);
+    assert.match(fn.slice(0, 3200), /!isHomeListRequest\(r\.id\)/);
   });
 });

@@ -167,7 +167,10 @@ describe("PM 2026-12-27: the Chat AI shares WHY something was suggested - person
     assert.match(S, /whySuggested: m\.whySuggested \?\? undefined/);
     const PR = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
     assert.match(PR, /why_suggested: msg\.whySuggested/);
-    assert.match(PR, /select=app_key,role,text,sources,why_suggested,request_app_key,created_at/);
+    /* 2026-12-29: session_id joined the select - a message carried nothing
+       saying which conversation it belonged to, so a dismissed session
+       could not be rebuilt after a cold lambda. */
+    assert.match(PR, /select=app_key,role,text,sources,why_suggested,request_app_key,session_id,created_at/);
     const H = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/components/HomeChatbot.tsx"), "utf8");
     assert.match(H, /m\.whySuggested\.map/);
     const SCHEMA = readFileSync(join(import.meta.dirname, "..", "..", "supabase/schema.sql"), "utf8");

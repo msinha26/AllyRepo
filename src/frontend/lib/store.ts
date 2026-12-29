@@ -1061,6 +1061,40 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       if (mem.messages.length === 0) mem.ended = true;
     }
   }
+  /* PM 2026-12-29: the ENDED sessions, rebuilt from the same rows. They
+     lived only in db().chatbotHistory, which is process memory, so after a
+     cold lambda chatbotSessionById could not find a dismissed conversation
+     and My Queries showed its row with "0 exchanges" while every message
+     was still sitting in chatbot_messages. Nothing was ever lost; nothing
+     said which conversation the messages belonged to.
+
+     Only messages at or before the dismissal are history - the live ones
+     are handled below - and only rows carrying a session id can be grouped
+     at all. Rows written before this column existed have none, and they
+     stay where the boundary alone puts them, exactly as before. */
+  if (dismissedAt) {
+    const bySession = new Map<string, typeof cbMessages>();
+    for (const m of cbMessages) {
+      if (!m.sessionId || m.at > dismissedAt) continue;
+      const list = bySession.get(m.sessionId) ?? [];
+      list.push(m);
+      bySession.set(m.sessionId, list);
+    }
+    const history = (d.chatbotHistory ??= {});
+    const mine = (history[userId] ??= []);
+    for (const [sid, msgs] of bySession) {
+      if (mine.some((h) => h.id === sid)) continue;
+      mine.push({
+        id: sid,
+        open: false,
+        ended: true,
+        messages: msgs.map((m) => ({
+          id: m.id, role: m.role, text: m.text, sources: m.sources ?? undefined,
+          requestId: m.requestId, at: m.at, whySuggested: m.whySuggested ?? undefined,
+        })),
+      });
+    }
+  }
   if (live.length > 0 && !(d.chatbot[userId]?.messages.length) && !d.chatbot[userId]?.ended) {
     d.chatbot[userId] = {
       id: `cs-${userId}-hydrated`,
@@ -1246,7 +1280,9 @@ export async function chatbotAsk(question: string): Promise<void> {
     s.messages.push(msg);
     /* Constitutional audit 2026-12-16: every chatbot exchange - the
        question asked and Ally's response - is stored with its date-time. */
-    persist.mirror(() => persist.persistChatbotMessage(uid, msg));
+    /* PM 2026-12-29: stamped with the session it belongs to, so a
+       dismissed conversation can be found again on a cold lambda. */
+    persist.mirror(() => persist.persistChatbotMessage(uid, { ...msg, sessionId: s.id }));
   };
   /* The chat with Ally was initiated now: store the session's start. */
   persist.mirror(() => persist.persistChatbotSession(uid, nowIso()));
@@ -5132,7 +5168,17 @@ export function myQuestions() {
        moment it is asked. */
     .filter((r) => {
       if (!r.sessionId) return true;
-      if (r.picks.length > 0 || (r.answer && r.answer.length > 0)) return true;
+      /* PM 2026-12-29, second pass: PICKS ARE NOT EVIDENCE. The places
+         pipeline runs on the question text and attaches nearby places
+         whatever the words were, so "jashdsjdhr" came back with five -
+         and Home read that as "5 picks near Vanskhilia" for a question
+         the chat had refused outright. Counting picks as engagement would
+         have kept exactly the rows this filter exists to remove.
+
+         What Ally ANSWERING looks like is an answer on the row, or a chat
+         message carrying this request's id - which is written only when
+         the answer actually went back to the person. */
+      if (r.answer && r.answer.length > 0) return true;
       if (db().threads.some((t) => t.requestId === r.id)) return true;
       const inSession = chatbotSessionById(r.sessionId)?.messages ?? [];
       return inSession.some((m) => m.requestId === r.id);

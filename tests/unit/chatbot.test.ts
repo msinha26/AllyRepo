@@ -305,7 +305,10 @@ test("liking a chat response persists to the database with the click's date-time
   const persistSrc = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
   assert.match(persistSrc, /sbInsert\("chatbot_feedback", \[\{[\s\S]*?message_id: mirrorUuid\(messageId\),[\s\S]*?created_at: at,[\s\S]*?\}\]\)/);
   const storeSrc = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
-  assert.match(storeSrc, /persist\.mirror\(\(\) => persist\.persistChatbotMessage\(uid, msg\)\)/,
+  /* PM 2026-12-29: stamped with the session it belongs to - chatbot_messages
+     carried no session id, so a dismissed conversation could not be found
+     again after a cold lambda. */
+  assert.match(storeSrc, /persist\.mirror\(\(\) => persist\.persistChatbotMessage\(uid, \{ \.\.\.msg, sessionId: s\.id \}\)\)/,
     "the exchange itself is mirrored when created, before any vote can be mirrored");
   assert.match(storeSrc, /persist\.mirror\(async \(\) => \{\s*await mirrorUserRow\(actingUserId\(\)\);\s*await persist\.persistChatbotFeedback\(/);
   /* locked: a dislike afterwards cannot replace the like */

@@ -368,11 +368,15 @@ export async function fetchChatbotMessagesForUserStrict(userId: string): Promise
   id: string; role: "user" | "ally"; text: string;
   sources: Array<{ name: string; url: string }> | null;
   requestId: string | null; at: string; whySuggested: string[] | null;
+  /* Null for every row written before 2026-12-29: those belong to no
+     session anybody can name, and the dismissal boundary still sorts them
+     into live-or-not exactly as it did before. */
+  sessionId: string | null;
 }>> {
   if (!supabaseOn()) return [];
   const rows = await sbSelectStrict(
     "chatbot_messages",
-    `select=app_key,role,text,sources,why_suggested,request_app_key,created_at&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
+    `select=app_key,role,text,sources,why_suggested,request_app_key,session_id,created_at&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
   );
   return rows.map((r) => ({
     id: String(r.app_key ?? r.id ?? ""),
@@ -380,6 +384,7 @@ export async function fetchChatbotMessagesForUserStrict(userId: string): Promise
     text: String(r.text ?? ""),
     sources: r.sources ? (typeof r.sources === "string" ? JSON.parse(r.sources) : r.sources) as Array<{ name: string; url: string }> : null,
     requestId: r.request_app_key ? String(r.request_app_key) : null,
+    sessionId: r.session_id ? String(r.session_id) : null,
     at: String(r.created_at ?? ""),
     whySuggested: r.why_suggested
       ? ((typeof r.why_suggested === "string" ? JSON.parse(r.why_suggested) : r.why_suggested) as string[]).filter((x) => typeof x === "string")
@@ -730,7 +735,10 @@ export async function persistChatbotFeedback(
  *  own date-time, linked to the request it created when there was one. */
 export async function persistChatbotMessage(
   userId: string,
-  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string; whySuggested?: string[] | null },
+  /* PM 2026-12-29: sessionId says WHICH conversation this belongs to. Without
+     it an ended session could not be found again after a cold lambda - the
+     messages were all here, but nothing said what they were part of. */
+  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string; whySuggested?: string[] | null; sessionId?: string | null },
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbInsert("chatbot_messages", [{
@@ -743,6 +751,7 @@ export async function persistChatbotMessage(
     why_suggested: msg.whySuggested && msg.whySuggested.length > 0 ? JSON.stringify(msg.whySuggested) : null,
     request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
     request_app_key: msg.requestId ?? null,
+    session_id: msg.sessionId ?? null,
     created_at: msg.at,
   }]);
 }
@@ -754,7 +763,7 @@ export async function persistChatbotMessage(
  *  freeze). Throws on failure so the caller retries. */
 export async function persistChatbotMessageStrict(
   userId: string,
-  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string; whySuggested?: string[] | null },
+  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string; whySuggested?: string[] | null; sessionId?: string | null },
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsertStrict("chatbot_messages", [{
@@ -767,6 +776,7 @@ export async function persistChatbotMessageStrict(
     why_suggested: msg.whySuggested && msg.whySuggested.length > 0 ? JSON.stringify(msg.whySuggested) : null,
     request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
     request_app_key: msg.requestId ?? null,
+    session_id: msg.sessionId ?? null,
     created_at: msg.at,
   }], "id");
 }

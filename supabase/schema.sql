@@ -477,6 +477,15 @@ create table if not exists chatbot_messages (
 );
 create index if not exists chatbot_messages_user_idx on chatbot_messages (user_id, created_at desc);
 
+-- PM 2026-12-29: WHICH conversation a message belongs to. chatbot_sessions
+-- is keyed by user_id - one row per person, not per session - so an ended
+-- session lived only in process memory (db().chatbotHistory) and could not
+-- be found again after a cold lambda. My Queries then showed a dismissed
+-- chat with "0 exchanges" while every message was still in this table.
+alter table if exists chatbot_messages add column if not exists session_id text;
+create index if not exists chatbot_messages_session_idx
+  on chatbot_messages (user_id, session_id, created_at);
+
 create table if not exists chatbot_feedback (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references users(id),

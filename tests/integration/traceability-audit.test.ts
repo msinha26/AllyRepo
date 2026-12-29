@@ -119,7 +119,10 @@ describe("questions and the home chatbot are persisted with date-times", () => {
     assert.match(PERSIST_SRC, /export async function persistChatbotMessage\(/);
     assert.match(PERSIST_SRC, /sbInsert\("chatbot_messages"/);
     assert.match(STORE, /persist\.persistChatbotSession\(uid, nowIso\(\)\)/);
-    assert.match(STORE, /persist\.persistChatbotMessage\(uid, msg\)/);
+    /* PM 2026-12-29: stamped with the session it belongs to - chatbot_messages
+       carried no session id, so a dismissed conversation could not be found
+       again after a cold lambda. */
+    assert.match(STORE, /persist\.persistChatbotMessage\(uid, \{ \.\.\.msg, sessionId: s\.id \}\)/);
   });
 
   test("behaviour: asking a question records it with createdAt", async () => {

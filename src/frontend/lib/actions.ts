@@ -1316,7 +1316,10 @@ export async function chatbotAskAction(formData: FormData) {
       try {
         for (const m of s.messages.slice(-2)) {
           await persist.persistChatbotMessageStrict(store.actingUserId(), {
-            id: m.id, role: m.role, text: m.text, at: m.at,
+            /* PM 2026-12-29: the session too - the strict write is the one
+               that matters most, and a message with no session id cannot
+               be grouped back into the conversation it came from. */
+            id: m.id, role: m.role, text: m.text, at: m.at, sessionId: s.id,
           });
         }
         ok = true;
