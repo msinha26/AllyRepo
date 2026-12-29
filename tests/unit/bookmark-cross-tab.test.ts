@@ -193,7 +193,7 @@ describe("PM 2026-12-26: source popup keeps its fields on hydrated (legacy) pick
     /* 2026-12-29: the same fallback, lifted to a `why` const because a
        STORED source that is missing whyRecommended now gets it too - an
        old row kept a null one and the library's popup stayed blank. */
-    assert.match(block, /const why = personalisationLine\(p\.name\) \?\? \(p\.reason \|\| null\);/);
+    assert.match(block, /const why = personalisationLine\(p\.name\)/);
     assert.match(block, /whyRecommended: why,/);
     assert.match(block, /query_place_id=\$\{p\.placeId\}/);
     assert.ok(!/name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: ""/.test(block));

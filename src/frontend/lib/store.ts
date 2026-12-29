@@ -796,7 +796,27 @@ export async function hydrateUserContent(userId: string): Promise<void> {
            p.reason is the line Ally already wrote for this very pick. */
         source: ((): Pick["source"] => {
           const stored = p.source as Pick["source"] | undefined;
-          const why = personalisationLine(p.name) ?? (p.reason || null);
+          /* PM 2026-12-29: a library's popup read "Close to you." as its
+             personalisation reason. That is not a reason, it is a distance -
+             and the card already states the distance twice.
+
+             It arrives here because the pick's stored `reason` is the Picks
+             WRITER's sentence, built from the place's recorded qualities,
+             and writeReason returns the literal "close to you" when a place
+             has no qualities at all (the same string persist.ts uses as
+             FALLBACK_REASON, because the database refuses a pick with an
+             empty reason - constitution 1). A generic fallback written to
+             satisfy a NOT NULL is not an answer to "why am I seeing this".
+
+             The live path never shows it: it asks the rules, then usefulFor,
+             which answers from the place's own categories. Hydration cannot
+             redo that - the stored pick row keeps no categories - so the
+             honest move is to say nothing rather than dress a fallback up as
+             a reason. Trust.tsx already renders no line when there is none,
+             which is what a library showed before 2026-12-26. */
+          const storedReason = (p.reason ?? "").trim();
+          const why = personalisationLine(p.name)
+            ?? (storedReason && !isGenericReason(storedReason) ? storedReason : null);
           if (stored) {
             return stored.whyRecommended ? stored : { ...stored, whyRecommended: why };
           }
@@ -1628,6 +1648,14 @@ function fitScore(place: Place, question: string, p: Profile, learned: string[])
  * substituted by code from the fetched payload, which is why the reason never
  * contains one.
  */
+/** The reason strings that exist only because a pick cannot be stored
+ *  without one. They describe nothing about the place, so they must never
+ *  be shown as the answer to "why am I seeing this". `persist.FALLBACK_REASON`
+ *  and writeReason's empty-qualities fallback are the same sentence. */
+function isGenericReason(reason: string): boolean {
+  return reason.trim().toLowerCase().replace(/\.$/, "") === persist.FALLBACK_REASON;
+}
+
 function writeReason(place: { name: string; qualities: string[] }, wantsQuiet: boolean): string {
   const picked = place.qualities.slice(0, 2);
   if (wantsQuiet && place.qualities.includes("quiet")) {

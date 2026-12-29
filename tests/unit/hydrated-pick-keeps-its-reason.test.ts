@@ -36,7 +36,14 @@ describe("a stored source is no longer trusted to be complete", () => {
   });
 
   test("and one WITHOUT gets the same fallback the legacy stub uses", () => {
-    assert.match(BLOCK, /const why = personalisationLine\(p\.name\) \?\? \(p\.reason \|\| null\);/);
+    /* PM 2026-12-29: with one exclusion. The pick's stored reason is the
+       Picks writer's sentence, and when a place has no recorded qualities
+       that sentence is the literal "close to you" - the string persist.ts
+       uses to satisfy the NOT NULL. A library's popup led with "Close to
+       you." as its personalisation reason. A storage fallback is not an
+       answer to "why am I seeing this", so it is dropped. */
+    assert.match(BLOCK, /const storedReason = \(p\.reason \?\? ""\)\.trim\(\);/);
+    assert.match(BLOCK, /const why = personalisationLine\(p\.name\)\s*\n\s*\?\? \(storedReason && !isGenericReason\(storedReason\) \? storedReason : null\);/);
   });
 
   test("the legacy stub still exists for rows with no source at all", () => {
@@ -49,9 +56,14 @@ describe("nothing is invented to fill it", () => {
   test("the fallback is the pick's OWN reason, not a generic sentence", () => {
     /* p.reason is the line Ally already wrote for this pick from fetched
        facts (constitution 1). No new claim is made about the place. */
-    assert.match(BLOCK, /p\.reason \|\| null/);
+    assert.match(BLOCK, /\? storedReason : null/,
+      "what survives is the pick's own stored line, never a new one");
     assert.ok(!/whyRecommended: "/.test(BLOCK),
       "no hard-coded sentence may be substituted");
+    /* And dropping the fallback must leave NOTHING, not a replacement:
+       Trust.tsx renders no element when there is no line. */
+    assert.ok(!/isGenericReason\(storedReason\) \? "/.test(BLOCK),
+      "a dropped fallback is not swapped for another sentence");
   });
 
   test("the confidence reason keeps its own separate fallback", () => {
