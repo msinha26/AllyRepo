@@ -1501,9 +1501,25 @@ export async function chatbotAsk(question: string): Promise<void> {
        works never reaches the person, whatever got it there. Both replies
        in the 2026-12-27 report are caught by this. */
     if (leaksSystem(sourced.text, "", "")) {
-      /* true: the message IS answered - with the fixed refusal - so the
-         caller must not fall through to the generic fallback as well. */
-      push("ally", greeted(replyFor("block", "chatbot")!));
+      /* PM 2026-12-30: "THANKS. do you know a good healthcare provider
+         here?" was answered with "I can't answer questions about how Ally
+         works behind the scenes" - a refusal about Ally's internals, to a
+         question about doctors.
+
+         The draft tripped this check, almost certainly by saying it had
+         no "sources provided to me". Dropping that draft is right: the
+         person must never be told how Ally works. But THE REPLY MUST
+         ANSWER THE QUESTION THAT WAS ASKED. The system-privacy sentence
+         belongs to someone who asked about the system, and checkPatterns
+         is what says who that is; to anyone else it is a non-sequitur
+         that reads as a malfunction.
+
+         true either way: the message IS answered, so the caller must not
+         fall through to the generic fallback as well. */
+      const askedAboutSystem = checkPatterns(question) !== null;
+      push("ally", greeted(askedAboutSystem
+        ? replyFor("block", "chatbot")!
+        : chatbotFallback));
       return true;
     }
     /* PM 2026-12-29: "User's first name is Meha. Yet, user was addressed

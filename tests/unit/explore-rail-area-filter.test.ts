@@ -109,7 +109,13 @@ describe("the chatbot's box empties the moment a question is sent", () => {
        now (it is a property of this tab, not of the account), so the ban is
        written against the thing it was protecting. */
     assert.ok(!/value=\{question\}/.test(code), "the box is uncontrolled");
-    assert.ok(!/useState[^)]*question/i.test(code), "and no state stands behind it");
+    /* 2026-12-30: this used to be /useState[^)]*question/i, and [^)]*
+       crosses newlines - it matched from the `useState` in the IMPORT
+       line all the way to a new import named isNonQuestion. The intent is
+       narrow and can be said narrowly: there is no state holding the
+       question. */
+    assert.ok(!/\[\s*question\s*,\s*setQuestion\s*\]/.test(code),
+      "and no state stands behind it");
   });
 
   test("the textarea is uncontrolled, which is what makes reset work", () => {

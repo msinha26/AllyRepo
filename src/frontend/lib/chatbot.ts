@@ -25,7 +25,7 @@ export type ChatbotVerdict =
       kind: "language" | "pii" | "city" | "companionship" | "inappropriate" | "garbage"
         /* PM 2026-12-29: a greeting is not a failure - ok is false only
            because no search or model call is needed to answer it. */
-        | "greeting";
+        | "greeting" | "unclear";
       message: string;
     };
 
@@ -233,6 +233,37 @@ const GREETINGS = new Set([
   "afternoon", "evening", "good", "ally", "there",
 ]);
 
+/* PM 2026-12-30: "nothing" was answered with a city answer about
+   bicycles. It is not a question - it is the opposite of one - but it
+   slipped between every gate: not gibberish, not a greeting, and it
+   carries one content word so the follow-up clarifier left it alone too.
+
+   These are the words a person uses to DECLINE or acknowledge, not to
+   ask. Said on their own they need a reply that reopens the door, not an
+   answer to a question nobody asked. */
+const NON_QUESTIONS = new Set([
+  "nothing", "none", "nope", "nah", "no", "nvm", "nevermind", "never", "mind",
+  "idk", "dunno", "whatever", "anything", "something", "yes", "yeah", "yep",
+  "yup", "sure", "fine", "cool", "thanks", "thank", "thanx", "ty", "great",
+]);
+
+/** True when the message only declines or acknowledges - "nothing",
+ *  "no thanks", "idk" - and asks for nothing at all. */
+export function isNonQuestion(text: string): boolean {
+  if (/\?/.test(text)) return false;
+  const words = text.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 3) return false;
+  return words.every((w) => NON_QUESTIONS.has(w));
+}
+
+/** What Ally says to one. It names the city, which is more use than "the
+ *  new city", and reopens the conversation rather than closing it. */
+export function nonQuestionReply(cityName: string): string {
+  const where = cityName.trim();
+  return "I am sorry, I didn't quite get it. Please let me know how I can help you "
+    + (where ? `settle into ${where}.` : "settle in.");
+}
+
 /** True when the message is ONLY a greeting - "hi", "hey there", "good
  *  morning", "namaste Ally" - with nothing asked. */
 export function isGreetingOnly(text: string): boolean {
@@ -286,6 +317,12 @@ export function vetChatbotQuestion(
      list and came back as "I could not understand what you typed". */
   if (isGreetingOnly(text)) {
     return { ok: false, kind: "greeting", message: greetingReply(cityName) };
+  }
+
+  /* NOT A QUESTION AT ALL (PM 2026-12-30). "nothing" asks for nothing,
+     and was answered with a city answer about bicycles. */
+  if (isNonQuestion(text)) {
+    return { ok: false, kind: "unclear", message: nonQuestionReply(cityName) };
   }
 
   /* PM 2026-12-27: she typed "test" - no question, no comment - and Ally

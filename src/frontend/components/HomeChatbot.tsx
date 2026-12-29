@@ -9,7 +9,8 @@
 import { useEffect, useOptimistic, useRef, useState } from "react";
 import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
 import {
-  asksNothing, chatNotice, COULD_NOT_UNDERSTAND, greetingReply, isGreetingOnly, tidyAnswerText,
+  asksNothing, chatNotice, COULD_NOT_UNDERSTAND, greetingReply, isGreetingOnly,
+  isNonQuestion, nonQuestionReply, tidyAnswerText,
 } from "@/lib/chatbot";
 
 interface Msg {
@@ -242,6 +243,16 @@ export function HomeChatbot({
         return [...current, asked, {
           id: `greeting-${current.length}`, role: "ally",
           text: `${greet}${greetingReply(city)}`, optimistic: true,
+        }];
+      }
+      /* PM 2026-12-30: "nothing" is not a question and must not be
+         answered as one - same reply as the server writes. */
+      if (isNonQuestion(text)) {
+        const greet = !current.some((m) => m.role === "ally") && firstName
+          ? `Hi ${firstName}. ` : "";
+        return [...current, asked, {
+          id: `nonq-${current.length}`, role: "ally",
+          text: `${greet}${nonQuestionReply(city)}`, optimistic: true,
         }];
       }
       if (asksNothing(text)) {
