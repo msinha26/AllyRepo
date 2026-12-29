@@ -154,7 +154,14 @@ describe("PM 2026-12-26: search scope hydrates so the home curation does not cha
   test("hydrateUserContent restores origin/area/landmark/seq when the in-memory scope is empty", () => {
     const STORE = read("src/frontend/lib/store.ts");
     assert.match(STORE, /fetchLatestSearchEventStrict\(userId\)/);
-    assert.match(STORE, /if \(meScope && latestSearch && !meScope\.searchAreaId && !meScope\.searchLandmark\) \{/);
+    /* PM 2026-12-29: "empty in memory" is no longer the ONLY way in. A warm
+       Netlify instance from an earlier session holds a scope that is
+       present but older, and it was blocking a newer persisted row - the
+       dropdown fell back from Ras to Kavitha on returning to Home. The
+       blank case still restores; a newer persisted row now does too. See
+       search-scope-recency.test.ts. */
+    assert.match(STORE, /const scopeBlank = !meScope\?\.searchAreaId && !meScope\?\.searchLandmark;/);
+    assert.match(STORE, /if \(meScope && latestSearch && \(scopeBlank \|\| persistedSeq > inMemorySeq\)\) \{/);
     assert.match(STORE, /meScope\.searchSeq = latestSearch\.seq \?\? \(meScope\.searchSeq \?\? 0\);/);
   });
 });

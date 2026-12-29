@@ -596,7 +596,28 @@ export async function hydrateUserContent(userId: string): Promise<void> {
      In-process scope wins (a warm lambda already has it); the restored
      area's name is healed against the active city's areas, like the setters. */
   const meScope = d.users.find((x) => x.id === userId);
-  if (meScope && latestSearch && !meScope.searchAreaId && !meScope.searchLandmark) {
+  /* PM 2026-12-29: bookmark a place found near Ras, open Bookmarks, come
+     back to Home - and the dropdown says Kavitha, the area BEFORE that.
+     The last gesture was lost.
+
+     The guard used to be "only restore when nothing is in memory", on the
+     reasoning that a warm lambda already has the truth. It has A truth.
+     Netlify runs many instances: the one that took the Ras pick is not
+     necessarily the one that serves the next request, and an instance
+     warm from an earlier session still held Kavitha. Non-empty is not the
+     same as up to date, so hydration skipped a row that was newer than
+     what it was protecting.
+
+     Recency decides it instead. Every gesture carries a seq, and the
+     persisted row carries the seq it was written with, so "which is
+     newer" is a comparison rather than a guess. In-process still wins
+     when it IS newer or equal - a warm lambda that just took the pick is
+     untouched, and a gesture whose mirror insert has not landed yet is
+     not rolled back to the row before it. */
+  const persistedSeq = latestSearch?.seq ?? 0;
+  const inMemorySeq = meScope?.searchSeq ?? 0;
+  const scopeBlank = !meScope?.searchAreaId && !meScope?.searchLandmark;
+  if (meScope && latestSearch && (scopeBlank || persistedSeq > inMemorySeq)) {
     meScope.searchOrigin = latestSearch.origin === "cleared" ? null
       : (latestSearch.origin as User["searchOrigin"]);
     meScope.searchAreaId = latestSearch.areaId;
