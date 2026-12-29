@@ -51,7 +51,7 @@ describe("a greeting is greeted, not refused", () => {
   });
 
   test("the reply invites a question about the city, and carries no name", () => {
-    assert.equal(greetingReply("Anand"), "What would you like to know about Anand?");
+    assert.equal(greetingReply("Anand"), "How can I help you settle into Anand?");
     assert.doesNotMatch(greetingReply("Anand"), /Hi |Hello/,
       "the name and the hello are prefixed in the store, once");
   });
@@ -87,6 +87,6 @@ describe("the name is written by code, never by the model", () => {
 
   test("the greeting prefix is still first-reply-only", () => {
     assert.match(STORE, /const greetedOnce = s\.messages\.some\(\(m\) => m\.role === "ally"\);/);
-    assert.match(STORE, /!greetedOnce && firstName \? `Hi \$\{firstName\}\. \$\{text\}` : text/);
+    assert.match(STORE, /!greetedOnce && firstName \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
   });
 });

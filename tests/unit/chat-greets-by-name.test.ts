@@ -27,11 +27,11 @@ const PROMPT = readFileSync(
 describe("the first Ally line of a session says the person's name", () => {
   test("whoever writes it", () => {
     assert.match(STORE, /const greetedOnce = s\.messages\.some\(\(m\) => m\.role === "ally"\);/);
-    assert.match(STORE, /!greetedOnce && firstName \? `Hi \$\{firstName\}\. \$\{text\}` : text/);
+    assert.match(STORE, /!greetedOnce && firstName \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
   });
 
   test("every code-written reply is covered, not just one", () => {
-    for (const f of [/push\("ally", greeted\(verdict\.message\)\);/,
+    for (const f of [/push\("ally", greeted\(verdict\.message, verdict\.kind === "greeting" \? "Hey" : "Hi"\)\);/,
                      /push\("ally", greeted\(replyFor\(privacy, "chatbot"\)!\)\);/,
                      /push\("ally", greeted\(chatbotFallback\)\);/]) {
       assert.match(STORE, f, `${f} must greet`);

@@ -205,15 +205,49 @@ function contentWords(q: string): string[] {
 
 /** The query to SEARCH for: the question as typed, or - when it leans on
  *  what was just said - the last real question carried forward with it. */
+/** PM 2026-12-29: a question that cannot be searched on its own.
+ *
+ *  "Tell me more" came back with podcasts and chess players, because the
+ *  words are a real English phrase with no topic in them. Widening the
+ *  SEARCH against the last question was the first answer to that, and it
+ *  guesses which of two things was meant. The PM's answer is better:
+ *  ASK. Exported so the store can decide that before any search runs. */
+/** PM 2026-12-29: a message that points back and says NOTHING ELSE.
+ *
+ *  "Tell me more" is two readings at once - more about the city, or more
+ *  about that answer - and guessing between them is what produced an
+ *  answer about podcasts. "and tomorrow?" after a weather answer is NOT
+ *  that: "tomorrow" is a topic word, the referent is plain, and asking
+ *  "did you mean...?" would be obtuse. One content word is the whole
+ *  difference, and it is the line between clarifying and answering. */
+export function hasNoTopicOfItsOwn(question: string): boolean {
+  return contentWords(question.trim()).length === 0;
+}
+
+export function doesNotStandAlone(question: string): boolean {
+  const asked = question.trim();
+  const own = contentWords(asked);
+  /* THE OPENER ONLY MATTERS WHEN THERE IS NOTHING ELSE. "I meant tell me
+     more about Anand in terms of the best places for me to explore"
+     contains "tell me more", and an opener test applied to the whole
+     string called that thin - a question with six topic words in it
+     would have been answered with "did you mean...?". The opener decides
+     a borderline case; it cannot overrule a question that carries its
+     own subject. */
+  if (own.length >= 3) return false;
+  if (own.length === 2) return FOLLOW_UP_OPENER.test(asked);
+  return true;
+}
+
 export function resolveFollowUp(
   question: string,
   history?: Array<{ role: "user" | "ally"; text: string }>,
 ): string {
   const asked = question.trim();
+  /* One definition of "can this be searched as it stands", shared with
+     the clarifier above - they must never disagree. */
+  if (!doesNotStandAlone(asked)) return asked;
   const own = contentWords(asked);
-  /* Two or more words of its own subject: it can be searched as it stands. */
-  const standsAlone = own.length >= 2 && !FOLLOW_UP_OPENER.test(asked);
-  if (standsAlone) return asked;
   /* The most recent earlier question that could itself be searched. Never
      the current one, and never Ally's own words - a follow-up is resolved
      against what the PERSON asked, not against the answer they were

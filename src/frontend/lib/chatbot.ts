@@ -250,8 +250,26 @@ export function isGreetingOnly(text: string): boolean {
 export function greetingReply(cityName: string): string {
   const where = cityName.trim();
   return where
-    ? `What would you like to know about ${where}?`
-    : "What would you like to know?";
+    ? `How can I help you settle into ${where}?`
+    : "How can I help you settle in?";
+}
+
+/** PM 2026-12-29: a thin follow-up is ASKED about, not guessed at.
+ *
+ *  "Tell me more" after an answer about Anand could mean more about the
+ *  city or more about that answer, and the two are different questions.
+ *  Ally used to widen the search against the previous question and hope;
+ *  it named the two readings badly enough that the reply came back about
+ *  podcasts. Naming them is the honest move.
+ *
+ *  The previous answer is quoted back SHORT, so the person recognises
+ *  which one is meant without having to scroll. */
+export function clarifyFollowUp(cityName: string, previousAnswer: string): string {
+  const where = cityName.trim() || "this city";
+  const gist = previousAnswer.replace(/\s+/g, " ").trim().slice(0, 90);
+  const quoted = gist.length === 90 ? `${gist}…` : gist;
+  return `I am sorry, I didn't quite get it. Did you mean more about ${where}, `
+    + `or more about what I just said${quoted ? ` - "${quoted}"` : ""}?`;
 }
 
 /** Vet one chatbot question against the constitution. */

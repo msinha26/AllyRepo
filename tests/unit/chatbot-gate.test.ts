@@ -188,7 +188,7 @@ test("PM 2026-12-29: the FIRST exchange is greeted by name IN CODE; the model ne
      prompt forbids any salutation. */
   const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
   assert.match(S, /const greetedOnce = s\.messages\.some\(\(m\) => m\.role === "ally"\);/);
-  assert.match(S, /!greetedOnce && firstName \? `Hi \$\{firstName\}\. \$\{text\}` : text/,
+  assert.match(S, /!greetedOnce && firstName \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/,
     "first reply of the session only - later turns carry no name");
   assert.match(S, /push\("ally", greeted\(sourced\.text\)/,
     "the model's answer gets the same prefix every code-written reply gets");

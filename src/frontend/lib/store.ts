@@ -54,10 +54,10 @@ import type {
 import * as planContent from "./planContent.ts";
 import { IS_NEW_NO } from "./onboarding.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
-import { vetChatbotQuestion } from "./chatbot.ts";
+import { clarifyFollowUp, vetChatbotQuestion } from "./chatbot.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
 import { weatherForCity } from "./weather.ts";
-import { answerCityQuestion } from "./cityAnswer.ts";
+import { answerCityQuestion, hasNoTopicOfItsOwn } from "./cityAnswer.ts";
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -1361,13 +1361,16 @@ export async function chatbotAsk(question: string): Promise<void> {
      profile Ally already has; nothing new is asked of anyone. */
   const greetedOnce = s.messages.some((m) => m.role === "ally");
   const firstName = currentUser().displayName.trim().split(/\s+/)[0] ?? "";
-  const greeted = (text: string): string =>
-    !greetedOnce && firstName ? `Hi ${firstName}. ${text}` : text;
+  const greeted = (text: string, opener = "Hi"): string =>
+    !greetedOnce && firstName ? `${opener} ${firstName}. ${text}` : text;
   const cityName = myCityNameOf(uid);
   const others = seed.cities.map((c) => c.name).filter((n) => n.toLowerCase() !== cityName.toLowerCase());
   const verdict = vetChatbotQuestion(question, cityName, others);
   if (!verdict.ok) {
-    push("ally", greeted(verdict.message));
+    /* PM 2026-12-29: a greeting is greeted back with "Hey", not the "Hi"
+       that opens a refusal - the person said hello, and the reply should
+       sound like one. */
+    push("ally", greeted(verdict.message, verdict.kind === "greeting" ? "Hey" : "Hi"));
     return;
   }
 
@@ -1468,6 +1471,25 @@ export async function chatbotAsk(question: string): Promise<void> {
     p.goals ? `Goals: ${p.goals}` : null,
     p.summaryPrivate ? `Their own profile summary: ${p.summaryPrivate.slice(0, 600)}` : null,
   ].filter(Boolean).join("\n");
+  /* PM 2026-12-29: A THIN FOLLOW-UP IS ASKED ABOUT, NOT GUESSED AT.
+     "Tell me more" after an answer about Anand could mean more about the
+     city or more about that answer. Widening the search against the last
+     question guesses between them, and the guess came back with podcasts
+     and chess players. Naming the two readings is the honest move, and it
+     costs no search and no model call.
+
+     Only when the message carries NO topic of its own. "and tomorrow?"
+     after a weather answer points back too, but "tomorrow" says which
+     way - asking "did you mean...?" there would be obtuse, and the
+     search widening handles it. And only when there IS a previous answer
+     to name: a thin FIRST message has nothing to disambiguate against,
+     and the garbage gate above has already had its say on that. */
+  const lastAnswer = [...s.messages].reverse().find((m) => m.role === "ally");
+  if (lastAnswer && hasNoTopicOfItsOwn(question)) {
+    push("ally", clarifyFollowUp(cityName, lastAnswer.text));
+    return;
+  }
+
   const sourcedAnswer = async (requestId?: string): Promise<boolean> => {
     const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history, profileCtx, {
       likes: [...me.interests, ...p.food.vegetarian === true ? ["vegetarian"] : [], ...interestTags()],
