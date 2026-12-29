@@ -8,7 +8,9 @@
 
 import { useEffect, useOptimistic, useRef, useState } from "react";
 import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
-import { asksNothing, chatNotice, COULD_NOT_UNDERSTAND, tidyAnswerText } from "@/lib/chatbot";
+import {
+  asksNothing, chatNotice, COULD_NOT_UNDERSTAND, greetingReply, isGreetingOnly, tidyAnswerText,
+} from "@/lib/chatbot";
 
 interface Msg {
   id: string;
@@ -231,6 +233,17 @@ export function HomeChatbot({
          SAME function the server vets with - imported, not copied, so the
          rule still has one definition - and the server still writes the
          authoritative message, which replaces this one when it lands. */
+      /* PM 2026-12-29: a greeting is answered, not refused - and the
+         optimistic reply must be the SAME one the server writes, or the
+         line rewrites itself a moment later. */
+      if (isGreetingOnly(text)) {
+        const greet = !current.some((m) => m.role === "ally") && firstName
+          ? `Hi ${firstName}. ` : "";
+        return [...current, asked, {
+          id: `greeting-${current.length}`, role: "ally",
+          text: `${greet}${greetingReply(city)}`, optimistic: true,
+        }];
+      }
       if (asksNothing(text)) {
         /* PM 2026-12-29: greeted exactly as the server greets, or the line
            would visibly rewrite itself when the real one lands - the

@@ -93,8 +93,17 @@ describe("the chatbot refuses text that asks nothing", () => {
     return r.ok ? "allow" : r.kind;
   };
 
-  for (const q of ["test", "testing", "asdf", "qwerty", "hello", "hjkllkj"]) {
+  /* PM 2026-12-29: "hello" came OUT of this list. It was in the
+     placeholder set beside "asdf", so a greeting was answered with
+     "Sorry, I could not understand what you typed" - the rudest thing
+     Ally says, and to the most ordinary thing a person can type. A
+     greeting asks nothing, which is why it landed here, but the honest
+     answer is to greet back. It has its own verdict now. */
+  for (const q of ["test", "testing", "asdf", "qwerty", "hjkllkj"]) {
     test(`refused: "${q}"`, () => assert.equal(verdict(q), "garbage"));
+  }
+  for (const q of ["hello", "hi", "hey there", "good morning"]) {
+    test(`greeted, not refused: "${q}"`, () => assert.equal(verdict(q), "greeting"));
   }
 
   /* The gate is deliberately narrow: a SHORT question is still a question,

@@ -1417,10 +1417,14 @@ export async function chatbotAsk(question: string): Promise<void> {
   const p = profile();
   const profileCtx = [
     `Name: ${me.displayName}`,
-    /* PM 2026-12-27: the first exchange of a session greets the person by
-       FIRST name (prompt v10); later turns never repeat it. */
-    `First name: ${me.displayName.split(/\s+/)[0] ?? me.displayName}`,
-    `First exchange of this session: ${s.messages.filter((m) => m.role === "user").length <= 1 ? "yes" : "no"}`,
+    /* PM 2026-12-29: "First name" and "First exchange of this session"
+       are GONE from here. They existed so the model could open with a
+       greeting, and it addressed the person as "Anand" - the city, two
+       lines below - and then as "Aashi". The greeting is prefixed in
+       code now, so nothing the model is given tempts it to write a name,
+       and the prompt forbids it outright. `Name` stays: knowing whose
+       profile this is shapes an answer, which is not the same as putting
+       it in a salutation. */
     `City they are settling in: ${cityName}`,
     me.homeAreaName ? `Home area: ${me.homeAreaName}` : null,
     me.anchorAreaName ? `Office/college anchor area: ${me.anchorAreaName}` : null,
@@ -1449,7 +1453,15 @@ export async function chatbotAsk(question: string): Promise<void> {
       push("ally", greeted(replyFor("block", "chatbot")!));
       return true;
     }
-    push("ally", sourced.text, sourced.sources, requestId, sourced.whySuggested);
+    /* PM 2026-12-29: "User's first name is Meha. Yet, user was addressed
+       as 'Anand' and 'Aashi'." The model was asked to open with the
+       person's first name and picked the CITY out of the same profile
+       block, then invented one outright. A name is a FACT about the
+       person - code fills those in and the model writes the words around
+       them (constitution 1). greeted() is the same prefix every
+       code-written reply already uses, so the name is composed once,
+       from the profile, and never by a model. */
+    push("ally", greeted(sourced.text), sourced.sources, requestId, sourced.whySuggested);
     return true;
   };
 

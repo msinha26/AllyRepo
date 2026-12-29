@@ -106,7 +106,10 @@ describe("(3) a city question needs no area", () => {
   });
 
   test("it carries the citations, which is the whole point of the rule", () => {
-    assert.match(ASK, /push\("ally", sourced\.text, sourced\.sources, requestId, sourced\.whySuggested\);/);
+    /* 2026-12-29: wrapped in greeted() - the first reply of a session is
+       prefixed with the person's name in CODE, because the model
+       addressed her as the city. The citations are untouched. */
+    assert.match(ASK, /push\("ally", greeted\(sourced\.text\), sourced\.sources, requestId, sourced\.whySuggested\);/);
   });
 
   test("and an empty answer is not an answer", () => {

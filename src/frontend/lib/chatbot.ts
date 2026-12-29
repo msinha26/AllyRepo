@@ -22,7 +22,10 @@ export type ChatbotVerdict =
   | { ok: true }
   | {
       ok: false;
-      kind: "language" | "pii" | "city" | "companionship" | "inappropriate" | "garbage";
+      kind: "language" | "pii" | "city" | "companionship" | "inappropriate" | "garbage"
+        /* PM 2026-12-29: a greeting is not a failure - ok is false only
+           because no search or model call is needed to answer it. */
+        | "greeting";
       message: string;
     };
 
@@ -197,8 +200,13 @@ export const COULD_NOT_UNDERSTAND =
 export function asksNothing(text: string): boolean {
   const bare = text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim();
   const words = bare ? bare.split(/\s+/) : [];
+  /* PM 2026-12-29: the GREETINGS came out of this list. "hey" is not a
+     placeholder, it is how a person opens a conversation - and answering
+     it with "Sorry, I could not understand what you typed" is both wrong
+     and the rudest thing Ally says all day. They have their own route;
+     see isGreetingOnly. */
   const PLACEHOLDERS = new Set([
-    "test", "testing", "test123", "hello", "hi", "hey", "hmm", "ok", "okay",
+    "test", "testing", "test123", "hmm", "ok", "okay",
     "asdf", "asdfgh", "qwerty", "abc", "abcd", "xyz", "blah", "foo", "bar",
   ]);
   const gibberish = (w: string) =>
@@ -210,6 +218,42 @@ export function asksNothing(text: string): boolean {
     && words.every((w) => PLACEHOLDERS.has(w) || gibberish(w));
 }
 
+/* PM 2026-12-29: "AI chatbot said it didn't understand the 'hey'
+   salutation". It did, because "hi", "hey" and "hello" were in the
+   placeholder list - the same bucket as "asdf".
+
+   A greeting is a complete, well-formed thing to say. It asks nothing,
+   which is why the garbage gate caught it, but the honest answer is to
+   greet back and invite a question - not to tell someone their hello was
+   unreadable. Decided in CODE: it costs no search and no model call, and
+   the reply is the same every time. */
+const GREETINGS = new Set([
+  "hi", "hii", "hiya", "hey", "heya", "hello", "helo", "yo", "namaste",
+  "namaskar", "salaam", "salam", "hola", "sup", "greetings", "morning",
+  "afternoon", "evening", "good", "ally", "there",
+]);
+
+/** True when the message is ONLY a greeting - "hi", "hey there", "good
+ *  morning", "namaste Ally" - with nothing asked. */
+export function isGreetingOnly(text: string): boolean {
+  const words = text.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 3) return false;
+  /* Every word must be a greeting word, and at least one must be a real
+     salutation - "good" or "there" alone is not a hello. */
+  if (!words.every((w) => GREETINGS.has(w))) return false;
+  return words.some((w) => w !== "good" && w !== "there" && w !== "ally");
+}
+
+/** What Ally says back. The NAME is not in here: the first reply of a
+ *  session is prefixed with it in the store, so it is written once, from
+ *  the profile, and never composed by a model. */
+export function greetingReply(cityName: string): string {
+  const where = cityName.trim();
+  return where
+    ? `What would you like to know about ${where}?`
+    : "What would you like to know?";
+}
+
 /** Vet one chatbot question against the constitution. */
 export function vetChatbotQuestion(
   text: string,
@@ -218,6 +262,13 @@ export function vetChatbotQuestion(
 ): ChatbotVerdict {
   const t = ` ${text.toLowerCase().replace(/\s+/g, " ").trim()} `;
   if (t.trim().length === 0) return { ok: false, kind: "language", message: "Type a question first." };
+
+  /* A GREETING IS ANSWERED, NOT REFUSED (PM 2026-12-29). Before the
+     garbage gate, because "hi" and "hey" used to live in its placeholder
+     list and came back as "I could not understand what you typed". */
+  if (isGreetingOnly(text)) {
+    return { ok: false, kind: "greeting", message: greetingReply(cityName) };
+  }
 
   /* PM 2026-12-27: she typed "test" - no question, no comment - and Ally
      answered with a confident recommendation about outdoor dance

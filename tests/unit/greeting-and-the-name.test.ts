@@ -1,0 +1,92 @@
+/* PM 2026-12-29, two reports.
+
+   "AI chatbot said it didn't understand the 'hey' salutation user typed."
+   Because "hi", "hey" and "hello" were in the PLACEHOLDERS list - the
+   same bucket as "asdf" - so a greeting met "Sorry, I could not
+   understand what you typed", which is the rudest thing Ally says.
+
+   "User's first name is Meha. Yet, user was addressed as 'Anand' and
+   'Aashi'." The model was asked to open with the person's first name. It
+   used the CITY, named two lines below in the same profile block, and
+   then invented one. The code-written greeting in the very same
+   screenshot said "Hi Meha" correctly - because code reads the profile
+   and a model composes.
+
+   Run: node --test --experimental-strip-types tests/unit/greeting-and-the-name.test.ts */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, test } from "node:test";
+import { isGreetingOnly, greetingReply, asksNothing } from "../../src/frontend/lib/chatbot.ts";
+
+const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
+const CHAT = readFileSync(
+  new URL("../../src/frontend/components/HomeChatbot.tsx", import.meta.url), "utf8");
+const P = readFileSync(
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v13.md", import.meta.url), "utf8");
+const COMPOSE = readFileSync(
+  new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
+
+describe("a greeting is greeted, not refused", () => {
+  test("the reported ones", () => {
+    for (const g of ["hi", "hey", "hello", "Hi!", "hey there", "good morning",
+                     "namaste", "Hello Ally", "yo"]) {
+      assert.ok(isGreetingOnly(g), `${JSON.stringify(g)} is a greeting`);
+    }
+  });
+
+  test("and they are no longer placeholders", () => {
+    for (const g of ["hi", "hey", "hello"]) {
+      assert.ok(!asksNothing(g), `${g} must not be read as gibberish`);
+    }
+    assert.ok(asksNothing("asdfgh"), "real gibberish still is");
+    assert.ok(asksNothing("test"), "and so is a placeholder word");
+  });
+
+  test("a question is never mistaken for a greeting", () => {
+    for (const q of ["hi, where is the nearest cafe?", "good schools near me",
+                     "hello world festival", "good", "there"]) {
+      assert.ok(!isGreetingOnly(q), `${JSON.stringify(q)} is not just a greeting`);
+    }
+  });
+
+  test("the reply invites a question about the city, and carries no name", () => {
+    assert.equal(greetingReply("Anand"), "What would you like to know about Anand?");
+    assert.doesNotMatch(greetingReply("Anand"), /Hi |Hello/,
+      "the name and the hello are prefixed in the store, once");
+  });
+
+  test("the client says the same thing, so the line does not rewrite itself", () => {
+    assert.match(CHAT, /if \(isGreetingOnly\(text\)\) \{/);
+    assert.match(CHAT, /\$\{greet\}\$\{greetingReply\(city\)\}/);
+  });
+});
+
+describe("the name is written by code, never by the model", () => {
+  test("the model's answer gets the same prefix every other reply gets", () => {
+    assert.match(STORE, /push\("ally", greeted\(sourced\.text\), sourced\.sources, requestId, sourced\.whySuggested\);/);
+  });
+
+  test("and the profile no longer hands it the material to get wrong", () => {
+    /* Comments stripped: the note explaining the removal names both
+       lines in order to explain them, and a grep that reads prose is how
+       a verification lies to you. */
+    const code = STORE.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(code, /`First name: \$\{me\.displayName\.split/,
+      "it picked the city out of this block instead");
+    assert.doesNotMatch(code, /First exchange of this session/);
+    assert.match(STORE, /`Name: \$\{me\.displayName\}`/,
+      "whose profile this is still shapes the answer");
+  });
+
+  test("the prompt forbids a salutation outright", () => {
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v13\.md"/);
+    assert.match(P, /NEVER ADDRESS THE PERSON BY NAME, and never open with a salutation\./);
+    assert.doesNotMatch(P, /OPEN the answer with a greeting that uses the person's/);
+  });
+
+  test("the greeting prefix is still first-reply-only", () => {
+    assert.match(STORE, /const greetedOnce = s\.messages\.some\(\(m\) => m\.role === "ally"\);/);
+    assert.match(STORE, /!greetedOnce && firstName \? `Hi \$\{firstName\}\. \$\{text\}` : text/);
+  });
+});

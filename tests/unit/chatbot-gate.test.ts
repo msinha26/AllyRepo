@@ -145,8 +145,8 @@ describe("the tab's new name is used everywhere it is named", () => {
 describe("PM 2026-12-27: the Chat AI shares WHY something was suggested - personalised always first", () => {
   test("the answer prompt is v9 with the whySuggested field and the priority order", () => {
     const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-    assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v12\.md"/);
-    const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v12.md"), "utf8");
+    assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v13\.md"/);
+    const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v13.md"), "utf8");
     assert.match(P9, /whySuggested: array of strings/);
     const iPers = P9.indexOf("matches THEIR profile");
     const iLiked = P9.indexOf("others in their area liked it");
@@ -163,7 +163,7 @@ describe("PM 2026-12-27: the Chat AI shares WHY something was suggested - person
     assert.match(CA, /whySuggested\?: string\[\]/);
     assert.match(CA, /rec\.whySuggested/);
     const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
-    assert.match(S, /push\("ally", sourced\.text, sourced\.sources, requestId, sourced\.whySuggested\)/);
+    assert.match(S, /push\("ally", greeted\(sourced\.text\), sourced\.sources, requestId, sourced\.whySuggested\)/);
     assert.match(S, /whySuggested: m\.whySuggested \?\? undefined/);
     const PR = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
     assert.match(PR, /why_suggested: msg\.whySuggested/);
@@ -179,32 +179,45 @@ describe("PM 2026-12-27: the Chat AI shares WHY something was suggested - person
 });
 
 
-test("PM 2026-12-27: the FIRST exchange of a session greets by FIRST name; later turns never repeat it", () => {
+test("PM 2026-12-29: the FIRST exchange is greeted by name IN CODE; the model never writes one", () => {
+  /* Supersedes PM 2026-12-27, which asked the MODEL to open with the
+     person's first name. It addressed her as "Anand" - the city, two
+     lines below in the same profile block - and then as "Aashi". A name
+     is a fact about the person, and facts are filled in by code
+     (constitution 1), so the greeting is prefixed in the store and the
+     prompt forbids any salutation. */
   const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
-  const ctxStart = S.indexOf("const profileCtx = [");
-  const ctx = S.slice(ctxStart, ctxStart + 1400);
-  assert.ok(ctx.indexOf("First name: ${me.displayName.split(/") !== -1, "first name is in the profile context");
-  assert.ok(ctx.indexOf('First exchange of this session: ${s.messages.filter((m) => m.role === "user").length <= 1 ? "yes" : "no"}') !== -1,
-    "the first-exchange flag travels with the context");
+  assert.match(S, /const greetedOnce = s\.messages\.some\(\(m\) => m\.role === "ally"\);/);
+  assert.match(S, /!greetedOnce && firstName \? `Hi \$\{firstName\}\. \$\{text\}` : text/,
+    "first reply of the session only - later turns carry no name");
+  assert.match(S, /push\("ally", greeted\(sourced\.text\)/,
+    "the model's answer gets the same prefix every code-written reply gets");
+  const code = S.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(code, /First name: \$\{me\.displayName\.split/,
+    "the model is no longer handed the material it got wrong");
   const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v12\.md"/);
-  const P10 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v12.md"), "utf8");
-  assert.match(P10, /First exchange of this\s+session: yes/);
-  assert.match(P10, /FIRST NAME/);
-  assert.match(P10, /never repeat the name greeting - no name in later answers/);
+  assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v13\.md"/);
+  const P13 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v13.md"), "utf8");
+  assert.match(P13, /NEVER ADDRESS THE PERSON BY NAME, and never open with a salutation\./);
 });
 
 test("PM 2026-12-27: the chatbot answer is built WITH the asker's profile - name first - and the prompt reads it first", () => {
   const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
   const ctxStart = S.indexOf("const profileCtx = [");
-  const ctx = S.slice(ctxStart, ctxStart + 1200);
+  /* widened 2026-12-29: Profession sat 1190 chars in, so this window was
+     always one comment away from cutting it off - and a comment arrived. */
+  const ctx = S.slice(ctxStart, ctxStart + 2600);
   assert.ok(ctx.indexOf("Name: " + "${me.displayName}") !== -1, "profile context leads with the name");
   assert.match(ctx, /Likes: /);
   assert.match(ctx, /absolute nos/);
   assert.match(ctx, /Profession: /);
   assert.match(ctx, /summaryPrivate/);
   assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{/);
-  const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v12.md"), "utf8");
+  const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v13.md"), "utf8");
   assert.match(P9, /READ THE ASKER PROFILE FIRST/);
-  assert.match(P9, /by name when natural/);
+  /* PM 2026-12-29: "address the person by name when natural" is gone -
+     it contradicted the no-salutation rule in the same instruction, and
+     is how a name came to be written at all. The profile still shapes
+     the answer, which is the next assertion. */
+  assert.match(P9, /shape\s*\n?\s*suggestions around what they like/);
 });

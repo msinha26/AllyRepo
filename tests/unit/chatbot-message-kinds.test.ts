@@ -28,14 +28,14 @@ import { describe, test } from "node:test";
 
 const d = (f: string) => readFileSync(
   new URL(`../../src/frontend/lib/prompts/${f}`, import.meta.url), "utf8");
-const P = d("chatbot-city-answer.v12.md");
+const P = d("chatbot-city-answer.v13.md");
 const GUARD = d("_guardrails.md");
 const COMPOSE = readFileSync(
   new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
 
 describe("every kind of message has a route", () => {
-  test("v12 is the live prompt", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v12\.md"/);
+  test("v13 is the live prompt", () => {
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v13\.md"/);
   });
 
   test("the kinds are decided once, at the top, first-match-wins", () => {

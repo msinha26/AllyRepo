@@ -3,7 +3,7 @@
    then the username. That way, whenever any session starts, user knows that
    he is being acknowledged and his name is known."
 
-   The MODEL already did this - chatbot-city-answer.v12 instruction 0 opens
+   The MODEL already did this - chatbot-city-answer.v13 instruction 0 opens
    the first answer of a session with "Hi <first name>". But the replies in
    the report were REFUSALS, and those are written in code, never by the
    model: a question Ally cannot read, one about another city, a privacy
@@ -22,7 +22,7 @@ const CHAT = readFileSync(
 const PAGE = readFileSync(
   new URL("../../src/frontend/app/(app)/home/page.tsx", import.meta.url), "utf8");
 const PROMPT = readFileSync(
-  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v12.md", import.meta.url), "utf8");
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v13.md", import.meta.url), "utf8");
 
 describe("the first Ally line of a session says the person's name", () => {
   test("whoever writes it", () => {
@@ -52,8 +52,12 @@ describe("later turns do not repeat it", () => {
     assert.match(STORE, /const greetedOnce = s\.messages\.some/);
   });
 
-  test("and the prompt follows the same rule for the answers it writes", () => {
-    assert.match(PROMPT, /In every LATER turn of the\s*\n\s*session, never repeat the name greeting/);
+  test("and the prompt is forbidden from writing a name at all", () => {
+    /* PM 2026-12-29: the prompt no longer writes ANY name - it addressed
+       the person as the city, then invented one - so there is no "later
+       turn" rule left for it to follow. The rule lives entirely in code
+       now, which is what the assertion above checks. */
+    assert.match(PROMPT, /NEVER ADDRESS THE PERSON BY NAME, and never open with a salutation\./);
   });
 });
 

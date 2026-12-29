@@ -99,7 +99,7 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
    category filled in as "this". Nothing else changed - a released prompt
    is versioned rather than edited, so the three that carried the line get
    a new version each and the old ones stay readable. */
-export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v12.md";
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v13.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt
