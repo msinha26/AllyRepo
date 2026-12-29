@@ -1339,7 +1339,16 @@ export async function chatbotAskAction(formData: FormData) {
   await requireUser();
   const question = String(formData.get("question") ?? "").trim();
   if (!question) return;
-  await store.chatbotAsk(question);
+  /* PM 2026-12-29: a throw in here used to leave the QUESTION stored
+     (push mirrors it at once) and no answer ever written - on screen
+     indistinguishable from still thinking, which is the reported hang.
+     The error is logged, and a reply is guaranteed either way. */
+  try {
+    await store.chatbotAsk(question);
+  } catch (e) {
+    console.error("chatbotAsk threw:", e instanceof Error ? e.message : e);
+  }
+  store.ensureChatbotReply();
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
   /* PM 2026-12-26: every question typed in the home-chatbot textbox is also

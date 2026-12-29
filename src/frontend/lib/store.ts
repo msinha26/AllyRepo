@@ -1293,6 +1293,37 @@ export function setChatbotOpen(open: boolean): void {
  *  (lib/chatbot.ts); a vetted city question is answered from today's checked
  *  content and live places, with sources; anything Ally cannot back with
  *  data gets the polite fallback pointing at the chat screen. */
+/** PM 2026-12-29: "Ally chatbot is hung at 'Ally is finding an answer...'"
+ *
+ *  The screenshot shows two questions in a row with no reply between
+ *  them. push("user", …) happens first and mirrors immediately, so the
+ *  QUESTION was stored; then something after it threw or the function was
+ *  killed, and no answer was ever written. Nothing in chatbotAsk
+ *  guaranteed one: every branch pushes a reply, but only if it is
+ *  reached.
+ *
+ *  A question with no answer is the one state this chat must never be
+ *  left in - on screen it is indistinguishable from still thinking, which
+ *  is what "hung" means here. Called after chatbotAsk, whatever happened
+ *  inside it. */
+export function ensureChatbotReply(): void {
+  const uid = actingUserId();
+  const s = db().chatbot[uid];
+  if (!s || s.messages.length === 0) return;
+  if (s.messages[s.messages.length - 1]?.role !== "user") return;
+  const greetedOnce = s.messages.some((m) => m.role === "ally");
+  const firstName = currentUser().displayName.trim().split(/\s+/)[0] ?? "";
+  const text = !greetedOnce && firstName
+    ? `Hi ${firstName}. ${chatbotFallback}`
+    : chatbotFallback;
+  const msg = {
+    id: id("cm"), role: "ally" as const, text,
+    sources: undefined, requestId: null, at: nowIso(),
+  };
+  s.messages.push(msg);
+  persist.mirror(() => persist.persistChatbotMessage(uid, { ...msg, sessionId: s.id }));
+}
+
 export async function chatbotAsk(question: string): Promise<void> {
   const uid = actingUserId();
   let s = db().chatbot[uid] ?? { id: `cs-${uid}-${Date.now()}`, open: true, messages: [] };

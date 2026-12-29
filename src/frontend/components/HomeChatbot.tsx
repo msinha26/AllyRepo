@@ -292,7 +292,21 @@ export function HomeChatbot({
      still owns is the SESSION: the dismissal boundary, which messages
      belong to it, and what My Queries shows. */
   const [paneOpen, setPaneOpen] = useState(open);
+  /* PM 2026-12-29: "FIX why Ally chatbot is hung at 'Ally is finding an
+     answer...'". The server guarantees a reply now (ensureChatbotReply),
+     but nothing on this side ever gave up: if the function is killed
+     outright, or the response never arrives, these dots blink for as
+     long as the tab is open and the person has no idea whether to wait
+     or ask again. The wait is bounded, as the curation loader's is.
+     30s, the same figure, and for the same reason - a real answer runs a
+     web search in front of a model. */
+  const [answerSlow, setAnswerSlow] = useState(false);
   const thinking = echoing && shown[shown.length - 1]?.role === "user";
+  useEffect(() => {
+    if (!thinking) { setAnswerSlow(false); return; }
+    const t = setTimeout(() => setAnswerSlow(true), 30_000);
+    return () => clearTimeout(t);
+  }, [thinking]);
   /* A new question must be in view, not below the fold of a 320px box. */
   const endRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [shown.length, thinking]);
@@ -502,8 +516,13 @@ export function HomeChatbot({
           >
             {/* The same blinking dots the curation fetch uses, so a wait
                 looks the same wherever it happens. */}
-            <span className="muted">Ally is finding an answer</span>
-            <span className="working-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+            <span className="muted">
+              {answerSlow
+                ? "This is taking longer than it should. Nothing you typed was lost - ask again in a moment."
+                : "Ally is finding an answer"}
+            </span>
+            {!answerSlow
+              && <span className="working-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>}
           </div>
         )}
         <div ref={endRef} />
