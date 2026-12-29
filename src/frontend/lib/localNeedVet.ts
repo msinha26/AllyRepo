@@ -78,7 +78,7 @@ export async function vetLocalNeedWithAI(text: string): Promise<LocalNeedVerdict
       const category = allowed.includes(named) ? named : "this";
       return {
         ok: false, read: true, reason: "inappropriate",
-        message: `I am sorry but questions pertains to ${category}. Pls ask another question.`,
+        message: `I am sorry, I cannot answer questions about ${category}. Please ask something else.`,
       };
     }
     if (parsed.reason === "garbage") {

@@ -280,7 +280,7 @@ async function j12() {
   await store.chatbotAsk("find me a girlfriend here");
   s = store.chatbotSession();
   check("dating is refused as inappropriate, not as off-topic",
-    /questions pertains to dating/.test(s.messages.at(-1)!.text));
+    /cannot answer questions about dating/.test(s.messages.at(-1)!.text));
   await store.chatbotAsk("my aadhaar is 1234 5678 9012, what now");
   s = store.chatbotSession();
   check("PII refused", /don't share personal ID details/i.test(s.messages.at(-1)!.text));

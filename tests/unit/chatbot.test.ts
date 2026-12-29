@@ -88,7 +88,7 @@ describe("the guardrails", () => {
       assert.equal(v.ok, false, q);
       if (!v.ok) {
         assert.equal(v.kind, "inappropriate", q);
-        assert.match(v.message, /questions pertains to dating/, q);
+        assert.match(v.message, /cannot answer questions about dating/, q);
       }
     }
     for (const q of ["where can I meet people for drinks?", "how do I make friends here"]) {
@@ -329,7 +329,7 @@ test("the live city-answer prompt: the exact refusals, and no personal details (
     "an unanswerable city question is still never sent to people");
   assert.match(prompt, /Never share personal details of ANY person/, "no personal details of any person");
   assert.match(prompt, /dating/, "dating is named as refused");
-  assert.match(prompt, /I am sorry but questions pertains to \{category\}/,
+  assert.match(prompt, /I am sorry, I cannot answer questions about \{category\}/,
     "and an inappropriate question is told it is inappropriate");
 });
 

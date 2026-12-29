@@ -753,7 +753,10 @@ describe("the live clarifier prompt does not contradict itself", () => {
 test("every AI prompt carries the shared guardrails incl. the polite refusal (PM 2026-12-17)", () => {
   const dir = join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts");
   const guard = readFileSync(join(dir, "_guardrails.md"), "utf8");
-  assert.match(guard, /I am sorry but questions pertains to \{VIOLENCE\}\. Pls ask another\s+question\./);
+  /* PM 2026-12-29: the sentence was rewritten - "I am sorry but questions
+     pertains to {VIOLENCE}. Pls ask another question." did not agree with
+     itself and abbreviated "Please". */
+  assert.match(guard, /I am sorry, I cannot answer questions about \{VIOLENCE\}\. Please ask something else\./);
   assert.match(guard, /violence, sexual content, danger, crime,\s+profanity or anything evil/);
   /* every versioned prompt composes the shared block in */
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("_"))) {

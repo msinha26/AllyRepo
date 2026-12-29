@@ -107,9 +107,9 @@ describe("the AI company-need layer", () => {
 });
 
 describe("PM 2026-12-26: garbage in the Find Company box gets the re-type message", () => {
-  test("company-need.v5 is live and defines garbage distinct from not-company/inappropriate", async () => {
+  test("company-need.v6 is live and defines garbage distinct from not-company/inappropriate", async () => {
     const { COMPANY_NEED_PROMPT } = await import("../../src/frontend/lib/prompts/compose.ts");
-    assert.equal(COMPANY_NEED_PROMPT, "company-need.v5.md");
+    assert.equal(COMPANY_NEED_PROMPT, "company-need.v6.md");
     const md = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", COMPANY_NEED_PROMPT), "utf8");
     assert.match(md, /"reason": "garbage"/);
     assert.match(md, /never classify\s+unintelligible text as inappropriate or as answerable-alone/i);

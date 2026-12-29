@@ -92,7 +92,7 @@ export function cityOnlyMessage(cityName: string): string {
  *  profanity, abuse, dating - so such a question is never answered, never
  *  lectured about and never repeated back (PM 2026-12-20). */
 export function inappropriateMessage(category: string): string {
-  return `I am sorry but questions pertains to ${category}. Pls ask another question.`;
+  return `I am sorry, I cannot answer questions about ${category}. Please ask something else.`;
 }
 
 /** PM 2026-12-20: "If user says he wants to connect with people in the city

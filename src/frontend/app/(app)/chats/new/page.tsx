@@ -4,6 +4,7 @@
    shows it read-only, and the map of notified locals is one tap away. */
 
 import { requireUser } from "@/lib/session";
+import { inappropriateMessage } from "@/lib/chatbot";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { chatDraft, chatDraftFor, currentUser, requestById, searchAreaId } from "@/lib/store";
@@ -147,7 +148,10 @@ export default async function NewChatPage({
         <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
           {why && why.trim()
             ? why.slice(0, 200)
-            : "I am sorry but questions pertains to this. Pls ask another question."}
+            /* PM 2026-12-29: one definition of the sentence, in
+               lib/chatbot.ts - this copy had drifted and was not a
+               sentence at all. */
+            : inappropriateMessage("this")}
         </div>
       )}
       {error === "notcompany" && (

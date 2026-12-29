@@ -65,8 +65,8 @@ export const PICKS_WRITER_PROMPT = "picks-writer.v5.md";
    Pointed at from one place like the rest, so a bump is one edit and a
    test can read the live file (it was hard-coded in companyVet.ts, and
    v1.md's own header already said v2). */
-export const COMPANY_NEED_PROMPT = "company-need.v5.md";
-export const LOCAL_NEED_PROMPT = "local-need.v2.md";
+export const COMPANY_NEED_PROMPT = "company-need.v6.md";
+export const LOCAL_NEED_PROMPT = "local-need.v3.md";
 /* The curation-item "Ask the locals" box gate (PM 2026-12-26): safety +
    relevance to the selected place. v1 is its first version. */
 export const PLACE_ASK_PROMPT = "place-ask.v2.md";
@@ -93,7 +93,13 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
    about the person's city as of today, with citations - the old loose
    title matcher answered an ice-cream question with the housing item).
    v1 is its first version. */
-export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v10.md";
+/* PM 2026-12-29, v11, v6 and v3 below: the refusal SENTENCE only.
+   "I am sorry but questions pertains to {category}. Pls ask another
+   question." is not a sentence, and the screen showed it with the
+   category filled in as "this". Nothing else changed - a released prompt
+   is versioned rather than edited, so the three that carried the line get
+   a new version each and the old ones stay readable. */
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v11.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

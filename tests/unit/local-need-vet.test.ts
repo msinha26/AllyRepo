@@ -10,15 +10,15 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "..", "..", "src/frontend");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-const PROMPT = read("lib/prompts/local-need.v2.md");
+const PROMPT = read("lib/prompts/local-need.v3.md");
 const COMPOSE = read("lib/prompts/compose.ts");
 const VET = read("lib/localNeedVet.ts");
 const ACTIONS = read("lib/actions.ts");
 const ASKPAGE = read("app/(app)/ask/page.tsx");
 
-describe("local-need.v2 is the live prompt and teaches the public-vs-local rule", () => {
+describe("local-need.v3 is the live prompt and teaches the public-vs-local rule", () => {
   test("pointer", () => {
-    assert.match(COMPOSE, /LOCAL_NEED_PROMPT = "local-need\.v2\.md"/);
+    assert.match(COMPOSE, /LOCAL_NEED_PROMPT = "local-need\.v3\.md"/);
   });
   test("public examples refused, local examples allowed", () => {
     assert.match(PROMPT, /What is the weather today\?" -> \{"ok": false, "reason": "public"\}/);
@@ -67,7 +67,7 @@ describe("the ask page shows the notice and keeps the typed question", () => {
 });
 
 describe("PM 2026-12-26: garbage in the ask-locals box gets the re-type message", () => {
-  test("local-need.v2 defines the garbage verdict, distinct from inappropriate and public", () => {
+  test("local-need.v3 defines the garbage verdict, distinct from inappropriate and public", () => {
     assert.match(PROMPT, /"reason": "garbage"/);
     assert.match(PROMPT, /never classify\s+unintelligible text\s+as inappropriate/i);
     assert.match(PROMPT, /aadadadada/);

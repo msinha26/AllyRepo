@@ -87,7 +87,7 @@ describe("THE REPORTED QUESTION reaches the locals", () => {
 
 describe("the prompt says advice needs a person, and why", () => {
   test("it is the live prompt", () => {
-    assert.match(COMPOSE, /COMPANY_NEED_PROMPT = "company-need\.v5\.md"/);
+    assert.match(COMPOSE, /COMPANY_NEED_PROMPT = "company-need\.v6\.md"/);
   });
 
   test("the reported case is in it as an example that passes", () => {
