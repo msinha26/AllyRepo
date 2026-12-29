@@ -36,9 +36,18 @@ describe("a landmark that names no area is geocoded, not declared missing", () =
 
   test("the keyed Google path falls back to Nominatim on ZERO_RESULTS and non-landmark OK", () => {
     const live = /function live[\s\S]*?\n\};/.exec(GEO)![0];
-    assert.match(live, /status === "ZERO_RESULTS"\) return forwardViaNominatim\(text, cityName\)/);
-    assert.match(live, /!isRealLandmark\(body\)\) return forwardViaNominatim\(text, cityName\)/);
-    assert.match(live, /if \(!res\.ok\) return forwardViaNominatim\(text, cityName\)/);
+    /* PM 2026-12-29: one step earlier now. Every fall-through goes to
+       forwardByNameThenNominatim, which asks Places Text Search first and
+       Nominatim second - the Geocoding API indexes ADDRESSES, so a POI
+       name like "Flo Art Gallery" was never going to be in it, and the
+       keyless geocoder does not have small businesses either. What this
+       test guards, that none of these cases is declared missing without a
+       second opinion, is unchanged and now has two. */
+    assert.match(live, /status === "ZERO_RESULTS"\) return forwardByNameThenNominatim\(text, cityName\)/);
+    assert.match(live, /!isRealLandmark\(body\)\) return forwardByNameThenNominatim\(text, cityName\)/);
+    assert.match(live, /if \(!res\.ok\) return forwardByNameThenNominatim\(text, cityName\)/);
+    assert.match(GEO, /return forwardViaNominatim\(text, cityName\);\s*\n\}/,
+      "and Nominatim is still the last word when Places answers nothing");
     /* and Nominatim is asked with the city, then once more without it */
     assert.match(GEO, /\[text, cityName, "India"\][\s\S]{0,120}?\[text, "India"\]/);
   });

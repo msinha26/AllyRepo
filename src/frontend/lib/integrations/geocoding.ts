@@ -194,6 +194,80 @@ const stub: GeocodingClient = {
   },
 };
 
+/* PM 2026-12-29: "why couldn't Ally place Flo Art Gallery when Google can?"
+ *
+ * Because Ally was asking the wrong Google. forwardToArea calls the
+ * GEOCODING API, which indexes ADDRESSES - street addresses, localities,
+ * premises. It does not index business names. Google Maps finds "Flo Art
+ * Gallery" because Maps searches the PLACES index, a different product
+ * with a different corpus.
+ *
+ * So a gallery, a shop, a cafe, a gym - the landmarks a newcomer actually
+ * types, because they are what you can see from the road - came back
+ * ZERO_RESULTS, fell through to Nominatim, and a small private gallery is
+ * not in OpenStreetMap either. The person was told their landmark does not
+ * exist, when the only thing that did not exist was an ADDRESS by that
+ * name.
+ *
+ * Places Text Search answers exactly these. Ally already holds the key and
+ * already calls places:searchNearby for curation; this is the same product
+ * asked a question it can answer. Tried BEFORE Nominatim, because it is
+ * the index Google Maps itself used to find the thing. */
+async function forwardViaPlacesText(
+  text: string,
+  cityName: string,
+): Promise<{ lat: number; lng: number } | null> {
+  const key = process.env.GOOGLE_MAPS_SERVER_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        /* Only the location. The NAME stays the person's own words, and
+           the point is what decides the area - the same rule the geocoding
+           path follows below. */
+        "X-Goog-FieldMask": "places.location",
+      },
+      body: JSON.stringify({
+        textQuery: [text, cityName, "India"].filter(Boolean).join(", "),
+        regionCode: "IN",
+        maxResultCount: 1,
+      }),
+    });
+    if (!res.ok) return null;
+    const body = await res.json() as { places?: Array<{ location?: { latitude?: number; longitude?: number } }> };
+    const loc = body.places?.[0]?.location;
+    if (typeof loc?.latitude !== "number" || typeof loc?.longitude !== "number") return null;
+    return { lat: loc.latitude, lng: loc.longitude };
+  } catch {
+    /* A maps outage must never take a screen down (PRD 10.6). */
+    return null;
+  }
+}
+
+/** Places Text Search, then the keyless geocoder - in that order, because
+ *  Places is the index that knows business names. */
+async function forwardByNameThenNominatim(
+  text: string,
+  cityName: string,
+): Promise<Awaited<ReturnType<GeocodingClient["forwardToArea"]>>> {
+  const point = await forwardViaPlacesText(text, cityName);
+  if (point) {
+    const byPoint = resolve(point);
+    /* Same rule as the geocoding path: the point is the fact, and a point
+       outside every area Ally covers is not an answer. */
+    if (!byPoint.outsideCity && byPoint.areaId) {
+      return {
+        areaId: byPoint.areaId, areaName: byPoint.areaName,
+        notFound: false, outsideCity: false, point,
+      };
+    }
+  }
+  return forwardViaNominatim(text, cityName);
+}
+
 function live(key: string): GeocodingClient {
   return {
     async reverseToArea(point) {
@@ -227,18 +301,18 @@ function live(key: string): GeocodingClient {
         /* Google down, key refused, quota: not the person's fault - the
            keyless geocoder answers rather than telling them their landmark
            does not exist. */
-        if (!res.ok) return forwardViaNominatim(text, cityName);
+        if (!res.ok) return forwardByNameThenNominatim(text, cityName);
         body = await res.json();
       } catch {
-        return forwardViaNominatim(text, cityName);
+        return forwardByNameThenNominatim(text, cityName);
       }
       const status = (body as { status?: string }).status;
       /* ZERO_RESULTS for a short landmark like "ISKON" is not proof the
          place does not exist: ask Nominatim before saying so. */
-      if (status === "ZERO_RESULTS") return forwardViaNominatim(text, cityName);
-      if (status !== "OK") return forwardViaNominatim(text, cityName);
+      if (status === "ZERO_RESULTS") return forwardByNameThenNominatim(text, cityName);
+      if (status !== "OK") return forwardByNameThenNominatim(text, cityName);
       /* OK, but only because Google fell back to the city in the query. */
-      if (!isRealLandmark(body)) return forwardViaNominatim(text, cityName);
+      if (!isRealLandmark(body)) return forwardByNameThenNominatim(text, cityName);
 
       /* THE POINT DECIDES THE AREA, NOT THE LABEL.
        *
