@@ -213,7 +213,11 @@ describe("PM 2026-12-24 URGENT: Home must not render empty on a cold lambda", ()
     assert.match(C, /\{tidyAnswerText\(m\.text\)\}/);
     /* PM 2026-12-27: 44x44 thumb target; the padding carries the gap. */
     assert.match(C, /gap: 2, marginTop: 0 \}\}/);
-    assert.match(C, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/);
+    /* 2026-12-29: flex, not inline-flex - an inline 44px target sat in
+       the answer's own last line box and lifted it, which WAS the
+       inconsistent gap this test is named for. The text held no line
+       break at all; the database said so. */
+    assert.match(C, /is-answered" style=\{\{ display: "flex", marginTop: 2 \}\}/);
   });
 });
 

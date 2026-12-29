@@ -343,8 +343,15 @@ test("a clear gap separates the last text character from the thumbs, on cards an
      carries the gap, so the row's own gap/marginTop came down - the
      intent pinned here, that the thumbs sit tight under the answer with
      no line gap, is unchanged. */
-  assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 2, marginTop: 0 \}\}/, "chat thumbs row sits tight under the response - no line gap");
-  assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/, "voted thumb keeps the same tight gap");
+  /* PM 2026-12-29: FLEX, not inline-flex - and this is the test that was
+     pinning the cause. The control hides with opacity, so it holds its
+     space either way; inline-flex put that space inside the text, where a
+     44px target joins the last line box of a pre-wrap paragraph and lifts
+     it by some 26px. The database showed the answers had no line break in
+     them at all, so the reported gap was this. The INTENT pinned here -
+     the thumbs sit tight under the answer, no line gap - is unchanged. */
+  assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "flex", gap: 2, marginTop: 0 \}\}/, "chat thumbs row sits tight under the response - no line gap");
+  assert.match(CHATBOT, /is-answered" style=\{\{ display: "flex", marginTop: 2 \}\}/, "voted thumb keeps the same tight gap");
   /* PM 2026-12-27: trailing whitespace is still trimmed - \\s+$ catches a
      trailing space as well as a newline - AND runs of newlines INSIDE the
      answer now collapse, because a blank line rendered under pre-wrap was

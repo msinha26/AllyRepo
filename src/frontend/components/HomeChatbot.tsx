@@ -74,7 +74,7 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
   /* Voted: only the voted thumb stays, filled, and locked (no form, no toggle). */
   if (current) {
     return (
-      <span className="hover-reveal is-answered" style={{ display: "inline-flex", marginTop: 2 }}>
+      <span className="hover-reveal is-answered" style={{ display: "flex", marginTop: 2 }}>
         <span
           aria-label={current === "like" ? "You liked this answer" : "You disliked this answer"}
           title={current === "like" ? "Liked" : "Not helpful"}
@@ -100,7 +100,27 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
     );
   }
   return (
-    <span className="hover-reveal" style={{ display: "inline-flex", gap: 2, marginTop: 0 }}>
+    /* PM 2026-12-29: "the gap between last row and 2nd last row must be
+       removed."
+
+       The stored text has no line break in it at all - the database says
+       so: the two reported answers carry only U+2014 and U+2019, and the
+       third is plain ASCII. So the gap was never in the words, it was the
+       thumbs.
+
+       This control hides with opacity (.hover-reveal), never display:none,
+       because a control that disappears from the layout makes the answer
+       above it jump on hover. Hidden or not, it therefore takes space -
+       and as inline-flex it took that space INSIDE the text, where a 44px
+       tap target (NFR 9.6, non-negotiable) joins the last line box of a
+       pre-wrap paragraph with 1.35 leading and raises it by some 26px.
+       That is the gap, and it was there whether or not the thumbs were
+       visible.
+
+       display: flex puts the control on its own row, so the 44px belongs
+       to the control instead of to a line of the answer. The target keeps
+       its size and the hover behaviour is untouched. */
+    <span className="hover-reveal" style={{ display: "flex", gap: 2, marginTop: 0 }}>
       <form
         action={async (formData: FormData) => {
           setPicked("like");
