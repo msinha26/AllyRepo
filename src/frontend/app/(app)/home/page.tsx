@@ -133,6 +133,29 @@ export default async function HomePage({
     })
     .reduce<typeof requests[number] | undefined>(
       (best, r) => (!best || r.createdAt > best.createdAt ? r : best), undefined);
+  /* PM 2026-12-29: "the latest question... was not displayed. always the
+     latest question is displayed."
+
+     A question Ally REFUSES never becomes a request - chatbotAsk pushes
+     the refusal and returns before createRequest - so "what is the ally
+     system architecture?" left no row, and the card went on showing the
+     older question that had reached the model. The card was reading the
+     wrong thing: requests are what Ally DID about a question, and this
+     card is about what the person last ASKED.
+
+     So the chat's own last question competes for the card on its own
+     timestamp. It wins when it is newer, refused or not, which is what
+     "last question" says. My Queries is the opposite call and
+     deliberately so: that list is what Ally engaged with, and a refusal
+     does not belong in it. */
+  const lastChatAsk = chatbotSession().messages
+    .filter((m) => m.role === "user")
+    .reduce<{ text: string; at: string } | undefined>(
+      (best, m) => (!best || m.at > best.at ? { text: m.text, at: m.at } : best), undefined);
+  /* The request still wins a tie: it carries an outcome and a destination,
+     and a chat question that produced one IS that request. */
+  const chatAskIsNewer = lastChatAsk !== undefined
+    && (latest === undefined || lastChatAsk.at > latest.createdAt);
 
   /* A question that already has a conversation does not need "see who was
      asked" again: the person has talked to somebody, so the question's
@@ -766,7 +789,21 @@ export default async function HomePage({
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <strong className="h2 hm-card-title">Last question</strong>
 
-            {latest ? (
+            {chatAskIsNewer && lastChatAsk ? (
+              /* Asked in the home chat, and nothing came of it yet - a
+                 refusal, or an answer still being written. There is no
+                 thread to open, so this is not a link: a card that goes
+                 nowhere is worse than one that does not pretend to. */
+              <span
+                className="card flat"
+                style={{ display: "flex", flexDirection: "column", gap: 4 }}
+              >
+                <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
+                  {lastChatAsk.text}
+                </strong>
+                <span className="meta">Asked in the home chat</span>
+              </span>
+            ) : latest ? (
               <Link
                 href={destinationFor(latest, chatByRequest)}
                 className="card flat"
