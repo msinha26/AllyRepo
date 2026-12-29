@@ -253,9 +253,18 @@ const WHY_ESSENTIAL: Record<string, string> = {
   school: "school matters when there are children with you",
   college: "somewhere to study, close by",
   grocery: "food and water, close to home",
-  clothing: "somewhere to buy clothes",
+  /* PM 2026-12-29: a shoe shop (Mohan footwear, Vishal Boot House) was
+     reading "somewhere to buy clothes", which is simply false about it.
+     The cause is granularity, not classification: `clothing` collects
+     clothing_store AND shoe_store (places.ts), and the reason is written
+     once per CATEGORY, so every member inherits a sentence that may not be
+     true of it. Until the specific fetched type reaches here, the phrase
+     has to be true of every type in the group. */
+  clothing: "somewhere to buy clothes and shoes",
   pharmacy: "medicine you can reach quickly",
-  clinic: "somewhere to be seen when you're unwell",
+  /* Same shape of error: `clinic` is doctor AND medical_lab, and a testing
+     lab is not somewhere you are seen. */
+  clinic: "somewhere to be seen, or to get tests done",
   hospital: "worth knowing before an emergency, not during one",
   physio: "treatment within reach",
   /* PM 2026-12-28: dentist was in ESSENTIAL_CATEGORIES and NOT here, so
@@ -268,7 +277,8 @@ const WHY_ESSENTIAL: Record<string, string> = {
   transport: "getting about without a car",
   bank: "cash and a bank you can reach",
   store: "the ordinary things a new home needs",
-  salon: "somewhere for a haircut",
+  /* And `salon` is hair_salon AND beauty_salon. */
+  salon: "somewhere for a haircut or grooming",
   "yoga or meditation": "somewhere to sit quietly with yourself",
 };
 

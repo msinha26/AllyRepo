@@ -114,7 +114,11 @@ test("and the obvious ones explain themselves", () => {
   const why = (c: string) => rules.whyRecommended({ matched: [c], interestTags: [], householdTags: [] });
   assert.equal(why("hospital"), "worth knowing before an emergency, not during one");
   assert.equal(why("grocery"), "food and water, close to home");
-  assert.equal(why("clothing"), "somewhere to buy clothes");
+  /* PM 2026-12-29: a shoe shop showed "somewhere to buy clothes". The
+     category collects clothing_store AND shoe_store, and one phrase per
+     category means every member inherits it - so the phrase must be true
+     of every member. */
+  assert.equal(why("clothing"), "somewhere to buy clothes and shoes");
   assert.equal(why("cafe"), "somewhere to sit with a coffee");
 });
 
