@@ -256,14 +256,21 @@ describe("PM 2026-12-27: a bookmarked item stays visible in the home rails after
     assert.match(body, /saved: true/);
     assert.match(body, /distanceM: s2\.distanceM \?\? 0, travelTimeS: s2\.travelTimeS \?\? null/);
   });
-  test("home page runs both rails through withSavedPicks", () => {
+  test("home page appends saved places to the explore rail", () => {
     const H = read("src/frontend/app/(app)/home/page.tsx");
-    assert.match(H, /const basics = withSavedPicks\(await safeRail\(essentials\(\)/);
+    /* PM 2026-12-29: ESSENTIALS no longer absorbs bookmarks. It was given
+       the saved places first, with nothing to exclude, so a restaurant
+       was appended to Essentials and then filtered out of non-essentials
+       by shownOnBasics - "Gallops Food Plaza" moved rails rather than
+       vanishing. They are appended to ONE rail now, the explore one, and
+       a bookmark still cannot disappear from Home. */
+    assert.match(H, /const basics = await safeRail\(essentials\(\)/);
+    assert.doesNotMatch(H, /const basics = withSavedPicks\(/);
     /* 2026-12-27: the For You call is multi-line now - it is passed the
        places Essentials already shows, so a bookmarked place that lives on
        Essentials is not appended here as well ("essentials and
        non-essentials cannot display the same overlapping curation item").
-       Both rails still go through withSavedPicks, which is what this test
+       The explore rail goes through withSavedPicks, which is what this test
        is for: a bookmark may move between rails, never disappear. */
     assert.match(H, /const picks = withSavedPicks\(\s*\n?\s*await safeRail\(forYou\(\)/);
     assert.match(H, /shownOnBasics,/, "and For You is told what Essentials took");

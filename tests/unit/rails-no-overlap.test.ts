@@ -28,7 +28,12 @@ describe("one place, one rail", () => {
   });
 
   test("Home settles Essentials first and passes it down", () => {
-    const basicsAt = HOME.indexOf("const basics = withSavedPicks(");
+    /* PM 2026-12-29: Essentials is still built FIRST and still wins the
+       overlap - what changed is that it no longer absorbs bookmarks.
+       Appending saved places to it put a restaurant on Essentials, and
+       shownOnBasics then filtered that restaurant out of non-essentials.
+       Saved places go to one rail now, the explore one. */
+    const basicsAt = HOME.indexOf("const basics = await safeRail(essentials()");
     const picksAt = HOME.indexOf("const picks = withSavedPicks(");
     assert.ok(basicsAt !== -1 && picksAt !== -1);
     assert.ok(basicsAt < picksAt, "Essentials is built first - a basic need outranks exploring");

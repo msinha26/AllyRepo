@@ -181,7 +181,25 @@ export default async function HomePage({
   const eventsP = safeRail(eventsForHome(), lastGoodHomeEvents());
   /* PM 2026-12-17, constitutional: curation must NEVER vanish on like/dislike -
      if a rail rebuild throws, safeRail falls back to the LAST GOOD list, not []. */
-  const basics = withSavedPicks(await safeRail(essentials(), lastGoodHomeList("r-essentials")));
+  /* PM 2026-12-29: ESSENTIALS DOES NOT ABSORB BOOKMARKS ANY MORE.
+     "Gallops Food Plaza was shown in the non-essential carousel. I
+      bookmarked it... when I land back on the home screen, this curation
+      item is not visible in the horizontal carousel non-essentials."
+
+     It had not vanished - it had MOVED. withSavedPicks appended every
+     saved place missing from whichever rail it was given, and this rail
+     was given it first with nothing to exclude, so a restaurant was
+     appended to Essentials. shownOnBasics then carried it, and the line
+     below filtered it straight out of non-essentials. Bookmarking a
+     non-essential silently relocated it to the wrong rail.
+
+     A bookmark is "keep this where I can find it", which is what the
+     explore rail is for; a basic need is a category, not a preference.
+     So the saved places are appended to ONE rail, the one below, and a
+     bookmark still cannot vanish from Home. A bookmarked place that is
+     genuinely in Essentials is still shown there by the rail's own
+     build, and alsoShown still stops it appearing twice. */
+  const basics = await safeRail(essentials(), lastGoodHomeList("r-essentials"));
   /* PM 2026-12-27: "Essentials and non-essentials cannot display the same
      overlapping curation item." Essentials is settled first and WINS - a
      basic need outranks something to explore, which is the same ranking
