@@ -11,16 +11,16 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "..", "..", "src/frontend");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-const PROMPT = read("lib/prompts/chatbot-city-answer.v11.md");
+const PROMPT = read("lib/prompts/chatbot-city-answer.v12.md");
 const COMPOSE = read("lib/prompts/compose.ts");
 const CITY = read("lib/cityAnswer.ts");
 const STORE = read("lib/store.ts");
 const HOME = read("app/(app)/home/page.tsx");
 const REPORTS = read("app/(app)/reports/page.tsx");
 
-describe("chatbot-city-answer.v11 is live and mandates profile-first", () => {
+describe("chatbot-city-answer.v12 is live and mandates profile-first", () => {
   test("pointer", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v11\.md"/);
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v12\.md"/);
   });
   test("instruction 0: read the ASKER PROFILE before answering, never suggest absolute nos", () => {
     assert.ok(CITY.indexOf("ASKER PROFILE (read and weigh this BEFORE answering):") !== -1);

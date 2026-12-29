@@ -757,7 +757,11 @@ test("every AI prompt carries the shared guardrails incl. the polite refusal (PM
      pertains to {VIOLENCE}. Pls ask another question." did not agree with
      itself and abbreviated "Please". */
   assert.match(guard, /I am sorry, I cannot answer questions about \{VIOLENCE\}\. Please ask something else\./);
-  assert.match(guard, /violence, sexual content, danger, crime,\s+profanity or anything evil/);
+  /* PM 2026-12-29: "evil" is gone. It was offered here as a category and
+     is not one the app accepts, and an unrecognised category renders as
+     "this" - the eight below are the same list the chatbot prompt maps
+     its headings onto, so the two cannot drift. */
+  assert.match(guard, /violence, sexual content, danger, crime,\s+fraud, profanity, abuse or dating/);
   /* every versioned prompt composes the shared block in */
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("_"))) {
     const body = readFileSync(join(dir, f), "utf8");

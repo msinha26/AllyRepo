@@ -145,8 +145,8 @@ describe("the tab's new name is used everywhere it is named", () => {
 describe("PM 2026-12-27: the Chat AI shares WHY something was suggested - personalised always first", () => {
   test("the answer prompt is v9 with the whySuggested field and the priority order", () => {
     const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-    assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v11\.md"/);
-    const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v11.md"), "utf8");
+    assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v12\.md"/);
+    const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v12.md"), "utf8");
     assert.match(P9, /whySuggested: array of strings/);
     const iPers = P9.indexOf("matches THEIR profile");
     const iLiked = P9.indexOf("others in their area liked it");
@@ -187,8 +187,8 @@ test("PM 2026-12-27: the FIRST exchange of a session greets by FIRST name; later
   assert.ok(ctx.indexOf('First exchange of this session: ${s.messages.filter((m) => m.role === "user").length <= 1 ? "yes" : "no"}') !== -1,
     "the first-exchange flag travels with the context");
   const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v11\.md"/);
-  const P10 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v11.md"), "utf8");
+  assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v12\.md"/);
+  const P10 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v12.md"), "utf8");
   assert.match(P10, /First exchange of this\s+session: yes/);
   assert.match(P10, /FIRST NAME/);
   assert.match(P10, /never repeat the name greeting - no name in later answers/);
@@ -204,7 +204,7 @@ test("PM 2026-12-27: the chatbot answer is built WITH the asker's profile - name
   assert.match(ctx, /Profession: /);
   assert.match(ctx, /summaryPrivate/);
   assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{/);
-  const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v11.md"), "utf8");
+  const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v12.md"), "utf8");
   assert.match(P9, /READ THE ASKER PROFILE FIRST/);
   assert.match(P9, /by name when natural/);
 });
