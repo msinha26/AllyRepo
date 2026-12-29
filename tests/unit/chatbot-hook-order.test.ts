@@ -111,9 +111,9 @@ describe("the live code is clean, and stays clean", () => {
        condition is the optimistic echo now (`thinking`), which hydration
        cannot revive. Asserted as "returns capsule when shut and nothing
        is in flight" rather than as one exact spelling. */
-    assert.match(text, /if \(!open && !thinking\) return capsule;/,
+    assert.match(text, /if \(!open && !echoing\) return capsule;/,
       "a shut chatbot with nothing in flight is a single bar, not the whole card");
-    assert.ok(text.indexOf("useOptimistic(") < text.indexOf("if (!open && !thinking) return capsule;"),
+    assert.ok(text.indexOf("useOptimistic(") < text.indexOf("if (!open && !echoing) return capsule;"),
       "every hook above the return");
     assert.match(text, /EVERY HOOK ABOVE THIS LINE/, "and the reason, where the next edit happens");
   });

@@ -56,8 +56,17 @@ describe("the question is on screen before the answer is", () => {
        flight" while the server's list was empty - and the rest of the
        time it meant "the server has messages", which forced the panel
        open against `open` and is why Dismiss appeared not to collapse
-       the chat. `!thinking` is the in-flight echo itself. */
-    assert.match(CHAT, /if \(!open && !thinking\) return capsule;/,
+       the chat.
+
+       2026-12-29: and `!thinking` was NOT "the in-flight echo itself", as
+       this comment used to claim - the test below already knew it ("an
+       echo is no longer proof that no answer exists"). A question the
+       refusal answers on the spot echoes question AND answer, so thinking
+       is false while an echo is very much in flight, and the panel stayed
+       shut: "test appeared after enter after 3-4 seconds along with Ally
+       response". `echoing` is the in-flight echo itself. */
+    assert.match(CHAT, /const echoing = shown\.length > messages\.length;/);
+    assert.match(CHAT, /if \(!open && !echoing\) return capsule;/,
       "collapsed + nothing in flight = capsule only; an in-flight echo opens the panel");
   });
 });
@@ -69,7 +78,7 @@ describe("Ally shows it is working", () => {
        is now answered OPTIMISTICALLY, in the same tick as the echo, so an
        echo is no longer proof that no answer exists. The last shown
        message being the person's own is what "no answer yet" means. */
-    assert.match(CHAT, /const thinking = shown\.length > messages\.length\s*\n?\s*&& shown\[shown\.length - 1\]\?\.role === "user";/,
+    assert.match(CHAT, /const thinking = echoing && shown\[shown\.length - 1\]\?\.role === "user";/,
       "derived, so it clears the instant the real answer lands");
   });
 

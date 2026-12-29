@@ -188,8 +188,11 @@ export function HomeChatbot({
   /* Ally is thinking exactly while an echoed question has no answer yet -
      so NOT when the refusal above has already answered it. The last shown
      message being the person's own is precisely "no answer yet". */
-  const thinking = shown.length > messages.length
-    && shown[shown.length - 1]?.role === "user";
+  /* Anything the person has just done that the server has not answered yet:
+     the echoed question, and - when the question answers itself - the
+     refusal echoed beside it. */
+  const echoing = shown.length > messages.length;
+  const thinking = echoing && shown[shown.length - 1]?.role === "user";
   /* A new question must be in view, not below the fold of a 320px box. */
   const endRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [shown.length, thinking]);
@@ -281,7 +284,18 @@ export function HomeChatbot({
      server has not answered yet - so it cannot be revived by hydration.
      chatbotAsk() sets open=true on every question, so the panel stays up
      once the real answer lands. */
-  if (!open && !thinking) return capsule;
+  /* PM 2026-12-29: "test appeared after enter after 3-4 seconds along with
+     Ally response."
+
+     This gate was `!thinking`, and `thinking` means the last echoed message
+     is the PERSON'S - an answer is still coming. But a question the refusal
+     answers on the spot echoes TWO messages, question and refusal, so the
+     last one is Ally's and `thinking` is false. With the pane shut, the
+     echo was therefore computed and then not rendered: nothing happened on
+     Enter, and both lines appeared together when the server came back and
+     opened the pane. The gate is `echoing` now - anything the person has
+     just done opens the pane, whether or not an answer is still owed. */
+  if (!open && !echoing) return capsule;
 
   return (
     <>

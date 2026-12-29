@@ -1041,6 +1041,26 @@ export async function hydrateUserContent(userId: string): Promise<void> {
   const live = dismissedAt
     ? cbMessages.filter((m) => m.at > dismissedAt)
     : cbMessages;
+  /* PM 2026-12-29: "a prior question / response was visible too in the
+     opened chat pane" - after a Dismiss that should have ended it.
+
+     Dismiss clears the session on the instance that served it and writes
+     dismissed_at. The guard below then protects any in-memory session that
+     HAS messages - but a different warm instance never saw the dismissal
+     and still holds the old conversation, so the guard protected exactly
+     the state the person had just ended. Same shape as the search-scope
+     bug: present in memory was being read as up to date.
+
+     The persisted boundary is authoritative, so it is applied to whatever
+     this instance is holding, not only used to decide a rebuild. A session
+     left with nothing is an ended one. */
+  if (dismissedAt) {
+    const mem = d.chatbot[userId];
+    if (mem && mem.messages.some((m) => m.at <= dismissedAt)) {
+      mem.messages = mem.messages.filter((m) => m.at > dismissedAt);
+      if (mem.messages.length === 0) mem.ended = true;
+    }
+  }
   if (live.length > 0 && !(d.chatbot[userId]?.messages.length) && !d.chatbot[userId]?.ended) {
     d.chatbot[userId] = {
       id: `cs-${userId}-hydrated`,
