@@ -87,13 +87,16 @@ describe("(2) when Ally may not judge, the sources still speak", () => {
   });
 
   test("the fallback is still there when the sources say nothing", () => {
-    assert.match(ASK, /push\("ally", chatbotFallback, undefined, request\.id\);/);
+    /* PM 2026-12-29: wrapped in greeted() - the first Ally line of a
+       session says the person's name, and these replies are written in
+       code so no prompt could have done it. */
+    assert.match(ASK, /push\("ally", greeted\(chatbotFallback\), undefined, request\.id\);/);
   });
 });
 
 describe("(3) a city question needs no area", () => {
   test("the throw no longer becomes a shrug", () => {
-    assert.match(ASK, /\} catch \{[\s\S]*?if \(await sourcedAnswer\(\)\) return;[\s\S]*?push\("ally", chatbotFallback\);/);
+    assert.match(ASK, /\} catch \{[\s\S]*?if \(await sourcedAnswer\(\)\) return;[\s\S]*?push\("ally", greeted\(chatbotFallback\)\);/);
     assert.match(ASK, /A CITY QUESTION NEEDS NO AREA/);
   });
 

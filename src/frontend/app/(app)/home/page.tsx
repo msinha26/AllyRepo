@@ -812,6 +812,7 @@ export default async function HomePage({
              gate allows, so someone could be invited to ask about Gujarat
              and then refused for asking about Gujarat. */
           scope={cityName}
+          firstName={(currentUser().displayName ?? "").trim().split(/\s+/)[0] ?? ""}
           open={chatbotSession().open}
           messages={chatbotSession().messages}
         />

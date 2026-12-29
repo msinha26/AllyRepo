@@ -131,14 +131,15 @@ describe("a chatbot exchange", () => {
     await store.chatbotAsk("which area of Mumbai is best?");
     const s = store.chatbotSession();
     assert.equal(s.messages.length, 2);
-    assert.equal(s.messages[1].text, cityOnlyMessage("Bengaluru"));
+    assert.ok(s.messages[1].text.endsWith(cityOnlyMessage("Bengaluru")),
+      `the refusal is the reply, greeting aside: ${s.messages[1].text}`);
     assert.equal(store.myQuestions().length, 0);
   });
 
   test("an unanswerable question gets the polite fallback with NO locals redirect (PM 2026-12-17)", async () => {
     await store.chatbotAsk("zzqqxx vvv unanswerable thing about Bengaluru");
     const s = store.chatbotSession();
-    assert.equal(s.messages[1].text, FALLBACK);
+    assert.ok(s.messages[1].text.endsWith(FALLBACK), s.messages[1].text);
     assert.ok(!/locals|chat screen|asking this question/i.test(FALLBACK), "the fallback never sends the person to the locals");
   });
 
@@ -157,13 +158,13 @@ describe("a chatbot exchange", () => {
   test("weather about ANOTHER city is refused by the city guard first", async () => {
     await store.chatbotAsk("what's the weather in Mumbai today?");
     const last = store.chatbotSession().messages.at(-1)!;
-    assert.equal(last.text, cityOnlyMessage("Bengaluru"));
+    assert.ok(last.text.endsWith(cityOnlyMessage("Bengaluru")), last.text);
   });
 
   test("no credible reading available → the polite fallback", async () => {
     setWeatherFetcherForTests((async () => new Response("nope", { status: 500 })) as never);
     await store.chatbotAsk("will it rain in Bengaluru today?");
-    assert.equal(store.chatbotSession().messages.at(-1)!.text, FALLBACK);
+    assert.ok(store.chatbotSession().messages.at(-1)!.text.endsWith(FALLBACK));
     setWeatherFetcherForTests(null);
   });
 
@@ -222,10 +223,14 @@ describe("thumbs on Ally's chatbot responses", () => {
   });
 
   test("once voted, only the voted thumb remains, filled and not a form", () => {
-    assert.match(CHATBOT, /if \(vote\) \{/);
+    /* PM 2026-12-29: the branch is keyed on `current` now - the server's
+       vote, or the one just clicked standing in front of it until the
+       write lands. The voted state itself is unchanged. */
+    assert.match(CHATBOT, /const current = picked \?\? vote;/);
+    assert.match(CHATBOT, /if \(current\) \{/);
     assert.match(CHATBOT, /hover-reveal is-answered/);
-    assert.match(CHATBOT, /<ThumbIcon down=\{vote === "dislike"\} filled \/>/);
-    const votedBranch = CHATBOT.slice(CHATBOT.indexOf("if (vote) {"), CHATBOT.indexOf('className="hover-reveal" style'));
+    assert.match(CHATBOT, /<ThumbIcon down=\{current === "dislike"\} filled \/>/);
+    const votedBranch = CHATBOT.slice(CHATBOT.indexOf("if (current) {"), CHATBOT.indexOf('className="hover-reveal" style'));
     assert.ok(!votedBranch.includes("<form"), "the voted state has no form - it cannot be changed or undone");
   });
 

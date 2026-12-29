@@ -166,6 +166,69 @@ async function callMistral(
 /** Answer one city question from the latest credible information, with
     citations. Null when there is no key or the call fails - the caller's
     fallback then answers. */
+/* PM 2026-12-29: "the user asks a follow-up question for the response that
+   the chatbot gave just prior. AI is not able to understand it."
+
+   The session history DID reach the model - it goes in as real user and
+   assistant turns, and the profile goes in above the question. What it
+   never reached was the SEARCH. searchForCityQuestion was handed the raw
+   words, so "ok. tell memore" went to the web as a literal query, came
+   back with nothing about Anand, and the prompt's own rule - answer from
+   these results alone - left the model no honest move except to ask for a
+   rephrase. The answer step had the context; the step that decides what
+   there is to answer FROM did not.
+
+   A follow-up is resolved against the last real question before it is
+   searched. Deterministic, in code, and no second model call: the fixed
+   rules do not live in a prompt (constitution 6) and no AI call starts
+   another (constitution 9, ADR-0004).
+
+   Conservative by design. It only fires when the question cannot stand on
+   its own - too thin to search, or opening with a word that points back at
+   something already said. Anything self-contained is searched exactly as
+   it was typed. */
+const FOLLOW_UP_OPENER =
+  /^(ok|okay|and|also|so|but|yes|yeah|no|hmm|right)\b|\b(tell me more|more about|more|what else|anything else|go on|continue|elaborate|explain|why|how so|what about|how about|that one|those|it|them|there)\b/i;
+
+/** Words that carry a topic, so a question can be judged self-contained. */
+function contentWords(q: string): string[] {
+  const STOP = new Set([
+    "a", "an", "the", "is", "are", "was", "were", "do", "does", "did", "can", "could",
+    "will", "would", "shall", "should", "may", "might", "i", "me", "my", "you", "your",
+    "we", "us", "it", "its", "this", "that", "these", "those", "to", "of", "in", "on",
+    "at", "for", "with", "about", "and", "or", "but", "so", "ok", "okay", "please",
+    "tell", "more", "else", "what", "which", "who", "how", "why", "when", "where",
+  ]);
+  return q.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
+    .filter((w) => w.length > 2 && !STOP.has(w));
+}
+
+/** The query to SEARCH for: the question as typed, or - when it leans on
+ *  what was just said - the last real question carried forward with it. */
+export function resolveFollowUp(
+  question: string,
+  history?: Array<{ role: "user" | "ally"; text: string }>,
+): string {
+  const asked = question.trim();
+  const own = contentWords(asked);
+  /* Two or more words of its own subject: it can be searched as it stands. */
+  const standsAlone = own.length >= 2 && !FOLLOW_UP_OPENER.test(asked);
+  if (standsAlone) return asked;
+  /* The most recent earlier question that could itself be searched. Never
+     the current one, and never Ally's own words - a follow-up is resolved
+     against what the PERSON asked, not against the answer they were
+     given. */
+  const priors = (history ?? [])
+    .filter((m) => m.role === "user" && m.text.trim() !== asked)
+    .map((m) => m.text.trim())
+    .filter((t) => contentWords(t).length >= 2);
+  const prior = priors[priors.length - 1];
+  if (!prior) return asked;
+  /* Both, so the follow-up still steers: "best thing about Anand" plus
+     "tell me more" searches the topic, not the filler. */
+  return own.length > 0 ? `${prior} ${asked}` : prior;
+}
+
 export async function answerCityQuestion(
   question: string,
   cityName: string,
@@ -200,7 +263,10 @@ export async function answerCityQuestion(
        No results is a real answer, and the caller says it does not know.
        Falling back to the model's memory here would be an uncited claim,
        which is the one thing the grounding rule forbids (constitution 1). */
-    const found = await searchForCityQuestion(question, cityName, prefs);
+    /* Resolved against the session before it is searched - see
+       resolveFollowUp. The ANSWER still gets the question as it was
+       typed; only the query is widened. */
+    const found = await searchForCityQuestion(resolveFollowUp(question, history), cityName, prefs);
     if (found.length === 0) {
       console.warn("city answer: nothing found to answer from - saying so, not guessing");
       return null;

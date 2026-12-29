@@ -43,7 +43,12 @@ describe("the profile context is built and threaded into the model call", () => 
   });
   test("session history is still context #2 and Brave results context #3", () => {
     assert.match(STORE, /const history = s\.messages/);
-    assert.match(CITY, /searchForCityQuestion\(question, cityName, prefs\)/);
+    /* PM 2026-12-29: the search gets the question RESOLVED against the
+       session now. The answer step still gets it as typed - that is the
+       assertion in followup-is-searchable.test.ts. The history reached the
+       model all along; it was the search that never saw it, so "ok. tell
+       memore" went to the web as a literal query. */
+    assert.match(CITY, /searchForCityQuestion\(resolveFollowUp\(question, history\), cityName, prefs\)/);
     assert.match(read("lib/webSearch.ts"), /api\.search\.brave\.com/);
   });
 });

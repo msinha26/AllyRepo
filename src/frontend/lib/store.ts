@@ -1252,11 +1252,30 @@ export async function chatbotAsk(question: string): Promise<void> {
   persist.mirror(() => persist.persistChatbotSession(uid, nowIso()));
 
   push("user", question);
+  /* PM 2026-12-29: "user should be able to know that he is being
+     recognized... at the start of the session there should be a hi and
+     then the username."
+
+     The MODEL already does this - chatbot-city-answer.v10 instruction 0
+     opens the first answer of a session with "Hi <first name>". But the
+     replies the person actually saw were the refusals, and those are
+     written in CODE, never by the model: a question Ally cannot read, one
+     about another city, a system-privacy block, the fallback. They never
+     pass through a prompt, so no instruction could have reached them.
+
+     So the first Ally line of a session greets, whoever writes it. Later
+     turns never repeat it - the same rule the prompt follows - so the two
+     halves of the chat behave alike. Just the first name, which is the
+     profile Ally already has; nothing new is asked of anyone. */
+  const greetedOnce = s.messages.some((m) => m.role === "ally");
+  const firstName = currentUser().displayName.trim().split(/\s+/)[0] ?? "";
+  const greeted = (text: string): string =>
+    !greetedOnce && firstName ? `Hi ${firstName}. ${text}` : text;
   const cityName = myCityNameOf(uid);
   const others = seed.cities.map((c) => c.name).filter((n) => n.toLowerCase() !== cityName.toLowerCase());
   const verdict = vetChatbotQuestion(question, cityName, others);
   if (!verdict.ok) {
-    push("ally", verdict.message);
+    push("ally", greeted(verdict.message));
     return;
   }
 
@@ -1273,7 +1292,7 @@ export async function chatbotAsk(question: string): Promise<void> {
      costs no call and reaches no web source. */
   const privacy = checkPatterns(question);
   if (privacy) {
-    push("ally", replyFor(privacy, "chatbot")!);
+    push("ally", greeted(replyFor(privacy, "chatbot")!));
     return;
   }
 
@@ -1296,13 +1315,13 @@ export async function chatbotAsk(question: string): Promise<void> {
       : null;
     if (w) {
       push("ally",
-        `In ${w.city} today (${w.asOf}): ${w.condition}, ${w.temperatureC}°C` +
+        greeted(`In ${w.city} today (${w.asOf}): ${w.condition}, ${w.temperatureC}°C` +
         (w.rainMm !== null && w.rainMm > 0 ? `, ${w.rainMm} mm of rain` : ", no rain") +
-        (w.windKmh !== null ? `, wind ${w.windKmh} km/h` : "") + ".",
+        (w.windKmh !== null ? `, wind ${w.windKmh} km/h` : "") + "."),
         [{ name: w.sourceName, url: w.sourceUrl }]);
       return;
     }
-    push("ally", chatbotFallback);
+    push("ally", greeted(chatbotFallback));
     return;
   }
 
@@ -1315,10 +1334,19 @@ export async function chatbotAsk(question: string): Promise<void> {
      question, so a follow-up ("who is the caption?") is answered in the
      context of what was just discussed ("who will win, Bengaluru FC vs
      Punjab FC?") instead of as a standalone question. The just-pushed
-     question is not in here - it is the `question` argument. */
+     question is not in here - it is the `question` argument.
+
+     PM 2026-12-29: it WAS in here. push("user", question) runs well above
+     this, so s.messages already ends with the question being asked, and it
+     travelled twice - once as the last history turn and once as the
+     question itself. The comment had been describing an intention rather
+     than the code. Dropping the trailing copy also matters to
+     resolveFollowUp, which looks back through these turns for the last
+     real question and would otherwise find the thin follow-up itself. */
   const history = s.messages
     .filter((m) => m.role === "user" || m.role === "ally")
-    .map((m) => ({ role: m.role as "user" | "ally", text: m.text }));
+    .map((m) => ({ role: m.role as "user" | "ally", text: m.text }))
+    .filter((m, i, all) => !(i === all.length - 1 && m.role === "user" && m.text === question));
   /* PM 2026-12-24: context #1 for the chatbot - the asker's own PROFILE,
      fed on every answer so the model always knows who it is talking to:
      name, city, areas, likes, dislikes (absolute nos), food, profession,
@@ -1357,7 +1385,7 @@ export async function chatbotAsk(question: string): Promise<void> {
     if (leaksSystem(sourced.text, "", "")) {
       /* true: the message IS answered - with the fixed refusal - so the
          caller must not fall through to the generic fallback as well. */
-      push("ally", replyFor("block", "chatbot")!);
+      push("ally", greeted(replyFor("block", "chatbot")!));
       return true;
     }
     push("ally", sourced.text, sourced.sources, requestId, sourced.whySuggested);
@@ -1375,7 +1403,7 @@ export async function chatbotAsk(question: string): Promise<void> {
        turned that throw into "I don't have a reliable answer for that
        right now" without ever asking the sources. */
     if (await sourcedAnswer()) return;
-    push("ally", chatbotFallback);
+    push("ally", greeted(chatbotFallback));
     return;
   }
   const answered = request.answer !== null && request.answer.length > 0 && request.status === "answered";
@@ -1400,7 +1428,7 @@ export async function chatbotAsk(question: string): Promise<void> {
        with every citation attached. Ally's own judgement is still
        withheld; it is the sources that are quoted. */
     if (await sourcedAnswer(request.id)) return;
-    push("ally", chatbotFallback, undefined, request.id);
+    push("ally", greeted(chatbotFallback), undefined, request.id);
     return;
   }
   const a = request.answer![0];

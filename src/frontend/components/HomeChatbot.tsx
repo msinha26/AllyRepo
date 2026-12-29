@@ -30,6 +30,20 @@ interface Msg {
    appear only on hover over the response; once clicked, only the clicked
    thumb remains and the vote is LOCKED - it can never be changed or undone. */
 function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "dislike" | null }) {
+  /* PM 2026-12-29: "it should be instant... the user clicks thumbs up and
+     the user keeps waiting before the thumbs up becomes colored."
+
+     The vote was read from the server alone, and chatbotFeedbackAction
+     awaits mirrorIdle(8_000) and a revalidate before it answers. The write
+     is worth waiting for; the colour is not - the person has told us which
+     way they voted, and that is the fact being displayed.
+
+     So the thumb fills on the click and the write carries on behind it.
+     The server value is still what survives a reload: it is hydrated from
+     chatbot_feedback, and `picked` only stands in front of it until the
+     round trip lands on the same answer. */
+  const [picked, setPicked] = useState<"like" | "dislike" | null>(null);
+  const current = picked ?? vote;
   /* PM 2026-12-27: "make the like-dislike easily clickable so the user
      doesn't have to click multiple times". It was 22x26 around a 12px
      glyph - under half the 44px every other control in the app uses, so
@@ -58,12 +72,12 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
     </svg>
   );
   /* Voted: only the voted thumb stays, filled, and locked (no form, no toggle). */
-  if (vote) {
+  if (current) {
     return (
       <span className="hover-reveal is-answered" style={{ display: "inline-flex", marginTop: 2 }}>
         <span
-          aria-label={vote === "like" ? "You liked this answer" : "You disliked this answer"}
-          title={vote === "like" ? "Liked" : "Not helpful"}
+          aria-label={current === "like" ? "You liked this answer" : "You disliked this answer"}
+          title={current === "like" ? "Liked" : "Not helpful"}
           /* PM 2026-12-27: "what is this large circle on the thumb? The
              circle is not supposed to be so large. Remove the circle
              altogether, just keep the thumb."
@@ -76,22 +90,29 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
           style={{
             ...baseBtn,
             border: "none",
-            color: vote === "like" ? "var(--lantern-ink)" : "var(--danger)",
+            color: current === "like" ? "var(--lantern-ink)" : "var(--danger)",
             cursor: "default",
           }}
         >
-          <ThumbIcon down={vote === "dislike"} filled />
+          <ThumbIcon down={current === "dislike"} filled />
         </span>
       </span>
     );
   }
   return (
     <span className="hover-reveal" style={{ display: "inline-flex", gap: 2, marginTop: 0 }}>
-      <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
+      <form
+        action={async (formData: FormData) => {
+          setPicked("like");
+          await chatbotFeedbackAction(formData);
+        }}
+        style={{ display: "inline-flex" }}
+      >
         <input type="hidden" name="messageId" value={messageId} />
         <input type="hidden" name="action" value="like" />
         <button
           type="submit"
+          className="thumb-btn"
           aria-label="Like this answer"
           title="Like"
           style={{ ...baseBtn, border: "none", color: "var(--ink-muted)", cursor: "pointer" }}
@@ -99,11 +120,18 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
           <ThumbIcon />
         </button>
       </form>
-      <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
+      <form
+        action={async (formData: FormData) => {
+          setPicked("dislike");
+          await chatbotFeedbackAction(formData);
+        }}
+        style={{ display: "inline-flex" }}
+      >
         <input type="hidden" name="messageId" value={messageId} />
         <input type="hidden" name="action" value="dislike" />
         <button
           type="submit"
+          className="thumb-btn"
           aria-label="Dislike this answer"
           title="Not helpful"
           style={{ ...baseBtn, border: "none", color: "var(--ink-muted)", cursor: "pointer" }}
@@ -118,10 +146,16 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
 export function HomeChatbot({
   city,
   scope,
+  firstName,
   open,
   messages,
 }: {
   city: string;
+  /** PM 2026-12-29: the first Ally reply of a session greets by first name.
+   *  The server does it for every reply it writes; this is here so the
+   *  OPTIMISTIC refusal greets identically and the line does not rewrite
+   *  itself a moment later. */
+  firstName: string;
   /** What the chat says it answers about, named in the notice above it
       (PM 2026-12-28). Home passes the settle-in state. */
   scope: string;
@@ -177,9 +211,16 @@ export function HomeChatbot({
          rule still has one definition - and the server still writes the
          authoritative message, which replaces this one when it lands. */
       if (asksNothing(text)) {
+        /* PM 2026-12-29: greeted exactly as the server greets, or the line
+           would visibly rewrite itself when the real one lands - the
+           server prefixes "Hi <first name>." to the FIRST Ally reply of a
+           session, including the code-written refusals. Same condition:
+           no Ally message yet. */
+        const greet = !current.some((m) => m.role === "ally") && firstName
+          ? `Hi ${firstName}. ` : "";
         return [...current, asked, {
           id: `unreadable-${current.length}`, role: "ally",
-          text: COULD_NOT_UNDERSTAND, optimistic: true,
+          text: `${greet}${COULD_NOT_UNDERSTAND}`, optimistic: true,
         }];
       }
       return [...current, asked];

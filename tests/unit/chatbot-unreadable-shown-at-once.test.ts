@@ -68,7 +68,7 @@ describe("the refusal is shown with the question, not after the round trip", () 
 
   test("the echo carries Ally's answer when there is nothing to answer", () => {
     assert.match(CHAT, /if \(asksNothing\(text\)\) \{/);
-    assert.match(CHAT, /role: "ally",\s*\n\s*text: COULD_NOT_UNDERSTAND/);
+    assert.match(CHAT, /role: "ally",\s*\n\s*text: `\$\{greet\}\$\{COULD_NOT_UNDERSTAND\}`/);
   });
 
   test("and the thinking dots do NOT run alongside it", () => {

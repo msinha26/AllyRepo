@@ -1724,6 +1724,16 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .ally-loader-h { margin: 0; font-size: 24px; font-weight: 700; }
 .ally-loader-p { margin: 0; font-size: var(--text-md); line-height: 1.5; color: #5d5560; }
 
+/* PM 2026-12-29: "there's a circle which appears around like and dislike,
+   whichever the user has clicked. The circle should not appear."
+
+   It was the browser's own focus ring, drawn round because the 44px tap
+   target is border-radius 999. A mouse click should leave no ring; a
+   keyboard user still needs to see where they are, so the ring stays for
+   :focus-visible only. */
+.thumb-btn:focus { outline: none; }
+.thumb-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 /* ===========================================================================
    S15 - Settings, the .st- scope (PM 2026-12-21).
 
