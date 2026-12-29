@@ -6,6 +6,7 @@
    filters, not a gate. The question locks once asked. */
 
 import { useState } from "react";
+import { SavingNote } from "@/components/SavingNote";
 import { FORM_INPUT_EVENT } from "@/components/ClearOnInput";
 
 /* PM 2026-12-29: say that the box has changed, so the refusal banner from
@@ -168,6 +169,18 @@ export function CreateChatForm({
         Optional: pick who should answer, what they&apos;re into, or where - with none picked,
         the search is the whole city.
       </p>
+
+      {/* PM 2026-12-29: "for some time, user did not know what is
+
+          happening because the button was just pressed or not pressed."
+
+          confirmChatAction vets the question with a model before it can
+
+          redirect, so the wait is real - what was missing was saying so.
+
+          The same card every other wait in the app uses. */}
+
+      <SavingNote heading="Please wait while we evaluate your request." sub={null} />
 
       <button type="submit" className="fc-ask" disabled={!canAsk}>
         Ask

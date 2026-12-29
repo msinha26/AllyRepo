@@ -125,9 +125,15 @@ export default async function NewChatPage({
           question that no longer exists, so it takes itself off the
           screen. The notices stay server-rendered from ?error= - only
           their lifetime becomes a client concern. */}
+      {/* PM 2026-12-29: the SAME colours /ask uses. These were white cards
+          with only a coloured border, so "Sorry, I could not understand"
+          looked like an ordinary panel here and like a warning two
+          screens away - the person could not learn what a refusal looks
+          like. .notice-danger for what Ally will not carry, .notice-warn
+          for what it could not read, which is /ask's own rule. */}
       <ClearOnInput>
         {error === "dating" && (
-          <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+          <div className="notice notice-danger">
             Ally is <strong>not a dating platform</strong> - for finding a dating partner, please use a
             dating app. Find Company here is only for occasional company: errands, a gym partner, a
             foodie, someone to talk a topic through with. Repeated dating requests will get you
@@ -145,14 +151,14 @@ export default async function NewChatPage({
         {/* PM 2026-12-26: gibberish gets the re-type message, not the
             "doesn't require company" one - same card style as the others. */}
         {error === "garbage" && (
-          <div role="alert" className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
+          <div role="alert" className="notice notice-warn">
             {why && why.trim()
               ? why.slice(0, 200)
               : "Sorry, I could not understand what you typed. Please re-type your question again."}
           </div>
         )}
         {error === "inappropriate" && (
-          <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+          <div className="notice notice-danger">
             {why && why.trim()
               ? why.slice(0, 200)
               /* PM 2026-12-29: one definition of the sentence, in
@@ -162,14 +168,14 @@ export default async function NewChatPage({
           </div>
         )}
         {error === "notcompany" && (
-          <div className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
+          <div className="notice notice-warn">
             This question doesn&apos;t require company - Ally can answer it in the Home chat.
             Please revise your question to something you need company for - an errand, a gym
             partner, someone to talk a topic through with.
           </div>
         )}
         {error === "barred" && (
-          <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+          <div className="notice notice-danger">
             <strong>You are barred from posting.</strong> Repeated dating-related requests are not
             allowed on Ally - use a dating platform for that.
           </div>

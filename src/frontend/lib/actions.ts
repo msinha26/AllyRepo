@@ -1294,9 +1294,20 @@ export async function confirmChatAction(formData: FormData) {
   await requireUser();
   const agree = formData.get("agree") === "1";
   if (!agree) {
+    /* PM 2026-12-29: "the query that he had earlier typed vanished...
+       pre-populate the question that he had typed earlier."
+
+       Every REFUSAL path already carries the text back in ?q= - this one,
+       the person's own deliberate "let me rephrase", was the only way
+       back that dropped it. Rephrasing means editing what you wrote, and
+       the screen handed back an empty box. Read before dropChatDraft,
+       which is what removes it. */
+    const typed = store.chatDraft()?.question ?? "";
     store.dropChatDraft();
     revalidatePath("/chats/new");
-    redirect("/chats/new");
+    redirect(typed
+      ? `/chats/new?q=${encodeURIComponent(typed.slice(0, 400))}`
+      : "/chats/new");
   }
   let request = null;
   try {
