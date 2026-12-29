@@ -233,10 +233,28 @@ async function forwardViaPlacesText(
       body: JSON.stringify({
         textQuery: [text, cityName, "India"].filter(Boolean).join(", "),
         regionCode: "IN",
-        maxResultCount: 1,
+        /* pageSize, NOT maxResultCount. PM 2026-12-29: "Dr. Kurien's
+           Museum" - 4.5 stars, 832 reviews, a landmark in Anand - still
+           came back unplaceable after the Places lookup shipped, because
+           this field was copied from places:searchNearby, where it is the
+           right name. Text Search takes pageSize, and a v1 API rejects an
+           unknown field outright: every call 400'd, fell through to
+           Nominatim, and the lookup I had just added never once ran to
+           completion. */
+        pageSize: 1,
       }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      /* AND SAY SO. The silent null below is why a request that never
+         worked looked exactly like a place Google does not know. A
+         misconfigured key or a malformed body is ours to fix, and it
+         cannot be fixed while it is invisible. */
+      console.error(
+        `places:searchText ${res.status} for ${JSON.stringify(text)} -`,
+        (await res.text().catch(() => "")).slice(0, 300),
+      );
+      return null;
+    }
     const body = await res.json() as { places?: Array<{ location?: { latitude?: number; longitude?: number } }> };
     const loc = body.places?.[0]?.location;
     if (typeof loc?.latitude !== "number" || typeof loc?.longitude !== "number") return null;

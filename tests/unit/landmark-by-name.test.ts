@@ -31,6 +31,18 @@ describe("a landmark is looked up in the index that knows names", () => {
     assert.match(GEO, /https:\/\/places\.googleapis\.com\/v1\/places:searchText/);
     assert.match(GEO, /textQuery: \[text, cityName, "India"\]\.filter\(Boolean\)\.join\(", "\)/);
     assert.match(GEO, /regionCode: "IN"/);
+    /* PM 2026-12-29: pageSize, NOT maxResultCount. The first version
+       copied the field name from places:searchNearby, where it is right -
+       Text Search takes pageSize, and a v1 API rejects an unknown field
+       outright, so every call 400'd and "Dr. Kurien's Museum" stayed
+       unplaceable after the fix had supposedly shipped. */
+    assert.match(GEO, /pageSize: 1,/);
+    /* Comments stripped: the note above the fix names the wrong field in
+       order to explain it, and a grep that reads prose is how a
+       verification lies to you. */
+    const code = GEO.replace(/\/\*[\s\S]*?\*\//g, "");
+    const call = code.slice(code.indexOf("places:searchText"), code.indexOf("places:searchText") + 600);
+    assert.doesNotMatch(call, /maxResultCount/, "that field belongs to searchNearby");
   });
 
   test("on the same key the curation search already uses", () => {
@@ -65,7 +77,9 @@ describe("it cannot make a screen worse than it found it", () => {
     const fn = GEO.slice(GEO.indexOf("async function forwardViaPlacesText"),
                          GEO.indexOf("async function forwardByNameThenNominatim"));
     assert.match(fn, /if \(!key\) return null;/);
-    assert.match(fn, /if \(!res\.ok\) return null;/);
+    assert.match(fn, /if \(!res\.ok\) \{/);
+    assert.match(fn, /console\.error\(\s*\n?\s*`places:searchText \$\{res\.status\}/,
+      "a request that never worked must not look like a place Google does not know");
     assert.match(fn, /\} catch \{[\s\S]*?return null;/);
   });
 
