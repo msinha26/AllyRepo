@@ -12,6 +12,7 @@ import { SavingNote } from "@/components/SavingNote";
 import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
 import { AreaMultiSelect } from "@/components/AreaMultiSelect";
+import { ClearOnInput } from "@/components/ClearOnInput";
 
 /* PM 2026-12-29: "Update budget to 25000 by default." Rupees, not paise -
    the box is in rupees and the conversion to _minor happens on the way in. */
@@ -65,11 +66,15 @@ export default async function AskEntryPage({
           with ?error=public (answerable online - use the Home chat) or
           ?error=inappropriate, plus ?why= and the question in ?q= so the
           textbox keeps what they typed. */}
-      {error && (
-        <div role="alert" className={`notice notice-${error === "inappropriate" || error === "dating" ? "danger" : "warn"}`}>
-          {why ? decodeURIComponent(why) : "That question wasn't sent to locals."}
-        </div>
-      )}
+      {/* PM 2026-12-29: it goes the moment the question is rewritten - a
+          refusal is about the text that WAS sent. */}
+      <ClearOnInput>
+        {error && (
+          <div role="alert" className={`notice notice-${error === "inappropriate" || error === "dating" ? "danger" : "warn"}`}>
+            {why ? decodeURIComponent(why) : "That question wasn't sent to locals."}
+          </div>
+        )}
+      </ClearOnInput>
 
       <form action={askAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <input type="hidden" name="mode" value={mode ?? ""} />

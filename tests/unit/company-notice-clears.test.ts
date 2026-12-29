@@ -18,7 +18,8 @@ const d = (f: string) => readFileSync(
   new URL(`../../src/frontend/app/(app)/chats/new/${f}`, import.meta.url), "utf8");
 const PAGE = d("page.tsx");
 const FORM = d("CreateChatForm.tsx");
-const CLEAR = d("ClearOnInput.tsx");
+const CLEAR = readFileSync(
+  new URL("../../src/frontend/components/ClearOnInput.tsx", import.meta.url), "utf8");
 
 describe("the refusal goes when the question changes", () => {
   test("every notice is inside the clearing wrapper, not just one", () => {
@@ -34,7 +35,9 @@ describe("the refusal goes when the question changes", () => {
   });
 
   test("the wrapper hides on the first change and stops listening", () => {
-    assert.match(CLEAR, /window\.addEventListener\(COMPANY_INPUT_EVENT, onInput\)/);
+    /* 2026-12-29: the handler is named onAnnounced now - the component is
+       shared with /ask, which needs a native-input listener beside it. */
+    assert.match(CLEAR, /window\.addEventListener\(FORM_INPUT_EVENT, onAnnounced\)/);
     assert.match(CLEAR, /if \(cleared\) return;/, "the listener drops itself");
     assert.match(CLEAR, /if \(cleared\) return null;/);
   });
@@ -51,11 +54,11 @@ describe("typing AND speech both count", () => {
   });
 
   test("the event name has one definition, shared by both sides", () => {
-    assert.match(CLEAR, /export const COMPANY_INPUT_EVENT = "ally:company-input";/);
-    assert.match(FORM, /import \{ COMPANY_INPUT_EVENT \} from "\.\/ClearOnInput";/);
+    assert.match(CLEAR, /export const FORM_INPUT_EVENT = "ally:form-input";/);
+    assert.match(FORM, /import \{ FORM_INPUT_EVENT \} from "@\/components\/ClearOnInput";/);
   });
 
   test("announcing cannot throw where there is no window", () => {
-    assert.match(FORM, /try \{ window\.dispatchEvent\(new Event\(COMPANY_INPUT_EVENT\)\); \} catch/);
+    assert.match(FORM, /try \{ window\.dispatchEvent\(new Event\(FORM_INPUT_EVENT\)\); \} catch/);
   });
 });

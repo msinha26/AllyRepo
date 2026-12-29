@@ -11,7 +11,7 @@ import { chatDraft, chatDraftFor, currentUser, requestById, searchAreaId } from 
 import { confirmChatAction } from "@/lib/actions";
 import * as areas from "@/lib/areas";
 import { CreateChatForm } from "./CreateChatForm";
-import { ClearOnInput } from "./ClearOnInput";
+import { ClearOnInput } from "@/components/ClearOnInput";
 
 export const dynamic = "force-dynamic";
 

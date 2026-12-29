@@ -6,7 +6,7 @@
    filters, not a gate. The question locks once asked. */
 
 import { useState } from "react";
-import { COMPANY_INPUT_EVENT } from "./ClearOnInput";
+import { FORM_INPUT_EVENT } from "@/components/ClearOnInput";
 
 /* PM 2026-12-29: say that the box has changed, so the refusal banner from
    the LAST attempt can take itself off the screen. Announced rather than
@@ -14,7 +14,7 @@ import { COMPANY_INPUT_EVENT } from "./ClearOnInput";
    state directly, so a transcript fires no DOM input event - a listener
    watching the DOM would have cleared on typing and not on speech. */
 function announceInput(): void {
-  try { window.dispatchEvent(new Event(COMPANY_INPUT_EVENT)); } catch { /* SSR */ }
+  try { window.dispatchEvent(new Event(FORM_INPUT_EVENT)); } catch { /* SSR */ }
 }
 import { createChatAction } from "@/lib/actions";
 import { MicButton } from "@/components/MicButton";
