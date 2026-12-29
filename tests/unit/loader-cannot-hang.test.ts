@@ -60,8 +60,25 @@ describe("the wait has an end", () => {
      window made the false alarm the EXPECTED outcome of a healthy pick. */
   test("the bound clears a real build, which is two rails of 9s each", () => {
     const ms = Number(/setTooLong\(true\), ([0-9_]+)\)/.exec(SRC)![1]!.replace(/_/g, ""));
-    assert.ok(ms >= 20_000, `must not fire while a genuine build runs, got ${ms}ms`);
-    assert.ok(ms <= 30_000, `but must fire before the person gives up, got ${ms}ms`);
+    /* PM 2026-12-29 raised it to 30s: the card was still arriving while a
+       real pick was working. */
+    assert.ok(ms >= 30_000, `must not fire while a genuine build runs, got ${ms}ms`);
+    assert.ok(ms <= 45_000, `but must fire before the person gives up, got ${ms}ms`);
+  });
+
+  test("the give-up card is the SAME card as the loader, one state on", () => {
+    /* PM 2026-12-29: "it should look consistent with the existing loader -
+       row 1 Ally, row 2 the message". Both cards open with the wordmark,
+       so the two read as one card changing its mind, not two panels. */
+    const give = SRC.slice(SRC.indexOf("if (tooLong)"), SRC.indexOf("const name = neutral"));
+    assert.match(give, /<AllyMark \/>/, "row 1 is the ally wordmark");
+    assert.ok(give.indexOf("<AllyMark />") < give.indexOf("This is taking longer"),
+      "and it comes BEFORE the message");
+    assert.match(give, /className="btn"/, "the reload button is the black .btn, not the outlined .btn2");
+    assert.doesNotMatch(give, /className="btn2"/);
+    /* one definition, both cards */
+    assert.equal((SRC.match(/<AllyMark \/>/g) ?? []).length, 2);
+    assert.match(SRC, /function AllyMark\(\)/);
   });
 
   test("the wait covers the revalidation render, not just the POST", () => {

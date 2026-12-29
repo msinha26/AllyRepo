@@ -35,6 +35,23 @@ import {
  *  blinking dots (globals.css: .working-overlay / .working-dots), so the
  *  wait reads as progress without moving anything. pointer-events: none,
  *  so the controls underneath stay usable while the fetch runs. */
+/* The animated "ally" wordmark that heads every wait card. PM 2026-12-29:
+   the give-up card shows it too, so the two read as one state of the same
+   card rather than two unrelated panels - wordmark first, message second. */
+function AllyMark() {
+  return (
+    <span className="ally-loader-logo ally-loader-logo-sm" role="img" aria-label="Ally">
+      <span aria-hidden="true">a</span>
+      <span className="ally-loader-bar" style={{ height: 28, background: "#e8557f" }} />
+      <span
+        className="ally-loader-bar ally-loader-bar-2"
+        style={{ height: 24, background: "#e59a00" }}
+      />
+      <span aria-hidden="true">y</span>
+    </span>
+  );
+}
+
 function FetchingNote({
   areas, chosen, label, neutral = false, force = false,
 }: {
@@ -120,7 +137,7 @@ function FetchingNote({
        Arming a 4s give-up in that window made a false alarm the EXPECTED
        outcome of a healthy slow pick, which is what was reported.
 
-       So there is one bound, not two: 25s from the moment the action
+       So there is one bound, not two: 30s from the moment the action
        starts, covering the whole round trip including the revalidation
        render. A dead action (404'd stale id) now shows the loader for 25s
        before offering the reload rather than 4s - slower to help, but it
@@ -129,7 +146,7 @@ function FetchingNote({
        response to not knowing is to wait out the longest legitimate
        case. */
     if (!started) return;
-    const t = setTimeout(() => setTooLong(true), 25_000);
+    const t = setTimeout(() => setTooLong(true), 30_000);
     return () => clearTimeout(t);
   }, [active, started]);
   if (!active) return null;
@@ -137,13 +154,16 @@ function FetchingNote({
     return (
       <span className="working-overlay" role="status" aria-live="polite">
         <span className="working-card">
+          <AllyMark />
           <strong className="ally-loader-h">This is taking longer than it should.</strong>
           <span className="ally-loader-p">
             Nothing you did was lost. Reloading the page usually sorts it.
           </span>
           <button
             type="button"
-            className="btn2"
+            /* The same black button as everywhere else (.btn is --accent,
+               #000, on --accent-ink) - .btn2 is the outlined secondary. */
+            className="btn"
             style={{ marginTop: 10, minHeight: 44 }}
             onClick={() => { try { window.location.reload(); } catch { /* ignore */ } }}
           >
@@ -161,15 +181,7 @@ function FetchingNote({
             pattern as the full-screen loaders - the animated "ally" wordmark
             (bouncing "ll" bars, .ally-loader-logo at 36px) + "Just a moment"
             + the area subline. The full-screen loaders are unchanged. */}
-        <span className="ally-loader-logo ally-loader-logo-sm" role="img" aria-label="Ally">
-          <span aria-hidden="true">a</span>
-          <span className="ally-loader-bar" style={{ height: 28, background: "#e8557f" }} />
-          <span
-            className="ally-loader-bar ally-loader-bar-2"
-            style={{ height: 24, background: "#e59a00" }}
-          />
-          <span aria-hidden="true">y</span>
-        </span>
+        <AllyMark />
         <strong className="ally-loader-h">Just a moment</strong>
         <span className="ally-loader-p">
           {name ? <>Preparing a recommendation for {name} …</> : <>Preparing a recommendation …</>}
