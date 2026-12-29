@@ -111,7 +111,28 @@ export default async function HomePage({
     /* One definition of "this is Home's own list", in the store. */
     (r) => !isHomeListRequest(r.id),
   );
-  const latest = requests[0];
+  /* PM 2026-12-29: "Last question must have the latest or last question
+     entered by the user in the homepage chatbot."
+
+     It took requests[0] - and myRequests() does a filter and nothing else,
+     so that was whatever happened to sit first in the array: insertion
+     order on a warm process, row order on a hydrated one. Never ordered by
+     time, which is the one thing the word "last" means here. A question
+     from the day before kept the card while newer ones came and went.
+
+     Ordered by createdAt, and collapsed per session the way myQuestions()
+     does for the Queries list - a home chat that continues updates its one
+     entry rather than leaving the card on the question that opened it, so
+     the card shows the LATEST thing asked, not the oldest in the thread. */
+  const latest = requests
+    .filter((r, _i, all) => {
+      if (!r.sessionId) return true;
+      const newest = all.filter((x) => x.sessionId === r.sessionId)
+        .reduce((a, b) => (a.createdAt >= b.createdAt ? a : b));
+      return newest.id === r.id;
+    })
+    .reduce<typeof requests[number] | undefined>(
+      (best, r) => (!best || r.createdAt > best.createdAt ? r : best), undefined);
 
   /* A question that already has a conversation does not need "see who was
      asked" again: the person has talked to somebody, so the question's
