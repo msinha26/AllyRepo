@@ -16,6 +16,7 @@
    injects the model call in tests). */
 
 import { composeSystemPrompt, CHATBOT_ANSWER_PROMPT } from "./prompts/compose.ts";
+import { asksAboutThePerson } from "./chatbot.ts";
 import { resultsBlock, searchForCityQuestion, type WebResult } from "./webSearch.ts";
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
@@ -301,7 +302,15 @@ export async function answerCityQuestion(
        resolveFollowUp. The ANSWER still gets the question as it was
        typed; only the query is widened. */
     const found = await searchForCityQuestion(resolveFollowUp(question, history), cityName, prefs);
-    if (found.length === 0) {
+    /* PM 2026-12-30: "what do you know about me?" came back as "I don't
+       have a reliable, current answer for that in Anand". A WEB SEARCH
+       cannot answer a question about the person, and returning null here
+       means the model is never called - so the ASKER PROFILE, which is in
+       this same call and is the only possible source, was never
+       consulted. An empty search is not a refusal for these; it is the
+       wrong source. The prompt (Instruction 7) answers them from the
+       profile, and says so when the profile does not say. */
+    if (found.length === 0 && !asksAboutThePerson(question)) {
       console.warn("city answer: nothing found to answer from - saying so, not guessing");
       return null;
     }

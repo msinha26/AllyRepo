@@ -83,8 +83,10 @@ describe("a thin follow-up is asked about, not guessed at", () => {
 
   test("it is asked BEFORE any search runs, and only when there is an answer to name", () => {
     assert.match(STORE, /const lastAnswer = \[\.\.\.s\.messages\]\.reverse\(\)\.find\(\(m\) => m\.role === "ally"\);/);
-    assert.match(STORE, /if \(lastAnswer && hasNoTopicOfItsOwn\(question\)\) \{/);
-    const i = STORE.indexOf("if (lastAnswer && hasNoTopicOfItsOwn(question))");
+    /* PM 2026-12-30: and never for a question about the PERSON - see
+       suitable-for-me.test.ts. */
+    assert.match(STORE, /if \(lastAnswer && hasNoTopicOfItsOwn\(question\) && !asksAboutFit\(question\)\) \{/);
+    const i = STORE.indexOf("if (lastAnswer && hasNoTopicOfItsOwn(question) && !asksAboutFit(question))");
     const j = STORE.indexOf("const sourcedAnswer = async");
     assert.ok(i !== -1 && j !== -1 && i < j, "no search, no model call");
   });

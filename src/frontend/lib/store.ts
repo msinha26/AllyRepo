@@ -54,7 +54,7 @@ import type {
 import * as planContent from "./planContent.ts";
 import { IS_NEW_NO } from "./onboarding.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
-import { clarifyFollowUp, vetChatbotQuestion } from "./chatbot.ts";
+import { asksAboutFit, clarifyFollowUp, vetChatbotQuestion } from "./chatbot.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
 import { weatherForCity } from "./weather.ts";
 import { answerCityQuestion, hasNoTopicOfItsOwn } from "./cityAnswer.ts";
@@ -1478,14 +1478,17 @@ export async function chatbotAsk(question: string): Promise<void> {
      and chess players. Naming the two readings is the honest move, and it
      costs no search and no model call.
 
-     Only when the message carries NO topic of its own. "and tomorrow?"
+     Never for a question about the PERSON - "should I?", "is this for
+     me?" - whose referent is the answer just given and whose answer is
+     in the profile (Instruction 7). Only when the message carries NO
+     topic of its own. "and tomorrow?"
      after a weather answer points back too, but "tomorrow" says which
      way - asking "did you mean...?" there would be obtuse, and the
      search widening handles it. And only when there IS a previous answer
      to name: a thin FIRST message has nothing to disambiguate against,
      and the garbage gate above has already had its say on that. */
   const lastAnswer = [...s.messages].reverse().find((m) => m.role === "ally");
-  if (lastAnswer && hasNoTopicOfItsOwn(question)) {
+  if (lastAnswer && hasNoTopicOfItsOwn(question) && !asksAboutFit(question)) {
     push("ally", clarifyFollowUp(cityName, lastAnswer.text));
     return;
   }
@@ -1576,6 +1579,18 @@ export async function chatbotAsk(question: string): Promise<void> {
   const a = request.answer![0];
   /* PM 2026-12-16: a city answer displays EVERY citation it rests on, not
      just the first source. */
+  /* PM 2026-12-30, SECURITY: this path was NOT checked. leaksSystem ran
+     on one of the two model-written answers and not the other, so a
+     draft describing Ally's own plumbing reached the screen through
+     here. Every model-written reply is checked now, and a draft that
+     leaks is replaced - with the system refusal if the system is what
+     was asked about, and the honest fallback otherwise. */
+  if (leaksSystem(a.text, "", "")) {
+    push("ally", greeted(checkPatterns(question) !== null
+      ? replyFor("block", "chatbot")!
+      : chatbotFallback));
+    return;
+  }
   push("ally", a.text, a.sources ?? [{ name: a.source.name, url: a.source.openUrl }], request.id);
 }
 

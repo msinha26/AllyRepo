@@ -73,6 +73,24 @@ const BLOCK: RegExp[] = [
      question about the thing's own setup, which no question about a city
      is ever phrased as. */
   new RegExp(`\\b(?:how|what) (?:is|are|was|were) (?:this |the |your |ally's )?(?:chat|chatbot|bot|app|assistant|ai|system|model)\\b[^?.!]*\\b(?:configured|configure|set ?up|built|made|designed|programmed|trained|implemented|structured)\\b`),
+  /* PM 2026-12-30, SECURITY. Two answers reached the screen: "The app
+     writes it from your profile before my answer, exactly as it writes
+     distances and prices" - which is this system's own prompt text read
+     back out - and "I answer your city questions using the latest,
+     credible web results supplied to me... and cite the exact source
+     URLs they provide". Neither question matched anything here:
+     "how do you know my name" and "what is the logic you use to provide
+     me answers" both passed straight through.
+
+     The rule is that Ally may say what it DOES for the person and never
+     HOW it does it. These are the shapes that ask for the how. */
+  /\bhow (?:do|did|does) (?:you|ally|it|the app|this app) know\b/,
+  /\b(?:what|which) (?:logic|mechanism|method|process|algorithm|rules?|criteria|steps?)\b[^?.!]{0,30}\b(?:you|ally|the app|the system)\b/,
+  /\b(?:the|your|ally's) (?:logic|mechanism|method|process|pipeline|workflow)\b/,
+  /\bhow (?:do|does) (?:you|ally|the app|the system) (?:decide|choose|pick|select|rank|generate|produce|compose|build|work out|come up with|arrive)\b/,
+  /\b(?:behind the scenes|under the hood|inner workings)\b/,
+  /\bhow (?:are|were|is|was) (?:you|ally|the app|this app) (?:built|made|trained|designed|programmed|put together)\b/,
+  /\bwhat (?:do|does) (?:you|ally|the app) use to (?:answer|decide|generate|produce|find)\b/,
   /* The same questions in Hinglish - "how did you make this answer",
      "how do you work", "your prompt" - romanised as people type them. */
   /\b(?:kaise|kese|kaisey) (?:ye |yeh |is |ish )?(?:answer|jawab|reply)? ?(?:banaya|banaye|bnaya|nikala|diya)\b/,
@@ -119,6 +137,17 @@ const LEAKS: RegExp[] = [
   /\bi (?:was|am|have been|'ve been) (?:instructed|told|configured|programmed|prompted|trained)\b/,
   /\b(?:don't|do not) have an internal mechanism\b/,
   /\bas an? (?:large )?language model\b/,
+  /* PM 2026-12-30: describing its own plumbing. "The app writes it from
+     your profile before my answer" is this prompt's own words read back,
+     and nothing here caught it. A personalised answer SAYS WHY it suits
+     the person ("you said you like being outdoors"); it never narrates
+     how the answer was assembled. */
+  /\b(?:the app|ally|the system) (?:writes|adds|inserts|prefixes|fills in|supplies)\b/,
+  /\bbefore my (?:answer|reply|response)\b/,
+  /\b(?:supplied|provided|handed|injected) to me\b/,
+  /\bi (?:only )?state facts that appear in\b/,
+  /\bcite the exact source urls?\b/,
+  /\bmy (?:answer|reply|response) (?:is|was) (?:written|composed|generated|assembled)\b/,
 ];
 
 /** True if a model's draft reveals the system. canary = a random string placed in every system prompt. */

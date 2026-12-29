@@ -256,6 +256,49 @@ export function isNonQuestion(text: string): boolean {
   return words.every((w) => NON_QUESTIONS.has(w));
 }
 
+/* PM 2026-12-30: "should I?" and "is this for me?" carry no topic word
+   of their own, so the follow-up clarifier would ask which of two things
+   was meant - but their referent is not in doubt at all. They point at
+   the answer just given and ask something ABOUT THE PERSON, which the
+   profile can answer and a search cannot. Asking "did you mean...?"
+   there would be obtuse in a second way: the person has been clear, and
+   the one thing Ally knows best is who they are. */
+const FIT = [
+  /\bfor me\b/i,
+  /\bsuit(?:s|ed|able)?\s+(?:for\s+)?(?:me|my)\b/i,
+  /\bwould i (?:like|enjoy|suit|fit)\b/i,
+  /\bshould i\b/i,
+  /\bis (?:it|this|that) (?:right |good |ok )?for me\b/i,
+  /\bdoes (?:it|this|that) suit me\b/i,
+];
+
+/* PM 2026-12-30: "what do you know about me?" was answered "I don't have
+   a reliable, current answer for that in Anand". Of course it did not: a
+   WEB SEARCH cannot answer a question about the person, and
+   answerCityQuestion returns null without calling the model at all when
+   the search comes back empty. So the profile - which is in the same
+   call, and is the only possible source - was never consulted. */
+const ABOUT_ME = [
+  /\bwhat do you know about me\b/i,
+  /\bdo you know (?:me|who i am|anything about me)\b/i,
+  /\b(?:about|know) me\b/i,
+  /\bmy profile\b/i,
+  /\bwho am i\b/i,
+  /\bwhat have i told you\b/i,
+];
+
+/** True when the answer can only come from the ASKER PROFILE - either
+ *  "does this suit me" or "what do you know about me". For these an empty
+ *  web search is not a reason to refuse: it is the wrong source. */
+export function asksAboutThePerson(text: string): boolean {
+  return asksAboutFit(text) || ABOUT_ME.some((r) => r.test(text));
+}
+
+/** True when the message asks whether something suits THIS person. */
+export function asksAboutFit(text: string): boolean {
+  return FIT.some((r) => r.test(text));
+}
+
 /** What Ally says to one. It names the city, which is more use than "the
  *  new city", and reopens the conversation rather than closing it. */
 export function nonQuestionReply(cityName: string): string {
