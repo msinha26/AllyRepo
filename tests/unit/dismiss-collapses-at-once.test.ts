@@ -58,15 +58,31 @@ describe("the panel is this tab's own", () => {
 });
 
 describe("both gestures take effect on the gesture", () => {
-  test("Dismiss shuts before awaiting the server", () => {
-    const form = CHAT.slice(CHAT.indexOf("chatbotToggleAction(formData)") - 400);
-    assert.ok(form.indexOf("setPaneOpen(false);") < form.indexOf("await chatbotToggleAction"),
-      "the shut must not wait on the round trip");
+  /* PM 2026-12-29, SECOND report: Dismiss took about twenty seconds.
+     setPaneOpen(false) was inside the form's `action`, and a setState in
+     an action is a TRANSITION update - React does not commit one until
+     the transition finishes, which here is after mirrorIdle(8_000) and a
+     revalidate. This file already documents the same trap for the
+     textbox. A click handler is a discrete event and commits at once. */
+  test("Dismiss shuts on the click, not inside the action", () => {
+    assert.match(CHAT, /onClick=\{\(\) => setPaneOpen\(false\)\}/);
+    assert.match(CHAT, /<form action=\{chatbotToggleAction\}>/,
+      "the action is the plain server action again");
+    const form = CHAT.slice(CHAT.indexOf("<form action={chatbotToggleAction}>"));
+    assert.doesNotMatch(form.slice(0, 600), /setPaneOpen\(false\);\s*\n\s*await/,
+      "a transition update cannot shut a panel now");
   });
 
-  test("asking opens it, and keeps it open when the answer lands", () => {
+  test("asking opens it on submit, which covers Enter and the send button", () => {
+    assert.match(CHAT, /onSubmit=\{\(\) => setPaneOpen\(true\)\}/);
     const capsule = CHAT.slice(CHAT.indexOf("const capsule = ("));
-    assert.ok(capsule.indexOf("setPaneOpen(true);") < capsule.indexOf("echoQuestion(asked);"));
+    assert.ok(capsule.indexOf("onSubmit={() => setPaneOpen(true)}") < capsule.indexOf("echoQuestion(asked);"));
+  });
+
+  test("and the votes fill on the click too - the same trap, twice more", () => {
+    assert.match(CHAT, /onClick=\{\(\) => setPicked\("like"\)\}/);
+    assert.match(CHAT, /onClick=\{\(\) => setPicked\("dislike"\)\}/);
+    assert.match(CHAT, /<form action=\{chatbotFeedbackAction\} style=\{\{ display: "inline-flex" \}\}>/);
   });
 
   test("the panel renders on the local flag or an echo in flight", () => {

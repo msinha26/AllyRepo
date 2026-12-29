@@ -42,6 +42,17 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
      The server value is still what survives a reload: it is hydrated from
      chatbot_feedback, and `picked` only stands in front of it until the
      round trip lands on the same answer. */
+  /* PM 2026-12-29: ON CLICK, NOT IN THE ACTION.
+     A setState inside a form `action` is a TRANSITION update, and React
+     does not commit one until the transition finishes - which here means
+     after chatbotToggleAction has awaited mirrorIdle(8_000) and the page
+     has revalidated. Dismiss took about twenty seconds to close for
+     exactly that reason, and the thumbs took the same round trip to fill.
+     This file already documents the trap, for the textbox: "setQuestion
+     was a transition update, and React replays an optimistic render
+     against the last COMMITTED state". The same trap, two more times.
+     A click handler is a discrete event: it commits at once, and it runs
+     before the form submits, so the action still sees what it needs. */
   const [picked, setPicked] = useState<"like" | "dislike" | null>(null);
   const current = picked ?? vote;
   /* PM 2026-12-27: "make the like-dislike easily clickable so the user
@@ -121,18 +132,13 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
        to the control instead of to a line of the answer. The target keeps
        its size and the hover behaviour is untouched. */
     <span className="hover-reveal" style={{ display: "flex", gap: 2, marginTop: 0 }}>
-      <form
-        action={async (formData: FormData) => {
-          setPicked("like");
-          await chatbotFeedbackAction(formData);
-        }}
-        style={{ display: "inline-flex" }}
-      >
+      <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
         <input type="hidden" name="messageId" value={messageId} />
         <input type="hidden" name="action" value="like" />
         <button
           type="submit"
           className="thumb-btn"
+          onClick={() => setPicked("like")}
           aria-label="Like this answer"
           title="Like"
           style={{ ...baseBtn, border: "none", color: "var(--ink-muted)", cursor: "pointer" }}
@@ -140,18 +146,13 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
           <ThumbIcon />
         </button>
       </form>
-      <form
-        action={async (formData: FormData) => {
-          setPicked("dislike");
-          await chatbotFeedbackAction(formData);
-        }}
-        style={{ display: "inline-flex" }}
-      >
+      <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
         <input type="hidden" name="messageId" value={messageId} />
         <input type="hidden" name="action" value="dislike" />
         <button
           type="submit"
           className="thumb-btn"
+          onClick={() => setPicked("dislike")}
           aria-label="Dislike this answer"
           title="Not helpful"
           style={{ ...baseBtn, border: "none", color: "var(--ink-muted)", cursor: "pointer" }}
@@ -306,15 +307,18 @@ export function HomeChatbot({
     <form
       ref={formRef}
       className="hm-cap"
+      /* Asking opens the panel, and keeps it open when the answer lands -
+         the server's own `open` cannot be relied on to say so. On SUBMIT,
+         not in the action: a setState inside an action is a transition
+         update and does not commit until the round trip ends. onSubmit
+         covers Enter and the send button alike. */
+      onSubmit={() => setPaneOpen(true)}
       action={async (formData: FormData) => {
         const asked = String(formData.get("question") ?? "").trim();
         if (!asked) return;
         /* Emptied the moment it is sent - the question is in the chat
            above by now, and retyping over it is nobody's intention. */
         formRef.current?.reset();
-        /* Asking opens it, and keeps it open when the answer lands - the
-           server's own `open` cannot be relied on to say so. */
-        setPaneOpen(true);
         echoQuestion(asked);
         await chatbotAskAction(formData);
       }}
@@ -391,17 +395,13 @@ export function HomeChatbot({
     <div className="hm-reply">
       <div className="hm-reply-head">
         <strong style={{ color: "var(--ink)" }}>Ally</strong>
-        <form
-          action={async (formData: FormData) => {
-            /* Shut now; the boundary write carries on behind it. */
-            setPaneOpen(false);
-            await chatbotToggleAction(formData);
-          }}
-        >
+        <form action={chatbotToggleAction}>
           <input type="hidden" name="open" value="0" />
           <button
             type="submit"
             className="hm-reply-dismiss"
+            /* Shut now; the boundary write carries on behind it. */
+            onClick={() => setPaneOpen(false)}
             aria-label="Dismiss the chat"
             title="Dismiss - this ends the session"
           >
