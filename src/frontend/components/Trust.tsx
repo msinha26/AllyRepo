@@ -386,7 +386,20 @@ export function FeedbackButtons(
     set: "An item which was bookmarked earlier ... will appear ... with
     Bookmark icon highlighted." */
 export function BookmarkButton(
-  { pickId, saved, back }: { pickId: string; saved: boolean; back?: string },
+  /* PM 2026-12-29: the card's own facts travel WITH the press.
+     "ev-13pmxig" and "0 m" reached the Bookmarks screen because the
+     server had to look the pick up in memory to learn its name, and an
+     EVENT pick exists only in the pseudo-request registerEventPicks
+     builds while a rail renders. The bookmark POST can land on another
+     instance, where that was never built - so the lookup found nothing
+     and the row was written with the pick id as its name and the generic
+     "close to you" as its reason.
+     The card is holding every one of those facts already. Sending them
+     means the write cannot depend on which lambda renders next. */
+  { pickId, saved, back, name, placeId, reason, distanceM }: {
+    pickId: string; saved: boolean; back?: string;
+    name?: string; placeId?: string | null; reason?: string; distanceM?: number | null;
+  },
 ) {
   /* PM report 2026-12-16: the bookmark fills the INSTANT it is clicked, not
      after the server round-trip - local optimistic state, re-synced from
@@ -398,6 +411,13 @@ export function BookmarkButton(
       <input type="hidden" name="pickId" value={pickId} />
       {/* action = opposite of the PRE-CLICK server state (`saved`), never the optimistic `on` this click flips first. */}
       <input type="hidden" name="action" value={saved ? "unsave" : "save"} />
+      {/* Facts, not opinions: the server trusts these only when it cannot
+          find the pick itself (see feedbackAction). */}
+      {name && <input type="hidden" name="pickName" value={name} />}
+      {placeId && <input type="hidden" name="pickPlaceId" value={placeId} />}
+      {reason && <input type="hidden" name="pickReason" value={reason} />}
+      {typeof distanceM === "number"
+        && <input type="hidden" name="pickDistanceM" value={String(distanceM)} />}
       {back && <input type="hidden" name="back" value={back} />}
       <button
         type="submit"
@@ -597,7 +617,10 @@ export function PickCard(props: PickCardProps) {
                 it was what opened the gap. */}
             <SourceLink source={source} />
             {placeId && <AddToRhythm placeId={placeId} name={name} inRhythm={Boolean(inRhythm)} />}
-            <BookmarkButton pickId={pickId} saved={Boolean(saved)} back={back} />
+            <BookmarkButton
+              pickId={pickId} saved={Boolean(saved)} back={back}
+              name={name} placeId={placeId} reason={reason} distanceM={distanceM}
+            />
             {/* PM 2026-12-14: "Like (thumbs up) and dislike (thumbs
                 down) should appear at the right ride of bookmark icon
                 when user hovers over the recommendation." They were on

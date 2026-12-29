@@ -92,7 +92,9 @@ describe("the bookmark", () => {
 
   test("it stays highlighted once set", () => {
     const at = TRUST.indexOf("export function BookmarkButton");
-    const block = TRUST.slice(at, at + 1400);
+    /* 2026-12-29: widened - the component gained the card's facts as
+       props, and the old window stopped short of the markup. */
+    const block = TRUST.slice(at, at + 3000);
     assert.ok(/aria-pressed={on}/.test(block));
     assert.ok(/on \? "var\(--lantern-ink\)"/.test(block), "filled when saved");
   });

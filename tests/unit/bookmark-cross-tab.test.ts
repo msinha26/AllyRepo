@@ -94,7 +94,10 @@ describe("PM 2026-12-26: saved_picks carries place_id so cold-lambda matching wo
     assert.match(PERSIST2, /placeId: typeof r\.place_id === "string" \? r\.place_id : null/);
   });
   test("feedbackAction passes the pick's placeId into the saved_picks row", () => {
-    assert.match(ACTIONS2, /persistSavedPickRowStrict\(me\.id, pickId, at, pk\?\.placeId \?\? null, \{\s*\n\s*distanceM: pk\?\.distanceM \?\? null/);
+    /* PM 2026-12-29: still the pick's placeId FIRST - the card's posted
+       one only fills in when this process has no pick to read, which is
+       the event case. */
+    assert.match(ACTIONS2, /persistSavedPickRowStrict\(me\.id, pickId, at, pk\?\.placeId \?\? \(postedPlaceId \|\| null\), \{\s*\n\s*distanceM: pk\?\.distanceM \?\?/);
   });
   test("hydration keeps the place id on snapshots, feedback rows and merged bookmark rows", () => {
     assert.match(STORE2, /savedSnapshots\.push\(\{\s*\n\s*pickId: row\.pickId, placeId: row\.placeId \?\? null/);

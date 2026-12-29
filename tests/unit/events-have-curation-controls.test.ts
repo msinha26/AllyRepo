@@ -95,7 +95,12 @@ describe("the four controls, from the same component the other rails use", () =>
   test("PickCard gates only rhythm on placeId - Source, Bookmark and thumbs need just the pick", () => {
     assert.match(TRUST, /\{placeId && <AddToRhythm placeId=\{placeId\} name=\{name\} inRhythm=\{Boolean\(inRhythm\)\} \/>\}/);
     assert.match(TRUST, /<SourceLink source=\{source\} \/>/);
-    assert.match(TRUST, /<BookmarkButton pickId=\{pickId\} saved=\{Boolean\(saved\)\} back=\{back\} \/>/);
+    /* PM 2026-12-29: the card's own facts travel with the press now - an
+       event pick lives only in a pseudo-request built while a rail
+       renders, so the server could not look its name up and wrote the
+       pick id instead ("ev-13pmxig"). Bookmark is still gated on nothing
+       but the pick, which is what this line guards. */
+    assert.match(TRUST, /<BookmarkButton\s*\n\s*pickId=\{pickId\} saved=\{Boolean\(saved\)\} back=\{back\}\s*\n\s*name=\{name\} placeId=\{placeId\} reason=\{reason\} distanceM=\{distanceM\}\s*\n\s*\/>/);
     assert.match(TRUST, /<FeedbackButtons pickId=\{pickId\}/);
   });
 });

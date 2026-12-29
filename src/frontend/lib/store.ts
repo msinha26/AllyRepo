@@ -2781,8 +2781,21 @@ async function buildPicksAsync(
       safetyFlag: rules.safetyFlagFor(flags),
       unbacked: false,
       /* Place-keyed, like the thumbs: a rebuild renumbers pick ids, and a
-         bookmark must survive it (PM report 2026-12-15). */
-      saved: isSavedPick(`pk-${req.id}-${i}`),
+         bookmark must survive it (PM report 2026-12-15).
+
+         PM 2026-12-29: it WAS NOT place-keyed, whatever this comment said.
+         isSavedPick reaches the place check through pickRow(pickId) - and
+         this runs while the pick is being BUILT, so the row is not in
+         db().requests yet, pickRow answers undefined, and the function
+         returns false before the place is ever consulted. The bookmark
+         survived everywhere except the one card it was pressed on:
+         "Hummingbird Hotel & Banquet" showed filled on the Bookmarks
+         screen and hollow on Home.
+
+         The place is right here, so ask about the place. isSavedPick
+         stays as the second half, for a row saved under this exact id
+         before placeId was carried. */
+      saved: isSavedPlace(k.result.id) || isSavedPick(`pk-${req.id}-${i}`),
       startsAt: null,
       categories: k.result.categories,
       /* PM rule 2026-12-07, verbatim: "Still, what I see is that in the
@@ -4681,7 +4694,9 @@ export function registerEventPicks(
     },
     safetyFlag: null,
     unbacked: false,
-    saved: isSavedPick(eventKey(e)),
+    /* Same for an event: its key IS its place id, and the pseudo-request
+       holding it may not exist on the instance that renders next. */
+    saved: isSavedPlace(eventKey(e)) || isSavedPick(eventKey(e)),
     categories: ["event"],
     reviewSummary: null,
     whyItFits: [],

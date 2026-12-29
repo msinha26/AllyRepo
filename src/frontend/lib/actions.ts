@@ -689,6 +689,17 @@ export async function feedbackAction(formData: FormData) {
        ensured with ON CONFLICT DO NOTHING before the saved_picks upsert,
        whose picks(id) foreign key otherwise 400s when the curation mirror has
        not landed yet - and the bookmark was silently lost. */
+    /* PM 2026-12-29: the card's own facts, posted with the press. An EVENT
+       pick lives only in the pseudo-request registerEventPicks builds
+       while a rail renders, so when this POST lands on another instance
+       the lookup below finds nothing - and the row was written with the
+       pick id as its name and the generic fallback reason. That is
+       "ev-13pmxig" and "0 m" on the Bookmarks screen. Used ONLY to fill
+       what the lookup could not find; a pick in memory still wins. */
+    const postedName = String(formData.get("pickName") ?? "").trim();
+    const postedPlaceId = String(formData.get("pickPlaceId") ?? "").trim();
+    const postedReason = String(formData.get("pickReason") ?? "").trim();
+    const postedDistance = Number(formData.get("pickDistanceM"));
     const me = store.currentUser();
     const pk = store.myRequests().flatMap((r) => r.picks).find((p2) => p2.id === pickId) ?? null;
     const owning = pk
@@ -699,13 +710,20 @@ export async function feedbackAction(formData: FormData) {
     for (let attempt = 0; attempt < 3 && !done; attempt++) {
       try {
         if (action === "save") {
+          /* The pick when this process has it; the card's own words when
+             it does not. Never the pick id as a name. */
+          const rowName = pk?.name ?? (postedName || "");
+          const rowReason = pk?.reason ?? (postedReason || "");
           await ensureBookmarkParentsStrict(
             me.id, me.email, me.displayName, pickId,
-            pk ? { requestId: owning?.id ?? "", rank: pk.rank, name: pk.name, reason: pk.reason } : null,
+            pk || rowName
+              ? { requestId: owning?.id ?? "", rank: pk?.rank ?? 0, name: rowName, reason: rowReason }
+              : null,
             owning,
           );
-          await persistSavedPickRowStrict(me.id, pickId, at, pk?.placeId ?? null, {
-            distanceM: pk?.distanceM ?? null, travelTimeS: pk?.travelTimeS ?? null, travelMode: pk?.travelMode ?? null,
+          await persistSavedPickRowStrict(me.id, pickId, at, pk?.placeId ?? (postedPlaceId || null), {
+            distanceM: pk?.distanceM ?? (Number.isFinite(postedDistance) ? postedDistance : null),
+            travelTimeS: pk?.travelTimeS ?? null, travelMode: pk?.travelMode ?? null,
           });
         } else {
           /* Every row the place is bookmarked under, not just this card's. */

@@ -95,7 +95,11 @@ describe("PM 2026-12-24: a bookmarked curation always shows on the bookmark scre
   test("the save/unsave press writes the saved_picks row STRICTLY, awaited, retried", () => {
     assert.match(PERSIST, /export async function persistSavedPickRowStrict/);
     assert.match(PERSIST, /export async function deleteSavedPickRowStrict/);
-    assert.match(ACT, /if \(action === "save" \|\| action === "unsave"\) \{[\s\S]*?persistSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId, at(?:, pk\?\.placeId \?\? null)?(?:, \{\s*\n?\s*distanceM: pk\?\.distanceM \?\? null[^)]*)?\)/);
+    /* PM 2026-12-29: the placeId and distance now fall back to the ones
+       the card posted, for an EVENT whose pick exists only in a
+       pseudo-request built while a rail renders. The pick still wins when
+       this process has it. */
+    assert.match(ACT, /if \(action === "save" \|\| action === "unsave"\) \{[\s\S]*?persistSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId, at, pk\?\.placeId \?\? \(postedPlaceId \|\| null\)/);
     /* PM 2026-12-29: by PLACE now, not by the one pick id on the card. A
        place bookmarked from an earlier curation carries a different pick
        id, so deleting just this one left the older row in saved_picks and
