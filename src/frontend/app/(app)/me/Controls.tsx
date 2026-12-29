@@ -78,7 +78,12 @@ export function PublicSummaryToggle({ summary, visible, savedAt }: { summary: st
           {savedAt && (
             <span className="st-pill st-pill-green">Updated: {stamp(savedAt)}</span>
           )}
-          <span className={on ? "st-pill st-pill-green" : "st-pill st-pill-plain"}>
+          {/* PM 2026-12-29: Shown takes the same plain ground as Hidden.
+              Green here was competing with the "Updated:" pill beside it -
+              two green chips in one row, one of which is a state and the
+              other a timestamp. The word carries the state; the colour was
+              saying it twice and louder than the thing next to it. */}
+          <span className="st-pill st-pill-plain">
             {on ? "Shown" : "Hidden"}
           </span>
         </span>
