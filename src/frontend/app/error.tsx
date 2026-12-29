@@ -33,6 +33,34 @@ export default function ErrorBoundary({
      effect and triggers no render, so the timeout was NEVER set and the
      button still did nothing. The retry is state now, so arming it actually
      re-runs the effect. */
+  /* PM 2026-12-29: "When user typed in the AI chatbot - something went
+     wrong was displayed", and the card then sat there.
+
+     The copy says "this page is reloading itself so everything matches".
+     It was not. The reload lived only inside the button's onClick, so a
+     stale-action error promised an automatic recovery and then waited for
+     a tap - and the person has no reason to tap a button when the screen
+     has just told them it is handling it.
+
+     So it does what it says. Once only, behind the SAME key the button
+     uses, because a build that errors again after a reload would otherwise
+     loop; the button stays as the manual way out. The delay lets the
+     sentence be read rather than flashing past. Every storage touch is
+     guarded - this is the screen that must not be able to fail. */
+  useEffect(() => {
+    if (!staleAction) return;
+    let reloadedOnce = false;
+    try {
+      reloadedOnce = sessionStorage.getItem("ally-reloaded-for-action") === "1";
+    } catch { /* storage blocked: treat as not yet reloaded */ }
+    if (reloadedOnce) return;
+    const t = setTimeout(() => {
+      try { sessionStorage.setItem("ally-reloaded-for-action", "1"); } catch { /* ignore */ }
+      try { window.location.reload(); } catch { /* ignore */ }
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [staleAction]);
+
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     if (!retrying) return;
