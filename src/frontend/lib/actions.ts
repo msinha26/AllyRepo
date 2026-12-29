@@ -665,6 +665,12 @@ export async function feedbackAction(formData: FormData) {
   const reason = String(formData.get("reason") ?? "") || null;
   if (!pickId || !action) return;
 
+  /* PM 2026-12-29: read BEFORE recordFeedback, which clears the snapshots
+     this needs. A place bookmarked from an earlier curation carries a
+     different pick id, and deleting only today's left the older row in
+     saved_picks - the place stayed on the Bookmarks screen and came back
+     on the next hydration. */
+  const unsaveIds = action === "unsave" ? store.savedPickIdsForPlace(pickId) : [pickId];
   store.recordFeedback(pickId, action, reason);
   /* The mirror is fire-and-forget and a lambda can freeze the moment the
      response is sent, losing the queued writes - so a bookmark/like pressed
@@ -702,7 +708,8 @@ export async function feedbackAction(formData: FormData) {
             distanceM: pk?.distanceM ?? null, travelTimeS: pk?.travelTimeS ?? null, travelMode: pk?.travelMode ?? null,
           });
         } else {
-          await deleteSavedPickRowStrict(me.id, pickId);
+          /* Every row the place is bookmarked under, not just this card's. */
+          for (const id of unsaveIds) await deleteSavedPickRowStrict(me.id, id);
         }
         done = true;
       } catch (e) {

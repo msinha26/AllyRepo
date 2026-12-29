@@ -671,8 +671,14 @@ export async function hydrateUserContent(userId: string): Promise<void> {
      process must not be revived by the database row, so a pick whose newest
      in-memory press is "unsave" is kept out. */
   for (const row of savedRows) {
+    /* PM 2026-12-29: matched by PLACE as well as pick id. A place
+       bookmarked from an earlier curation has a different pick id, so an
+       unsave pressed on today's card did not match yesterday's row and the
+       bookmark came back on the next hydration. */
     const newest = d.feedback.find((f) =>
-      (f.action === "save" || f.action === "unsave") && f.pickId === row.pickId);
+      (f.action === "save" || f.action === "unsave")
+      && (f.pickId === row.pickId
+          || (row.placeId != null && f.placeId === row.placeId)));
     if (newest && newest.action === "unsave") continue;
     if (!d.savedPickIds.includes(row.pickId)) d.savedPickIds.push(row.pickId);
     if (!d.savedSnapshots.some((s2) => s2.pickId === row.pickId)) {
@@ -3000,6 +3006,16 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
   if (!applySearchSeq(me, seq)) return;
   forgetHeldOriginPoints();
   me.searchLandmark = t.length > 0 ? t : null;
+  /* PM 2026-12-29: an unplaceable landmark was reported as "the curation
+     item vanished", and keeping the previous area would have fixed the
+     SYMPTOM by answering a question nobody asked - curating an area while
+     the screen says Ally could not find the place the person named. That
+     trade was settled on 2026-12-20 and the reasoning still holds, so the
+     area is still cleared here. What the person actually saw was not
+     curation at all: with no area there is no rail, and the only cards
+     left were the bookmarks withSavedPicks appends - every row of that
+     screenshot reads "You bookmarked this". Un-bookmarking one removed
+     the only reason it was on screen. */
   me.searchOrigin = t.length > 0 ? "landmark" : null;
   me.searchAreaId = areaId;
   /* The NAME beside the id, so a dead id heals after a restart
@@ -3880,6 +3896,30 @@ function mirrorFeedbackRow(
   });
 }
 
+/** PM 2026-12-29: every pick id this place is bookmarked under.
+ *
+ *  A place bookmarked from an EARLIER curation carries a different pick id
+ *  from the card in front of the person now - the list is rebuilt and the
+ *  ids are renumbered. Un-bookmarking deleted saved_picks by the pick id on
+ *  screen, so the older row survived and the place was still on the
+ *  Bookmarks screen. A bookmark is on the PLACE; the pick id is only
+ *  whichever card happened to carry it.
+ *
+ *  Called BEFORE recordFeedback, which clears the snapshots this reads. */
+export function savedPickIdsForPlace(pickId: string): string[] {
+  const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
+  const placeId = pk?.placeId
+    ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+    ?? null;
+  if (!placeId) return [pickId];
+  const ids = new Set<string>([pickId]);
+  for (const s2 of db().savedSnapshots) if (s2.placeId === placeId) ids.add(s2.pickId);
+  for (const f of db().feedback) {
+    if (f.placeId === placeId && (f.action === "save" || f.action === "unsave")) ids.add(f.pickId);
+  }
+  return [...ids];
+}
+
 export function recordFeedback(pickId: string, action: string, reason: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   /* TOGGLE-OFF (PM 2026-12-16): pressing an already-pressed thumb clears
@@ -3945,11 +3985,23 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   /* The bookmark is a toggle, so it can be taken back - from the curation
      card OR the bookmarks screen; both remove the same snapshot. */
   if (action === "unsave") {
-    db().savedPickIds = db().savedPickIds.filter((x) => x !== pickId);
     if (pk) pk.saved = false;
     /* PM 2026-12-17: un-bookmarking from the curation list after a rebuild
        (old pick id) must still find the PLACE - via the snapshot ledger. */
     const placeId = pk?.placeId ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId ?? null;
+    /* PM 2026-12-29: and EVERY pick id the place is bookmarked under, not
+       just the card in front of the person. Vishal Boot House had been
+       bookmarked from an earlier curation, so its saved row carried a
+       different pick id; removing only this one left the place on the
+       Bookmarks screen, and hydration brought it back. */
+    const ids = new Set<string>([pickId]);
+    if (placeId) {
+      for (const s2 of db().savedSnapshots) if (s2.placeId === placeId) ids.add(s2.pickId);
+      for (const f of db().feedback) {
+        if (f.placeId === placeId && (f.action === "save" || f.action === "unsave")) ids.add(f.pickId);
+      }
+    }
+    db().savedPickIds = db().savedPickIds.filter((x) => !ids.has(x));
     if (placeId) db().savedSnapshots = db().savedSnapshots.filter((s2) => s2.placeId !== placeId);
   }
 

@@ -96,7 +96,11 @@ describe("PM 2026-12-24: a bookmarked curation always shows on the bookmark scre
     assert.match(PERSIST, /export async function persistSavedPickRowStrict/);
     assert.match(PERSIST, /export async function deleteSavedPickRowStrict/);
     assert.match(ACT, /if \(action === "save" \|\| action === "unsave"\) \{[\s\S]*?persistSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId, at(?:, pk\?\.placeId \?\? null)?(?:, \{\s*\n?\s*distanceM: pk\?\.distanceM \?\? null[^)]*)?\)/);
-    assert.match(ACT, /deleteSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId\)/);
+    /* PM 2026-12-29: by PLACE now, not by the one pick id on the card. A
+       place bookmarked from an earlier curation carries a different pick
+       id, so deleting just this one left the older row in saved_picks and
+       the place stayed on the Bookmarks screen. */
+    assert.match(ACT, /for \(const id of unsaveIds\) await deleteSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), id\);/);
     assert.match(ACT, /for \(let attempt = 0; attempt < 3 && !done; attempt\+\+\)/);
   });
 });

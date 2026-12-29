@@ -55,7 +55,10 @@ describe("unbookmark from the bookmarks screen (PM items 5-6)", () => {
     assert.match(list, /name="pickId" value=\{item\.pickId\}/, "with the pick id");
   });
   test("unsave removes the pick from savedPickIds and clears pk.saved in-store", () => {
-    assert.match(store, /db\(\)\.savedPickIds = db\(\)\.savedPickIds\.filter\(\(x\) => x !== pickId\)/);
+    /* PM 2026-12-29: every pick id the PLACE is bookmarked under, not just
+       the card pressed - a rebuilt list renumbers the ids, so the older
+       bookmark survived and came back on the next hydration. */
+    assert.match(store, /db\(\)\.savedPickIds = db\(\)\.savedPickIds\.filter\(\(x\) => !ids\.has\(x\)\)/);
     assert.match(store, /if \(action === "unsave"\) \{[\s\S]*?pk\.saved = false;/);
   });
   test("unsave is persisted to the database (saved_picks row deleted)", () => {
