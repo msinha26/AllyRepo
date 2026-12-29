@@ -805,8 +805,13 @@ export default async function HomePage({
       <div className="hm-dock">
         <HomeChatbot
           city={cityName}
-          /* PM 2026-12-28: the notice names the settle-in STATE. */
-          scope={cityById(currentUser().cityId ?? "")?.state ?? cityName}
+          /* PM 2026-12-29: the notice names the settle-in CITY, not the
+             state it sits in. The chat answers city questions and refuses
+             the rest with "I can respond to questions pertaining to {city}
+             only" - naming the state here promised a wider scope than the
+             gate allows, so someone could be invited to ask about Gujarat
+             and then refused for asking about Gujarat. */
+          scope={cityName}
           open={chatbotSession().open}
           messages={chatbotSession().messages}
         />
