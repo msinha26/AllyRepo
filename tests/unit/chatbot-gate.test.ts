@@ -145,8 +145,8 @@ describe("the tab's new name is used everywhere it is named", () => {
 describe("PM 2026-12-27: the Chat AI shares WHY something was suggested - personalised always first", () => {
   test("the answer prompt is v9 with the whySuggested field and the priority order", () => {
     const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-    assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v15\.md"/);
-    const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v15.md"), "utf8");
+    assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v16\.md"/);
+    const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v16.md"), "utf8");
     assert.match(P9, /whySuggested: array of strings/);
     const iPers = P9.indexOf("matches THEIR profile");
     const iLiked = P9.indexOf("others in their area liked it");
@@ -196,8 +196,8 @@ test("PM 2026-12-29: the FIRST exchange is greeted by name IN CODE; the model ne
   assert.doesNotMatch(code, /First name: \$\{me\.displayName\.split/,
     "the model is no longer handed the material it got wrong");
   const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v15\.md"/);
-  const P13 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v15.md"), "utf8");
+  assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v16\.md"/);
+  const P13 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v16.md"), "utf8");
   assert.match(P13, /NEVER ADDRESS THE PERSON BY NAME, and never open with a salutation\./);
 });
 
@@ -213,7 +213,7 @@ test("PM 2026-12-27: the chatbot answer is built WITH the asker's profile - name
   assert.match(ctx, /Profession: /);
   assert.match(ctx, /summaryPrivate/);
   assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{/);
-  const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v15.md"), "utf8");
+  const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v16.md"), "utf8");
   assert.match(P9, /READ THE ASKER PROFILE FIRST/);
   /* PM 2026-12-29: "address the person by name when natural" is gone -
      it contradicted the no-salutation rule in the same instruction, and

@@ -22,13 +22,13 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 const P = readFileSync(
-  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v15.md", import.meta.url), "utf8");
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v16.md", import.meta.url), "utf8");
 const COMPOSE = readFileSync(
   new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
 
 describe("CHECK PLACES is in the live prompt", () => {
-  test("v15 is live", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v15\.md"/);
+  test("v16 is live", () => {
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v16\.md"/);
   });
 
   test("a source must put the place in the settle-in city", () => {

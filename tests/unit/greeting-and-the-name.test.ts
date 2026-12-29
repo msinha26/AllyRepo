@@ -23,7 +23,7 @@ const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.met
 const CHAT = readFileSync(
   new URL("../../src/frontend/components/HomeChatbot.tsx", import.meta.url), "utf8");
 const P = readFileSync(
-  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v15.md", import.meta.url), "utf8");
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v16.md", import.meta.url), "utf8");
 const COMPOSE = readFileSync(
   new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
 
@@ -80,7 +80,7 @@ describe("the name is written by code, never by the model", () => {
   });
 
   test("the prompt forbids a salutation outright", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v15\.md"/);
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v16\.md"/);
     assert.match(P, /NEVER ADDRESS THE PERSON BY NAME, and never open with a salutation\./);
     assert.doesNotMatch(P, /OPEN the answer with a greeting that uses the person's/);
   });

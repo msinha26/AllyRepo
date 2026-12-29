@@ -82,8 +82,8 @@ describe("the refusal sentence reads as English", () => {
   test("the live prompts carry the fixed sentence, as new versions", () => {
     const COMPOSE = readFileSync(
       new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v15\.md"/);
-    for (const f of ["chatbot-city-answer.v15.md", "_guardrails.md",
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v16\.md"/);
+    for (const f of ["chatbot-city-answer.v16.md", "_guardrails.md",
                      "company-need.v6.md", "local-need.v3.md"]) {
       const P = readFileSync(new URL(`../../src/frontend/lib/prompts/${f}`, import.meta.url), "utf8");
       assert.doesNotMatch(P, /questions pertains to/, `${f} still carries the old line`);
