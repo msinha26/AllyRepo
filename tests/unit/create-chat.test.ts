@@ -376,7 +376,11 @@ describe("PM 2026-12-24: the Ask button is unmistakably enabled", () => {
   test("the button gates on the typed/spoken question alone, nothing else", () => {
     assert.match(FORM, /const canAsk = question\.trim\(\)\.length > 0;/);
     assert.match(FORM, /<button type="submit" className="fc-ask" disabled=\{!canAsk\}>/);
-    assert.match(FORM, /onChange=\{\(e\) => setQuestion\(e\.target\.value\)\}/);
-    assert.match(FORM, /onTranscript=\{\(t\) => setQuestion/);
+    /* PM 2026-12-29: both still set the question, and both now announce
+       the change so the previous attempt's refusal can leave the screen.
+       What this test guards - that the button gates on the question and
+       nothing else - is unchanged. */
+    assert.match(FORM, /onChange=\{\(e\) => \{ setQuestion\(e\.target\.value\); announceInput\(\); \}\}/);
+    assert.match(FORM, /onTranscript=\{\(t\) => \{ setQuestion/);
   });
 });

@@ -11,6 +11,7 @@ import { chatDraft, chatDraftFor, currentUser, requestById, searchAreaId } from 
 import { confirmChatAction } from "@/lib/actions";
 import * as areas from "@/lib/areas";
 import { CreateChatForm } from "./CreateChatForm";
+import { ClearOnInput } from "./ClearOnInput";
 
 export const dynamic = "force-dynamic";
 
@@ -119,54 +120,61 @@ export default async function NewChatPage({
           title, the lead under it, and the whole form on one white card.
           Nothing it posts changed. */}
       <Link href="/chats" className="fc-back">← Queries</Link>
-      {error === "dating" && (
-        <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
-          Ally is <strong>not a dating platform</strong> - for finding a dating partner, please use a
-          dating app. Find Company here is only for occasional company: errands, a gym partner, a
-          foodie, someone to talk a topic through with. Repeated dating requests will get you
-          barred from the platform.
-        </div>
-      )}
-      {/* PM 2026-12-20: an inappropriate question is told it is
-          inappropriate. Its own banner, deliberately NOT the not-company
-          one: that says "Ally can answer it in the Home chat", which for a
-          violent, criminal or abusive ask is an invitation to ask it again
-          somewhere else. The wording is the shared guardrails' refusal
-          shape, passed through from whichever layer refused - the fixed
-          rules offline, or the AI gate. Nothing is explained, nothing is
-          lectured, and the question is not repeated back. */}
-      {/* PM 2026-12-26: gibberish gets the re-type message, not the
-          "doesn't require company" one - same card style as the others. */}
-      {error === "garbage" && (
-        <div role="alert" className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
-          {why && why.trim()
-            ? why.slice(0, 200)
-            : "Sorry, I could not understand what you typed. Please re-type your question again."}
-        </div>
-      )}
-      {error === "inappropriate" && (
-        <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
-          {why && why.trim()
-            ? why.slice(0, 200)
-            /* PM 2026-12-29: one definition of the sentence, in
-               lib/chatbot.ts - this copy had drifted and was not a
-               sentence at all. */
-            : inappropriateMessage("this")}
-        </div>
-      )}
-      {error === "notcompany" && (
-        <div className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
-          This question doesn&apos;t require company - Ally can answer it in the Home chat.
-          Please revise your question to something you need company for - an errand, a gym
-          partner, someone to talk a topic through with.
-        </div>
-      )}
-      {error === "barred" && (
-        <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
-          <strong>You are barred from posting.</strong> Repeated dating-related requests are not
-          allowed on Ally - use a dating platform for that.
-        </div>
-      )}
+      {/* PM 2026-12-29: a refusal is about the text that WAS sent. The
+          moment the person types or speaks a new one it is answering a
+          question that no longer exists, so it takes itself off the
+          screen. The notices stay server-rendered from ?error= - only
+          their lifetime becomes a client concern. */}
+      <ClearOnInput>
+        {error === "dating" && (
+          <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+            Ally is <strong>not a dating platform</strong> - for finding a dating partner, please use a
+            dating app. Find Company here is only for occasional company: errands, a gym partner, a
+            foodie, someone to talk a topic through with. Repeated dating requests will get you
+            barred from the platform.
+          </div>
+        )}
+        {/* PM 2026-12-20: an inappropriate question is told it is
+            inappropriate. Its own banner, deliberately NOT the not-company
+            one: that says "Ally can answer it in the Home chat", which for a
+            violent, criminal or abusive ask is an invitation to ask it again
+            somewhere else. The wording is the shared guardrails' refusal
+            shape, passed through from whichever layer refused - the fixed
+            rules offline, or the AI gate. Nothing is explained, nothing is
+            lectured, and the question is not repeated back. */}
+        {/* PM 2026-12-26: gibberish gets the re-type message, not the
+            "doesn't require company" one - same card style as the others. */}
+        {error === "garbage" && (
+          <div role="alert" className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
+            {why && why.trim()
+              ? why.slice(0, 200)
+              : "Sorry, I could not understand what you typed. Please re-type your question again."}
+          </div>
+        )}
+        {error === "inappropriate" && (
+          <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+            {why && why.trim()
+              ? why.slice(0, 200)
+              /* PM 2026-12-29: one definition of the sentence, in
+                 lib/chatbot.ts - this copy had drifted and was not a
+                 sentence at all. */
+              : inappropriateMessage("this")}
+          </div>
+        )}
+        {error === "notcompany" && (
+          <div className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
+            This question doesn&apos;t require company - Ally can answer it in the Home chat.
+            Please revise your question to something you need company for - an errand, a gym
+            partner, someone to talk a topic through with.
+          </div>
+        )}
+        {error === "barred" && (
+          <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+            <strong>You are barred from posting.</strong> Repeated dating-related requests are not
+            allowed on Ally - use a dating platform for that.
+          </div>
+        )}
+      </ClearOnInput>
       <header style={{ marginBottom: 24 }}>
         <h1 className="fc-title">Find company</h1>
         <p className="fc-lead">

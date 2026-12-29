@@ -6,6 +6,16 @@
    filters, not a gate. The question locks once asked. */
 
 import { useState } from "react";
+import { COMPANY_INPUT_EVENT } from "./ClearOnInput";
+
+/* PM 2026-12-29: say that the box has changed, so the refusal banner from
+   the LAST attempt can take itself off the screen. Announced rather than
+   left to be noticed: the box is React state and the mic writes to that
+   state directly, so a transcript fires no DOM input event - a listener
+   watching the DOM would have cleared on typing and not on speech. */
+function announceInput(): void {
+  try { window.dispatchEvent(new Event(COMPANY_INPUT_EVENT)); } catch { /* SSR */ }
+}
 import { createChatAction } from "@/lib/actions";
 import { MicButton } from "@/components/MicButton";
 
@@ -66,7 +76,7 @@ export function CreateChatForm({
           placeholder="e.g. Anyone up for grocery shopping this Saturday? Or someone preparing for UPSC to brainstorm with?"
           required
           value={question}
-          onChange={(e) => setQuestion(e.target.value)}
+          onChange={(e) => { setQuestion(e.target.value); announceInput(); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && canAsk) {
               e.preventDefault();
@@ -76,7 +86,7 @@ export function CreateChatForm({
         />
         {/* The mic sits BELOW the textbox, never at its side: the transcript
             lands in the same box and can be edited before asking. */}
-        <div className="fc-mic"><MicButton onTranscript={(t) => setQuestion((q) => (q ? `${q} ${t}` : t))} /></div>
+        <div className="fc-mic"><MicButton onTranscript={(t) => { setQuestion((q) => (q ? `${q} ${t}` : t)); announceInput(); }} /></div>
       </label>
 
       <div className="fc-group">
