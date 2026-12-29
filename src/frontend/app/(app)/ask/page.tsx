@@ -13,6 +13,10 @@ import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
 import { AreaMultiSelect } from "@/components/AreaMultiSelect";
 
+/* PM 2026-12-29: "Update budget to 25000 by default." Rupees, not paise -
+   the box is in rupees and the conversion to _minor happens on the way in. */
+const BUDGET_DEFAULT_RUPEES = 25000;
+
 export default async function AskEntryPage({
   searchParams,
 }: {
@@ -144,7 +148,7 @@ export default async function AskEntryPage({
             rendered as "500000" in the box. Nobody budgets in paise. The
             box is rupees now and the conversion happens on the way in. */}
         {(mode === undefined || mode === "housing") && (
-          <label className="field">
+          <label className="field" style={{ position: "relative" }}>
             Budget for this one
             <input
               name="budgetRupees"
@@ -166,12 +170,18 @@ export default async function AskEntryPage({
                  characters, the default step of 1 refuses decimals,
                  min={0} refuses negatives, and every whole rupee figure,
                  89990 included, is simply valid. */
-              defaultValue={p.budgetDefaultMinor !== null ? Math.round(p.budgetDefaultMinor / 100) : ""}
+              /* PM 2026-12-29: 25,000 by default. The stored per-profile
+                 figure is no longer pre-filled here - it was showing "8",
+                 which is not a housing budget, and the line that explained
+                 where that number came from has gone with it. */
+              defaultValue={BUDGET_DEFAULT_RUPEES}
+              style={{ paddingLeft: 26 }}
             />
-            <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-              In rupees. Your usual is ₹{((p.budgetDefaultMinor ?? 0) / 100).toLocaleString("en-IN")}.
-              A change here applies to this request only.
-            </span>
+            {/* The rupee sign is NOT in the value - it is drawn over the
+                box, so there is nothing for a person to select or delete
+                and nothing for the number input to reject. type="number"
+                keeps doing the validating (PM 2026-12-08). */}
+            <span aria-hidden="true" className="rupee-affix">₹</span>
           </label>
         )}
 
@@ -205,10 +215,15 @@ export default async function AskEntryPage({
         <button type="submit" className="btn">Ask</button>
       </form>
 
+      {/* PM 2026-12-29: the old line described something that does not
+          happen on this screen - Ally answering from maps data and naming
+          a source. Nothing here is answered by Ally. The question goes to
+          the locals of the chosen area and their replies come back in
+          Queries, so the subtext says that, and names the area so the
+          person knows who is about to be asked. */}
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-        Ally answers from maps data and checked city content, and names its source every time. When a
-        question needs local judgement, such as whether somewhere is safe, it doesn&apos;t answer at
-        all: it offers you people who live there.
+        Once you ask, locals of {mapArea?.name ?? "this area"} are notified. When they reply,
+        you&apos;ll find their answers in the Queries tab.
       </p>
     </div>
   );

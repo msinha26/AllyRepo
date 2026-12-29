@@ -1734,6 +1734,21 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .thumb-btn:focus { outline: none; }
 .thumb-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+/* PM 2026-12-29: the rupee sign on the budget box. Drawn OVER the input,
+   never in its value - a person cannot select or delete it, and the
+   number input never has to accept a non-numeric character. The input
+   carries matching left padding so the digits start clear of it. */
+.rupee-affix {
+  position: absolute;
+  left: 10px;
+  bottom: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
 /* ===========================================================================
    S15 - Settings, the .st- scope (PM 2026-12-21).
 

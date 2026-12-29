@@ -29,12 +29,17 @@ const ASK = readFileSync(
    label and the help line under it, with the code comments stripped so a
    rule pinned in prose ("step={100} is gone") is never mistaken for the
    attribute itself. */
-const BLOCK = /Budget for this one[\s\S]*?name="budgetRupees"[\s\S]*?defaultValue=\{[^}]*\}\s*\/>/.exec(ASK)?.[0] ?? "";
+/* 2026-12-29: ends at the tag's own close, not at defaultValue - a
+   `style` attribute was added after it for the rupee sign and the old
+   pattern then matched nothing at all, which quietly emptied every
+   assertion below rather than failing one. */
+const BLOCK = /Budget for this one[\s\S]*?name="budgetRupees"[\s\S]*?\/>/.exec(ASK)?.[0] ?? "";
 const BUDGET = BLOCK.replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("the budget box refuses only what it must (PM 2026-12-08)", () => {
   test("there is no step constraint: 89990 is a valid budget, not a near-miss", () => {
     assert.ok(BUDGET.length > 0, "the budget input is still on the ask screen");
+    assert.match(BUDGET, /name="budgetRupees"/, "and the slice really found it");
     assert.ok(!/step=/.test(BUDGET),
       "step={100} is what made the browser call 89990 invalid with 'nearest valid values'");
   });
