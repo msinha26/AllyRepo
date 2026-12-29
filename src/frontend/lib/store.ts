@@ -2405,6 +2405,12 @@ async function buildPicksAsync(
        the space (constitution 1). */
     const whyAsked = rules.whyRecommended({
       matched, interestTags: interestTags(), householdTags: householdTags(),
+      /* PM 2026-12-29: `result.categories` holds Google's OWN types for this
+         place (places.ts maps r.types straight into it - the name is older
+         than the field). Handing them over lets the reason name what this
+         shop actually is: "somewhere to buy shoes" for a shoe shop, rather
+         than the phrase its whole category shares. */
+      googleTypes: k.result.categories,
     }) ?? usefulFor(matched, k.result.reviewSummary);
     return { ...k, fit: fit.score, because: fit.because, against: fit.against, whyAsked, matched };
   });

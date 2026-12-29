@@ -242,6 +242,34 @@ const WHY_INTEREST: Record<string, string> = {
   cooking: "you cook",
 };
 
+/** PM 2026-12-29: the reason, written for the SPECIFIC kind of place.
+ *
+ *  A category's phrase has to be true of every type in the category, so it
+ *  can only say what the group has in common - "clothes and shoes" for a
+ *  group holding clothing_store and shoe_store. When the fetched place says
+ *  which of them it actually is, Ally can say the true, narrower thing.
+ *
+ *  Keyed on Google's own place types, which ARE the fetched fact (field
+ *  mask `places.types`), so this stays a rule in code reading fetched data -
+ *  nothing here is inferred about a shop nobody looked up (constitution 1
+ *  and 6). A type with no entry simply falls through to its category. */
+const WHY_BY_TYPE: Record<string, string> = {
+  shoe_store: "somewhere to buy shoes",
+  clothing_store: "somewhere to buy clothes",
+  /* `clinic` holds both: a lab is for tests, a doctor is for being seen. */
+  medical_lab: "somewhere to get tests done",
+  doctor: "somewhere to be seen when you're unwell",
+  /* `salon` holds both. */
+  hair_salon: "somewhere for a haircut",
+  beauty_salon: "somewhere for grooming and self-care",
+  /* `bank` holds both, and an ATM is not a branch. */
+  atm: "cash you can reach",
+  bank: "a bank you can get to",
+  /* `store` holds three kinds of very different size. */
+  convenience_store: "the small things, close by",
+  department_store: "the ordinary things a new home needs",
+};
+
 const WHY_HOUSEHOLD: Record<string, string> = {
   pet: "you moved with a pet",
   older_adults: "you moved with older family",
@@ -289,6 +317,9 @@ export function whyRecommended(input: {
   matched: readonly string[];
   interestTags: readonly string[];
   householdTags: readonly string[];
+  /** Google's own types for THIS place, as fetched. Optional: a caller
+   *  without them gets the category-level phrase, exactly as before. */
+  googleTypes?: readonly string[];
 }): string | null {
   const matched = new Set(input.matched);
   const from = (tags: readonly string[], table: Record<string, string[]>, why: Record<string, string>) =>
@@ -300,6 +331,12 @@ export function whyRecommended(input: {
   const house = input.householdTags.find((t) =>
     [...(HOUSEHOLD_ESSENTIALS[t] ?? []), ...(HOUSEHOLD_EXPLORE[t] ?? [])].some((c) => matched.has(c)));
   if (house) return WHY_HOUSEHOLD[house] ?? null;
+
+  /* What the person SAID still leads (interest, then household). Below
+     that the place speaks for itself, and the most specific true thing
+     wins: the exact fetched type before the category it was filed under. */
+  const byType = (input.googleTypes ?? []).find((t) => WHY_BY_TYPE[t] !== undefined);
+  if (byType) return WHY_BY_TYPE[byType] ?? null;
 
   const essential = ESSENTIAL_CATEGORIES.find((c) => matched.has(c));
   if (essential) return WHY_ESSENTIAL[essential] ?? null;
