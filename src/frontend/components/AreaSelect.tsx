@@ -593,8 +593,15 @@ export function AreaSelect({
         </span>
       ) : landmark && !landmarkPlaced ? (
         <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
-          Ally couldn&apos;t find {landmark} on the map, so there&apos;s nothing to curate
-          around it yet. Pick an area above, or try a nearby landmark.
+          {/* PM 2026-12-29: "this message is incorrect". It was. Flo Art
+              Gallery is on Google Maps with an address and 147 reviews -
+              what failed was Ally's lookup, not the place's existence,
+              and saying "couldn't find it on the map" blames the world
+              for Ally's miss. The lookup itself is the real fix (Places
+              Text Search for typed landmarks); this says only what is
+              true even when it still misses. */}
+          Ally couldn&apos;t work out where {landmark} is, so there&apos;s nothing to
+          curate around it yet. Pick an area above, or try a nearby landmark.
         </span>
       ) : landmark ? (
         <span className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>

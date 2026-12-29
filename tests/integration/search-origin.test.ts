@@ -164,7 +164,14 @@ describe("an unplaceable landmark is said so, not silently answered elsewhere", 
     const src = readFileSync(
       join(import.meta.dirname, "..", "..", "src/frontend/components/AreaSelect.tsx"), "utf8");
     assert.match(src, /landmarkPlaced/);
-    assert.match(src, /couldn&apos;t find \{landmark\} on the map/);
+    /* PM 2026-12-29: the sentence said Ally "couldn't find {landmark} on
+       the map". Flo Art Gallery is on Google Maps with an address and 147
+       reviews - what failed was Ally's lookup, not the place's existence.
+       The distinction this test guards, "nothing fits here" versus "we
+       could not place that", is what matters and is unchanged. */
+    assert.match(src, /couldn&apos;t work out where \{landmark\} is/);
+    assert.doesNotMatch(src, /couldn&apos;t find \{landmark\} on the map/,
+      "Ally does not get to say a real place is not on the map");
   });
 });
 

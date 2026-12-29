@@ -41,9 +41,15 @@ describe("the panel is this tab's own", () => {
   });
 
   test("and that hardcoded false is really there - this is not a theory", () => {
-    const i = STORE.indexOf("id: `cs-${userId}-hydrated`");
-    assert.ok(i !== -1);
-    assert.match(STORE.slice(i, i + 80), /open: false/);
+    /* 2026-12-29: the rebuilt session now carries its REAL id when the
+       persisted rows agree on one, so this looks for the rebuild by its
+       guard rather than by the fallback id. `open: false` is the point:
+       no instance can know whether this tab has the panel expanded. */
+    const i = STORE.indexOf("if (live.length > 0 && !(d.chatbot[userId]?.messages.length)) {");
+    assert.ok(i !== -1, "the rebuild branch is still there");
+    assert.match(STORE.slice(i, i + 400), /open: false/);
+    assert.match(STORE.slice(i, i + 400), /cs-\$\{userId\}-hydrated/,
+      "and the fallback id when the rows name no single session");
   });
 
   test("nothing persists the open flag, so no instance can know it", () => {

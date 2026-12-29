@@ -1101,9 +1101,28 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       });
     }
   }
-  if (live.length > 0 && !(d.chatbot[userId]?.messages.length) && !d.chatbot[userId]?.ended) {
+  /* PM 2026-12-29: "user types Hey, the chatbot replies, and then both the
+     question and the response vanish."
+
+     `&& !d.chatbot[userId]?.ended` used to be here, and it is why. An
+     instance that served a Dismiss keeps ended=true for the life of the
+     process. The next question runs on whichever instance takes the POST -
+     it starts a fresh session there and stores the exchange - but the
+     re-render can land on the instance that still remembers the dismissal,
+     and this guard then refused to load the new messages from the database.
+     The pane rendered empty and the exchange looked lost. It never was: it
+     was in chatbot_messages the whole time.
+
+     The flag is redundant here now. `live` already excludes everything at
+     or before the dismissal, so a dismissed conversation cannot come back
+     through this branch whatever `ended` says - and messages AFTER the
+     dismissal belong to a session the person started since, which is
+     exactly what must be shown. The rebuilt session carries its real id
+     when the rows agree on one, so votes and My Queries line up with it. */
+  if (live.length > 0 && !(d.chatbot[userId]?.messages.length)) {
+    const ids = new Set(live.map((m) => m.sessionId).filter((x): x is string => !!x));
     d.chatbot[userId] = {
-      id: `cs-${userId}-hydrated`,
+      id: ids.size === 1 ? [...ids][0]! : `cs-${userId}-hydrated`,
       open: false,
       messages: live.map((m) => ({ id: m.id, role: m.role, text: m.text, sources: m.sources ?? undefined, requestId: m.requestId, at: m.at, whySuggested: m.whySuggested ?? undefined })),
     };
