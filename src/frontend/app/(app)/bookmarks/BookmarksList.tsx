@@ -10,7 +10,7 @@ import Link from "next/link";
 import { feedbackAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 import { SourceLink } from "@/components/Trust";
-import { formatDistance, formatTravel, type TravelMode } from "@/lib/format";
+import { formatDistance, formatTravel, type TravelMode, placeTypeLabels } from "@/lib/format";
 import { BookmarkNote } from "./BookmarkNote";
 import { SavingNote } from "@/components/SavingNote";
 import type { Source } from "@/lib/types";
@@ -87,7 +87,13 @@ function BookmarkCard({ item }: { item: BookmarkItem }) {
           {/* The card's own line: why this place, straight from the
               curation card's reason. */}
           <span className="meta" style={{ display: "block", fontSize: 12.5 }}>
-            {item.categories.length > 0 && <>{item.categories.slice(0, 2).join(" · ")} · </>}
+            {/* PM 2026-12-29: Google's raw type keys were printed here -
+                "shoe_store · point_of_interest". placeTypeLabels drops the
+                structural types, drops a parent beside its own child, and
+                names what is left. */}
+            {placeTypeLabels(item.categories).length > 0 && (
+              <>{placeTypeLabels(item.categories).join(" · ")} · </>
+            )}
             {pick.reason}
           </span>
           {pick.whyItFits.length > 0 && (

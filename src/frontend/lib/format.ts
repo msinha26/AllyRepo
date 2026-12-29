@@ -93,6 +93,65 @@ const USEFUL_FOR: Array<[RegExp, string]> = [
   [/worship|temple|mosque|church/, "A quiet place to pray"],
 ];
 
+/* ------------------------------------------------ place type labels --- */
+
+/* PM 2026-12-29: the bookmarks screen printed Google's raw type strings -
+   "shoe_store · point_of_interest", "indian_restaurant · restaurant". Those
+   are machine keys. Nobody says "point underscore of underscore interest".
+
+   Three things happen here, in order:
+     1. Google's structural types are dropped. They are true of almost every
+        result and say nothing about the place.
+     2. A generic type is dropped when a more specific one is present. The
+        test is structural, not a list: "store" is a suffix of "shoe_store",
+        "restaurant" of "indian_restaurant", so the parent is redundant.
+     3. What is left is named. A short table covers the ones whose plain
+        reading is wrong or ugly; everything else just loses its
+        underscores and gains a capital. No type is invented and none is
+        renamed into something it is not - a shoe shop is a shoe shop. */
+const TYPE_NOISE = new Set([
+  "point_of_interest", "establishment", "premise", "subpremise",
+  "geocode", "political", "food", "health", "finance", "general_contractor",
+]);
+
+const TYPE_LABEL: Record<string, string> = {
+  atm: "ATM",
+  shoe_store: "Shoe shop",
+  clothing_store: "Clothes shop",
+  grocery_store: "Grocery shop",
+  convenience_store: "Corner shop",
+  medical_lab: "Testing lab",
+  doctor: "Doctor",
+  primary_school: "Primary school",
+  secondary_school: "Secondary school",
+  university: "University",
+  meal_takeaway: "Takeaway",
+  transit_station: "Transport stop",
+  veterinary_care: "Vet",
+  book_store: "Bookshop",
+  shopping_mall: "Mall",
+};
+
+function humaniseType(t: string): string {
+  const words = t.replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Google place types, as something a person would actually read.
+ *  Returns at most `max` labels, most specific first, de-duplicated. */
+export function placeTypeLabels(types: readonly string[], max = 2): string[] {
+  const kept = types.filter((t) => t && !TYPE_NOISE.has(t));
+  /* A parent type adds nothing beside its own child. */
+  const specific = kept.filter((t) => !kept.some((o) => o !== t && o.endsWith(`_${t}`)));
+  const out: string[] = [];
+  for (const t of specific) {
+    const label = TYPE_LABEL[t] ?? humaniseType(t);
+    if (!out.includes(label)) out.push(label);
+    if (out.length === max) break;
+  }
+  return out;
+}
+
 export function usefulFor(categories: string[], reviewSummary?: string | null): string {
   const lower = categories.map((c) => c.toLowerCase());
   for (const [pattern, line] of TRANSPORT) {

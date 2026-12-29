@@ -132,6 +132,8 @@ describe("PM 2026-12-23: a bookmark shows the place's own name, never a raw id",
   });
 
   test("the card renders the category line with the reason, like the curation card", () => {
-    assert.match(LIST, /item\.categories\.slice\(0, 2\)\.join\(" · "\)/);
+    /* PM 2026-12-29: still the category line, but as words. It printed
+       Google's raw keys - "shoe_store · point_of_interest". */
+    assert.match(LIST, /placeTypeLabels\(item\.categories\)\.join\(" · "\)/);
   });
 });
