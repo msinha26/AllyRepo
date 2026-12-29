@@ -6,7 +6,7 @@
    Text only: no images or multimedia. Every exchange is also a question in
    the Chats tab. */
 
-import { useEffect, useOptimistic, useRef } from "react";
+import { useEffect, useOptimistic, useRef, useState } from "react";
 import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
 import { asksNothing, chatNotice, COULD_NOT_UNDERSTAND, tidyAnswerText } from "@/lib/chatbot";
 
@@ -192,6 +192,31 @@ export function HomeChatbot({
      the echoed question, and - when the question answers itself - the
      refusal echoed beside it. */
   const echoing = shown.length > messages.length;
+  /* PM 2026-12-29, two reports that turned out to be one thing.
+     "After clicking Dismiss the chat window collapses after a few seconds
+     AND not immediately", and "when user types and hits enter, the chat
+     pane opens for a sec and auto collapses".
+
+     WHETHER THE PANEL IS EXPANDED IS A PROPERTY OF THIS TAB, not of the
+     account. It was being read from the server, and the server cannot
+     answer it:
+
+       - `open` lives only in process memory. hydrateUserContent rebuilds
+         the session with `open: false` hardcoded, so any render served by
+         an instance that did not handle the ask collapses the panel -
+         chatbotAsk sets open=true on ITS instance, the revalidated render
+         lands on another, and the pane shuts a second after it opened.
+       - And a shut has to wait for chatbotToggleAction, which awaits
+         mirrorIdle(8_000) before answering. The write is worth waiting
+         for; the panel is not.
+
+     So the server value seeds this and nothing more. Opening and closing
+     are local gestures, immediate, and they are not overruled afterwards
+     by whichever lambda happens to render next. Two tabs disagreeing about
+     an expanded panel is correct - it is their own view. What the server
+     still owns is the SESSION: the dismissal boundary, which messages
+     belong to it, and what My Queries shows. */
+  const [paneOpen, setPaneOpen] = useState(open);
   const thinking = echoing && shown[shown.length - 1]?.role === "user";
   /* A new question must be in view, not below the fold of a 320px box. */
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -226,6 +251,9 @@ export function HomeChatbot({
         /* Emptied the moment it is sent - the question is in the chat
            above by now, and retyping over it is nobody's intention. */
         formRef.current?.reset();
+        /* Asking opens it, and keeps it open when the answer lands - the
+           server's own `open` cannot be relied on to say so. */
+        setPaneOpen(true);
         echoQuestion(asked);
         await chatbotAskAction(formData);
       }}
@@ -295,14 +323,20 @@ export function HomeChatbot({
      Enter, and both lines appeared together when the server came back and
      opened the pane. The gate is `echoing` now - anything the person has
      just done opens the pane, whether or not an answer is still owed. */
-  if (!open && !echoing) return capsule;
+  if (!paneOpen && !echoing) return capsule;
 
   return (
     <>
     <div className="hm-reply">
       <div className="hm-reply-head">
         <strong style={{ color: "var(--ink)" }}>Ally</strong>
-        <form action={chatbotToggleAction}>
+        <form
+          action={async (formData: FormData) => {
+            /* Shut now; the boundary write carries on behind it. */
+            setPaneOpen(false);
+            await chatbotToggleAction(formData);
+          }}
+        >
           <input type="hidden" name="open" value="0" />
           <button
             type="submit"

@@ -1,0 +1,87 @@
+/* PM 2026-12-29, two reports that turned out to be one thing.
+
+   "After clicking Dismiss in the chatbot, the chat window collapses after a
+   few seconds AND not immediately."
+   "When user types and hits enter, the chat pane opens for a sec and auto
+   collapses."
+
+   WHETHER THE PANEL IS EXPANDED IS A PROPERTY OF THIS TAB, not of the
+   account - and it was being read from the server, which cannot answer it:
+
+     - `open` lives only in process memory. hydrateUserContent rebuilds the
+       session with `open: false` hardcoded, so chatbotAsk sets open=true on
+       the instance that served the ask, the revalidated render lands on
+       another instance, and the panel shuts a second after it opened.
+     - And a shut waited for chatbotToggleAction, which awaits
+       mirrorIdle(8_000) before answering. That write is worth waiting for -
+       the dismissal boundary decides what the next cold lambda rebuilds.
+       The panel is not.
+
+   The server value seeds the panel and nothing more. What the server still
+   owns is the SESSION: the boundary, the messages, what My Queries shows.
+
+   Run: node --test --experimental-strip-types tests/unit/dismiss-collapses-at-once.test.ts */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, test } from "node:test";
+
+const CHAT = readFileSync(
+  new URL("../../src/frontend/components/HomeChatbot.tsx", import.meta.url), "utf8");
+const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
+const ACTIONS = readFileSync(
+  new URL("../../src/frontend/lib/actions.ts", import.meta.url), "utf8");
+
+describe("the panel is this tab's own", () => {
+  test("the server value seeds it, and does not keep overruling it", () => {
+    assert.match(CHAT, /const \[paneOpen, setPaneOpen\] = useState\(open\);/);
+    assert.doesNotMatch(CHAT, /useEffect\(\(\) => \{ setPaneOpen\(open\); \}, \[open\]\);/,
+      "re-syncing would reintroduce the collapse: the next render may be a "
+      + "different instance, and hydration hardcodes open:false");
+  });
+
+  test("and that hardcoded false is really there - this is not a theory", () => {
+    const i = STORE.indexOf("id: `cs-${userId}-hydrated`");
+    assert.ok(i !== -1);
+    assert.match(STORE.slice(i, i + 80), /open: false/);
+  });
+
+  test("nothing persists the open flag, so no instance can know it", () => {
+    assert.doesNotMatch(STORE, /persistChatbotOpen/);
+  });
+});
+
+describe("both gestures take effect on the gesture", () => {
+  test("Dismiss shuts before awaiting the server", () => {
+    const form = CHAT.slice(CHAT.indexOf("chatbotToggleAction(formData)") - 400);
+    assert.ok(form.indexOf("setPaneOpen(false);") < form.indexOf("await chatbotToggleAction"),
+      "the shut must not wait on the round trip");
+  });
+
+  test("asking opens it, and keeps it open when the answer lands", () => {
+    const capsule = CHAT.slice(CHAT.indexOf("const capsule = ("));
+    assert.ok(capsule.indexOf("setPaneOpen(true);") < capsule.indexOf("echoQuestion(asked);"));
+  });
+
+  test("the panel renders on the local flag or an echo in flight", () => {
+    assert.match(CHAT, /if \(!paneOpen && !echoing\) return capsule;/);
+  });
+});
+
+describe("what the server still owns is untouched", () => {
+  test("the dismissal boundary is still awaited, not made fire-and-forget", () => {
+    const fn = ACTIONS.slice(ACTIONS.indexOf("export async function chatbotToggleAction"));
+    assert.match(fn.slice(0, 400), /await persist\.mirrorIdle\(8_000\);/,
+      "what changed is when the PANEL shuts, not whether the write lands");
+  });
+
+  test("Dismiss still ends the session and records the boundary", () => {
+    assert.match(STORE, /persist\.persistChatbotDismissed\(uid, nowIso\(\)\)/);
+    assert.match(STORE, /s\.ended = true;/);
+  });
+
+  test("and a new question after a dismissal still starts a new session", () => {
+    const fn = STORE.slice(STORE.indexOf("export async function chatbotAsk"));
+    assert.match(fn.slice(0, 400), /if \(s\.ended\) s = \{ id: `cs-\$\{uid\}-\$\{Date\.now\(\)\}`, open: true, messages: \[\] \};/);
+  });
+});

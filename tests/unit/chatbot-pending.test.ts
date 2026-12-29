@@ -66,7 +66,7 @@ describe("the question is on screen before the answer is", () => {
        shut: "test appeared after enter after 3-4 seconds along with Ally
        response". `echoing` is the in-flight echo itself. */
     assert.match(CHAT, /const echoing = shown\.length > messages\.length;/);
-    assert.match(CHAT, /if \(!open && !echoing\) return capsule;/,
+    assert.match(CHAT, /if \(!paneOpen && !echoing\) return capsule;/,
       "collapsed + nothing in flight = capsule only; an in-flight echo opens the panel");
   });
 });

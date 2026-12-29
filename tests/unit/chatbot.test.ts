@@ -275,7 +275,12 @@ test("the textbox is cleared once the question is sent (PM 2026-12-17)", () => {
      trip. PM: "When user types question and presses enter - question must
      be cleared from the textbox." The full case is in
      tests/unit/explore-rail-area-filter.test.ts. */
-  assert.match(CHATBOT, /formRef\.current\?\.reset\(\);\s*\n\s*echoQuestion\(asked\);/);
+  /* PM 2026-12-29: still the same step, with setPaneOpen between them -
+     what matters is that the box is cleared BEFORE the echo, not that the
+     two lines touch. */
+  const act = CHATBOT.slice(CHATBOT.indexOf("const capsule = ("));
+  assert.ok(act.indexOf("formRef.current?.reset();") < act.indexOf("echoQuestion(asked);"),
+    "the box empties before the question is echoed");
   assert.match(CHATBOT, /await chatbotAskAction\(formData\);/);
 });
 

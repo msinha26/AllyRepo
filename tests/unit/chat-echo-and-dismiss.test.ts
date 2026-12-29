@@ -29,7 +29,7 @@ const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.met
 describe("what the person typed appears the moment they send it", () => {
   test("the pane opens on ANY echo, not only while an answer is owed", () => {
     assert.match(CHAT, /const echoing = shown\.length > messages\.length;/);
-    assert.match(CHAT, /if \(!open && !echoing\) return capsule;/);
+    assert.match(CHAT, /if \(!paneOpen && !echoing\) return capsule;/);
   });
 
   test("thinking is still the narrower thing - a question with no answer yet", () => {

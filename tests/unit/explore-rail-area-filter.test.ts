@@ -103,7 +103,13 @@ describe("the chatbot's box empties the moment a question is sent", () => {
     /* Comments stripped: the note above the fix quotes the old call. */
     const code = CHATBOT.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!/setQuestion/.test(code), "no state left to be deferred by a transition");
-    assert.ok(!/useState/.test(code), "the box carries no React state at all now");
+    /* PM 2026-12-29: this used to ban useState from the whole FILE. What it
+       means is that the BOX carries no state - an uncontrolled textarea
+       cleared by form.reset(). The panel's expanded state is React state
+       now (it is a property of this tab, not of the account), so the ban is
+       written against the thing it was protecting. */
+    assert.ok(!/value=\{question\}/.test(code), "the box is uncontrolled");
+    assert.ok(!/useState[^)]*question/i.test(code), "and no state stands behind it");
   });
 
   test("the textarea is uncontrolled, which is what makes reset work", () => {
