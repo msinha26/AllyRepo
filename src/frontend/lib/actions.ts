@@ -414,9 +414,25 @@ export async function askLocalsAction(requestId: string, formData?: FormData) {
   }
 
   const outcome = store.matchHelpers(req);
+  /* Set BEFORE the flush, so the write below has the real status to carry. */
+  req.status = outcome.notified.length > 0 ? "notifying" : "no_match";
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
-  req.status = outcome.notified.length > 0 ? "notifying" : "no_match";
+  /* PM 2026-12-29: and WRITE it. The status was set after the flush above
+     and then never persisted at all, so the row kept whatever status it
+     was created with: the question survived a cold lambda but the fact
+     that locals had been notified did not. My Queries then showed the
+     wrong outcome for it, and the card pointed at /chats instead of the
+     people who were asked. Strict and retried, like every other write on
+     an asked question. */
+  {
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try { await persist.persistRequestStrict(req); ok = true; }
+      catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("askLocalsAction: requests strict write failed 3x:", err instanceof Error ? err.message : err);
+  }
 
   revalidatePath(`/requests/${requestId}/people`);
   redirect(`/requests/${requestId}/people`);
@@ -438,9 +454,25 @@ export async function askLocalsAboutListAction(formData: FormData) {
     areaId: store.searchAreaId(),
   });
   const outcome = store.matchHelpers(request);
+  /* Set BEFORE the flush, so the write below has the real status to carry. */
+  request.status = outcome.notified.length > 0 ? "notifying" : "no_match";
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
-  request.status = outcome.notified.length > 0 ? "notifying" : "no_match";
+  /* PM 2026-12-29: and WRITE it. The status was set after the flush above
+     and then never persisted at all, so the row kept whatever status it
+     was created with: the question survived a cold lambda but the fact
+     that locals had been notified did not. My Queries then showed the
+     wrong outcome for it, and the card pointed at /chats instead of the
+     people who were asked. Strict and retried, like every other write on
+     an asked question. */
+  {
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try { await persist.persistRequestStrict(request); ok = true; }
+      catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("askLocalsAboutListAction: requests strict write failed 3x:", err instanceof Error ? err.message : err);
+  }
 
   revalidatePath(`/requests/${request.id}/people`);
   /* Carries where the person came from, so the back arrow returns there and
