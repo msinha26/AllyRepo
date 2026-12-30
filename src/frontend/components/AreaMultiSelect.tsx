@@ -7,7 +7,8 @@
    more. The single-select version showed one area only; the empty state
    ("No areas loaded yet") is kept for the genuinely empty case. */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ASK_AREAS_EVENT } from "./AskAudience";
 
 export const MAX_AREAS = 5;
 
@@ -17,12 +18,31 @@ export function AreaMultiSelect({
   disabled,
 }: {
   options: Array<{ id: string; name: string }>;
-  defaultSelected?: string;
+  /** PM 2026-12-30: SEVERAL, not one. A refused question comes back to
+   *  this screen and every area the person picked must still be picked -
+   *  re-selecting four of them by hand to fix a typo is not a thing to
+   *  ask of someone. A single id is still accepted, for the callers that
+   *  pass one. */
+  defaultSelected?: string | string[];
   disabled?: boolean;
 }) {
   const [picked, setPicked] = useState<string[]>(
-    defaultSelected && options.some((o) => o.id === defaultSelected) ? [defaultSelected] : [],
+    (Array.isArray(defaultSelected) ? defaultSelected : defaultSelected ? [defaultSelected] : [])
+      .filter((id) => options.some((o) => o.id === id))
+      .slice(0, MAX_AREAS),
   );
+
+  /* WHO IS BEING ASKED, announced to the rest of the screen.
+     PM 2026-12-30: the loader and the subtext named an area the person had
+     not chosen, because the selection lives HERE - in a <select multiple>
+     they are still editing - and a server-rendered sentence cannot see it.
+     Same idiom as the plan screen's filter and progress events. */
+  useEffect(() => {
+    const names = picked
+      .map((id) => options.find((o) => o.id === id)?.name)
+      .filter((n): n is string => !!n);
+    window.dispatchEvent(new CustomEvent(ASK_AREAS_EVENT, { detail: { names } }));
+  }, [picked, options]);
 
   if (options.length === 0) {
     return (

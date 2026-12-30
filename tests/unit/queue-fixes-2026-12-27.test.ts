@@ -219,9 +219,16 @@ describe("the housing ask says it is working, and lands on My Queries", () => {
   })();
 
   test("the wait is shown with the same card every other wait uses", () => {
-    assert.match(ASK_PAGE, /<SavingNote/);
-    assert.match(ASK_PAGE, /notify locals of \$\{mapArea\?\.name \?\? "this area"\} of your query/,
-      "it names the area whose locals are being told - that is the thing taking the time");
+    /* PM 2026-12-30: the card is unchanged - but its heading cannot be
+       written on the server, because it depends on what is selected in
+       the browser right now. It named areasSnapshot()[0] ("Adarsh Nagar")
+       for someone who had picked five other areas. AskWaitNote renders
+       the same SavingNote with the live audience. */
+    assert.match(ASK_PAGE, /<AskWaitNote initial=\{askedAreas\} notifiesLocals=\{notifiesLocals\} \/>/);
+    const wait = read("src/frontend/components/AskWaitNote.tsx");
+    assert.match(wait, /<SavingNote/);
+    assert.match(wait, /Please wait while we notify \$\{audiencePhrase\(names\)\} of your query\./,
+      "it names who is being told - that is the thing taking the time");
   });
 
   test("and it only promises to notify locals where locals are notified", () => {

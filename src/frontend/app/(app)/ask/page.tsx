@@ -8,10 +8,11 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
 import { askAction } from "@/lib/actions";
-import { SavingNote } from "@/components/SavingNote";
 import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
 import { AreaMultiSelect } from "@/components/AreaMultiSelect";
+import { AskAudience } from "@/components/AskAudience";
+import { AskWaitNote } from "@/components/AskWaitNote";
 import { ClearOnInput } from "@/components/ClearOnInput";
 
 /* PM 2026-12-29: "Update budget to 25000 by default." Rupees, not paise -
@@ -21,7 +22,7 @@ const BUDGET_DEFAULT_RUPEES = 25000;
 export default async function AskEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; area?: string; place?: string; error?: string; why?: string; q?: string }>;
+  searchParams: Promise<{ mode?: string; area?: string; place?: string; error?: string; why?: string; q?: string; picked?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
@@ -29,13 +30,33 @@ export default async function AskEntryPage({
   await requireUser();
   await areas.getAreas();
 
-  const { mode, area, place, error, why, q } = await searchParams;
+  const { mode, area, place, error, why, q, picked } = await searchParams;
   const p = profile();
   /* The map view on this screen: the area the question is about, with the
      person's own pin at its centre (Google Maps when a browser key is set,
      the schematic otherwise). PM 2026-12-16: "earlier we used to show map
      view - why is it missing?" */
   const mapArea = areas.areaById(area ?? searchAreaId() ?? "") ?? areas.areasSnapshot()[0];
+
+  /* EVERY AREA THE PERSON PICKED, back from a refused attempt.
+     PM 2026-12-30: a refusal used to return `?area=<the primary one>`,
+     which this screen reads as "fixed to one area" - so the dropdown
+     disappeared and the copy named one area out of several. `picked` says
+     only "these were selected"; the selector stays and re-selects them. */
+  const pickedIds = (picked ?? "").split(",").map((x) => x.trim()).filter(Boolean)
+    .filter((id) => areas.areaById(id));
+  /* Who actually gets asked, named in full. One area reads as it always
+     did; several are listed, because "only locals of Aala Ki Dhani are
+     asked" was untrue of a question posted to five. */
+  const askedAreas = (pickedIds.length > 0 ? pickedIds : area ? [area] : [])
+    .map((id) => areas.areaById(id)?.name)
+    .filter((n): n is string => !!n);
+  const askedNames = askedAreas.length === 0
+    ? (mapArea?.name ?? "this area")
+    : askedAreas.length === 1
+      ? askedAreas[0]
+      : `${askedAreas.slice(0, -1).join(", ")} and ${askedAreas[askedAreas.length - 1]}`;
+  const localsOf = `locals of ${askedNames}`;
 
   /* Housing and the curation-item ask are the two that actually put the
      question in front of people; "Ask Ally" is answered by Ally itself, so
@@ -101,7 +122,7 @@ export default async function AskEntryPage({
               Locals within 10 km are notified.
             </span>
           </>
-        ) : area ? (
+        ) : area && pickedIds.length === 0 ? (
           /* PM 2026-12-16: a housing Ask-locals from an area row (Ashok
              Nagar) also fixes the area - no dropdown - and notifies only
              locals OF that area. */
@@ -109,8 +130,7 @@ export default async function AskEntryPage({
             <input type="hidden" name="areaId" value={area} />
             <input type="hidden" name="areaOnly" value="1" />
             <span className="muted" style={{ fontSize: 13 }}>
-              For {mapArea?.name ?? "this area"} - only locals of {mapArea?.name ?? "this area"} are
-              asked.
+              For {askedNames} - only {localsOf} are asked.
             </span>
           </>
         ) : (
@@ -122,7 +142,7 @@ export default async function AskEntryPage({
               enforces the cap; askAction caps it again server-side). */}
           <AreaMultiSelect
             options={areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
-            defaultSelected={area ?? searchAreaId() ?? undefined}
+            defaultSelected={pickedIds.length > 0 ? pickedIds : (area ?? searchAreaId() ?? undefined)}
             disabled={areas.areasSnapshot().length === 0}
           />
           {areas.areasSnapshot().length === 0 && (
@@ -209,14 +229,7 @@ export default async function AskEntryPage({
             what was missing was saying so. The same card every other wait
             in the app uses, and it NAMES the area whose locals are being
             told, because that is the thing taking the time. */}
-        <SavingNote
-          heading={
-            notifiesLocals
-              ? `Please wait while we notify locals of ${mapArea?.name ?? "this area"} of your query.`
-              : "Please wait while we send your question."
-          }
-          sub={null}
-        />
+        <AskWaitNote initial={askedAreas} notifiesLocals={notifiesLocals} />
         <button type="submit" className="btn">Ask</button>
       </form>
 
@@ -227,8 +240,8 @@ export default async function AskEntryPage({
           Queries, so the subtext says that, and names the area so the
           person knows who is about to be asked. */}
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-        Once you ask, locals of {mapArea?.name ?? "this area"} are notified. When they reply,
-        you&apos;ll find their answers in the Queries tab.
+        <AskAudience initial={askedAreas} before="Once you ask, " after=" are notified." />{" "}
+        When they reply, you&apos;ll find their answers in the Queries tab.
       </p>
     </div>
   );

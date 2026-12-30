@@ -62,11 +62,18 @@ describe("the subtext says what actually happens", () => {
   });
 
   test("it says who is notified, and where the replies appear", () => {
-    assert.match(ASK, /Once you ask, locals of \{mapArea\?\.name \?\? "this area"\} are notified\./);
+    /* PM 2026-12-30: this named mapArea - and mapArea falls back to
+       areasSnapshot()[0], the city's FIRST area alphabetically, whenever
+       the URL carries none. So it told someone who had picked five areas
+       that "locals of Adarsh Nagar are notified". The audience is now
+       read from the live selection instead of guessed. */
+    assert.match(ASK, /<AskAudience initial=\{askedAreas\} before="Once you ask, " after=" are notified\." \/>/);
     assert.match(ASK, /you&apos;ll find their answers in the Queries tab\./);
   });
 
-  test("and it names the area, with a fallback when there is none", () => {
-    assert.match(ASK, /mapArea\?\.name \?\? "this area"/);
+  test("and it never names an area that was not chosen", () => {
+    const body = ASK.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    assert.equal((body.match(/mapArea\?\.name \?\? "this area"/g) ?? []).length, 1,
+      "only the fallback inside askedNames may reach for the map's area");
   });
 });

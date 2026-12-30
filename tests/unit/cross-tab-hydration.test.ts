@@ -143,7 +143,13 @@ describe("PM 2026-12-26: 'Ask locals instead' on a pick detail always lands on M
       "a housing/ask-locals ask is refused for garbage/inappropriate/dating but NOT for 'public'");
     /* the refusal sends the person back to the SAME form, text kept */
     assert.match(body, /&mode=\$\{encodeURIComponent\(modeRaw\)\}/);
-    assert.match(body, /&area=\$\{encodeURIComponent\(areaId\)\}/);
+    /* PM 2026-12-30: it no longer sends `area=` - that is what made the
+       screen treat a refusal as a question FIXED to one area, hiding the
+       dropdown and naming one of several picked areas. Every picked area
+       comes back under `picked=` instead, which claims only "these were
+       selected". */
+    assert.match(body, /pickedBack\(areaIds, areaId\)/);
+    assert.ok(!/&area=\$\{encodeURIComponent\(areaId\)\}/.test(body));
     assert.match(body, /&place=\$\{encodeURIComponent\(place\)\}/);
     assert.match(body, /&q=\$\{encodeURIComponent\(questionText\.slice\(0, 400\)\)\}/);
   });
@@ -178,7 +184,11 @@ describe("PM 2026-12-26: ask screen has ← Back (history) and no duplicated Abo
     assert.ok(!/About <strong>\{place\}<\/strong> in/.test(ASKPAGE));
     assert.match(ASKPAGE, /Locals within 10 km are notified\./);
     /* and it is the only muted line in the place branch */
-    const branch = ASKPAGE.slice(ASKPAGE.indexOf('{place ? ('), ASKPAGE.indexOf(') : area ? ('));
+    /* The marker moved with the fix: the fixed-area branch is now
+       `area && pickedIds.length === 0`, so a refusal round-trip keeps the
+       dropdown (PM 2026-12-30). */
+    const branch = ASKPAGE.slice(ASKPAGE.indexOf('{place ? ('),
+      ASKPAGE.indexOf(') : area && pickedIds.length === 0 ? ('));
     assert.equal((branch.match(/className="muted"/g) ?? []).length, 1, "exactly one message below the textbox");
   });
 });

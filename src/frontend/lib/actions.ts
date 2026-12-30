@@ -175,6 +175,26 @@ export async function resendAction(formData: FormData) {
 
 /* ------------------------------------------------------------------- ask --- */
 
+/* EVERY AREA THE PERSON PICKED, CARRIED BACK ON A REFUSAL.
+ *
+ * PM 2026-12-30, two reports with one cause. A refused question used to
+ * come back as `?area=<the primary one>`, and the ask screen reads ANY
+ * `?area=` as "this question is fixed to that one area" - a branch meant
+ * for asking from an area row. So on the way back from an error:
+ *
+ *   - the "Where should Ally look?" dropdown VANISHED, leaving no way to
+ *     change the area while fixing the question, and
+ *   - the copy said "only locals of Aala Ki Dhani are asked" when other
+ *     areas had been picked too.
+ *
+ * `picked` is a different parameter on purpose: it means "these were
+ * selected, put them back", which is not the same claim as `area`, so
+ * the two can never be confused again. */
+function pickedBack(areaIds: string[], areaId: string | undefined): string {
+  const all = areaIds.length > 0 ? areaIds : areaId ? [areaId] : [];
+  return all.length > 0 ? `picked=${encodeURIComponent(all.join(","))}&` : "";
+}
+
 export async function askAction(formData: FormData) {
   await requireUser();
   const questionText = String(formData.get("question") ?? "").trim();
@@ -252,7 +272,7 @@ export async function askAction(formData: FormData) {
     const sysPrivacy = checkPatterns(questionText);
     if (sysPrivacy) {
       redirect(`/ask?${modeRaw ? `mode=${encodeURIComponent(modeRaw)}&` : ""}`
-        + (areaId ? `area=${encodeURIComponent(areaId)}&` : "")
+        + pickedBack(areaIds, areaId)
         + `error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "ask_locals_housing")!)}`);
     }
   }
@@ -263,11 +283,11 @@ export async function askAction(formData: FormData) {
       if (refuse) {
         const back = modeRaw
           ? `&mode=${encodeURIComponent(modeRaw)}`
-            + (areaId ? `&area=${encodeURIComponent(areaId)}` : "")
             + (place ? `&place=${encodeURIComponent(place)}` : "")
           : "";
         redirect(`/ask?error=${localVet.reason}&why=${encodeURIComponent(localVet.message)}`
-          + `&q=${encodeURIComponent(questionText.slice(0, 400))}${back}`);
+          + `&q=${encodeURIComponent(questionText.slice(0, 400))}${back}`
+          + (pickedBack(areaIds, areaId) ? `&${pickedBack(areaIds, areaId).replace(/&$/, "")}` : ""));
       }
     }
   }
@@ -323,7 +343,7 @@ export async function askAction(formData: FormData) {
     console.warn(`ask: ${msg}`);
     if (/no area chosen/i.test(msg)) redirect("/ask?noarea=1");
     redirect(`/ask?${modeRaw ? `mode=${encodeURIComponent(modeRaw)}&` : ""}`
-      + (areaId ? `area=${encodeURIComponent(areaId)}&` : "")
+      + pickedBack(areaIds, areaId)
       + (place ? `place=${encodeURIComponent(place)}&` : "")
       + `error=failed&why=${encodeURIComponent("Ally could not send that just now. Please try again.")}`
       + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
