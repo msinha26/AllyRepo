@@ -34,8 +34,14 @@ describe("a message says which conversation it belongs to", () => {
   test("both writers carry it - the mirrored one and the strict one", () => {
     assert.equal((PERSIST.match(/session_id: msg\.sessionId \?\? null,/g) ?? []).length, 2);
     assert.match(STORE, /persist\.persistChatbotMessage\(uid, \{ \.\.\.msg, sessionId: s\.id \}\)/);
-    assert.match(ACTIONS, /id: m\.id, role: m\.role, text: m\.text, at: m\.at, sessionId: s\.id,/,
-      "the strict write is the one that matters most");
+    /* PM 2026-12-30: this line used to pin the strict write's FIVE named
+       fields - and those five fields were the bug. The call is an upsert
+       by id running after the mirror has written the full row, so naming
+       a subset overwrote the rest: 0 of 168 rows kept a request_app_key,
+       and sources and why_suggested went the same way. It spreads the
+       message now, so the next column added cannot be forgotten here. */
+    assert.match(ACTIONS, /persistChatbotMessageStrict\(store\.actingUserId\(\), \{\s*\n\s*\.\.\.m, sessionId: s\.id,/,
+      "the strict write carries the whole message, session id included");
   });
 
   test("and the reader brings it back", () => {

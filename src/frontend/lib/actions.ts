@@ -1360,11 +1360,26 @@ export async function chatbotAskAction(formData: FormData) {
     for (let attempt = 0; attempt < 3 && !ok; attempt++) {
       try {
         for (const m of s.messages.slice(-2)) {
+          /* THE WHOLE MESSAGE, NOT FIVE OF ITS FIELDS.
+ 
+             PM 2026-12-30 measured it: of 168 rows in chatbot_messages,
+             126 carry a session id and ZERO carry a request_app_key -
+             which is why "Answered by Ally" showed nothing and why two
+             attempts at fixing it through that link changed nothing.
+ 
+             This call listed id, role, text, at and sessionId. It is an
+             UPSERT BY ID, and it runs after the fire-and-forget mirror has
+             already written the full row - so it overwrote it, replacing
+             request_app_key, sources and why_suggested with null, every
+             single time. The strict write was added for durability
+             (PM 2026-12-26) and was quietly destroying three columns.
+ 
+             Spread the message instead of naming fields: the next column
+             added to a chatbot message cannot be forgotten here.
+             sessionId stays explicit - it belongs to the session, not to
+             the message (PM 2026-12-29). */
           await persist.persistChatbotMessageStrict(store.actingUserId(), {
-            /* PM 2026-12-29: the session too - the strict write is the one
-               that matters most, and a message with no session id cannot
-               be grouped back into the conversation it came from. */
-            id: m.id, role: m.role, text: m.text, at: m.at, sessionId: s.id,
+            ...m, sessionId: s.id,
           });
         }
         ok = true;

@@ -229,3 +229,44 @@ describe("the messages are actually in memory for the link to find", () => {
     assert.match(STORE, /A row with neither id is the only one left out/);
   });
 });
+
+/* THE ACTUAL ROOT CAUSE, found from the data rather than from reading.
+   PM 2026-12-30 ran the counts:
+
+     chatbot_messages: 168 total, 126 with_session, 0 with_request
+     requests:          98 total,  43 with_session
+
+   ZERO of 168 messages carry a request_app_key. Two attempts at fixing
+   "Answered by Ally" through that link could not possibly have worked,
+   and did not.
+
+   The cause is one call. chatbotAskAction re-saves the last two messages
+   STRICTLY, for durability (PM 2026-12-26) - and it listed five fields:
+   id, role, text, at, sessionId. persistChatbotMessageStrict is an UPSERT
+   BY ID, and it runs AFTER the fire-and-forget mirror has written the
+   full row. So it overwrote it, nulling request_app_key, sources and
+   why_suggested on every single exchange. */
+describe("the strict write saves the message, not five of its fields", () => {
+  const ACTIONS = read("src/frontend/lib/actions.ts");
+
+  test("the whole message is spread, so a new column cannot be forgotten", () => {
+    assert.match(ACTIONS, /await persist\.persistChatbotMessageStrict\(store\.actingUserId\(\), \{\s*\n\s*\.\.\.m, sessionId: s\.id,\s*\n\s*\}\);/);
+  });
+
+  test("and the field-by-field copy that destroyed three columns is gone", () => {
+    const code = ACTIONS.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/id: m\.id, role: m\.role, text: m\.text, at: m\.at, sessionId: s\.id,/.test(code));
+  });
+
+  test("the session id stays explicit - it belongs to the session, not the message", () => {
+    assert.match(ACTIONS, /\.\.\.m, sessionId: s\.id,/);
+  });
+
+  test("it really is an upsert by id, which is why omitting a field erased it", () => {
+    const persist = read("src/frontend/lib/persist.ts");
+    const fn = persist.slice(persist.indexOf("export async function persistChatbotMessageStrict"));
+    assert.match(fn.slice(0, 1200), /sbUpsertStrict\("chatbot_messages", \[\{[\s\S]*?\}\], "id"\)/);
+    assert.match(fn.slice(0, 1200), /request_app_key: msg\.requestId \?\? null,/);
+    assert.match(fn.slice(0, 1200), /sources: msg\.sources && msg\.sources\.length > 0/);
+  });
+});
