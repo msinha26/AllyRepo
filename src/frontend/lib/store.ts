@@ -3839,6 +3839,12 @@ onResetStore(() => lastGoodHomeLists.clear());
  *  PM 2026-12-17, constitutional - "curation must NEVER vanish on
  *  like/dislike clicks". A rail whose rebuild THROWS is caught by safeRail,
  *  and the fallback must be the last good list, not an empty array. */
+/** Tests only: seed "what the person last saw" for one rail, so the
+ *  ordering guarantee can be exercised without a live Places call. */
+export function rememberShownForTests(id: string, picks: Pick[]): void {
+  lastGoodHomeLists.set(id, picks);
+}
+
 export function lastGoodHomeList(kind: (typeof HOME_LIST_IDS)[number]): Pick[] {
   return lastGoodHomeLists.get(homeListId(kind)) ?? [];
 }
@@ -3984,6 +3990,76 @@ const RAIL_BUILD_TIMEOUT_MS = 9_000;
 const buildsInFlight = new Map<string, Promise<Pick[]>>();
 onResetStore(() => buildsInFlight.clear());
 
+/* THE CURATION KEEPS THE ORDER IT WAS SHOWN IN.
+ *
+ * PM 2026-12-30, two reports:
+ *
+ *   "UPS Dedaron Ki Dhani ... was the first item in the essential
+ *    curation list. [I bookmarked it, went to Bookmarks, came back and]
+ *    it is no longer visible in the essential curation list."
+ *   "Acharya Farm Udaipur ... was displayed at the end of the horizontal
+ *    scroll, whereas it was the first item."
+ *
+ *   "The curation item must retain its location on the curation screen
+ *    when the user returns to the screen. It does not matter whether the
+ *    item was bookmarked or not."
+ *
+ * The bookmark moved nothing. The RAIL WAS REBUILT - a cold lambda has no
+ * cached list - and a rebuild asks Places again, which answers in its own
+ * order and need not return the same set at all. The place that fell out
+ * of the fresh build then either vanished (Essentials, which has not
+ * absorbed bookmarks since 2026-12-29) or was APPENDED by withSavedPicks
+ * as a "You bookmarked this" card at the end (For You). Both symptoms,
+ * one cause.
+ *
+ * So a rebuild no longer decides the order. The list the person last saw
+ * does: every place still offered keeps the position it had, and anything
+ * genuinely new goes after it. A rail that has never been shown is
+ * untouched, and so is one whose scope key changed - a different area is
+ * a different curation, not the same one reordered.
+ */
+export function inTheOrderItWasShown(id: string, fresh: Pick[]): Pick[] {
+  const shown = lastGoodHomeLists.get(id);
+  if (!shown || shown.length === 0 || fresh.length === 0) return fresh;
+  const byPlace = new Map<string, Pick>();
+  for (const p of fresh) if (p.placeId) byPlace.set(p.placeId, p);
+  const out: Pick[] = [];
+  const taken = new Set<string>();
+  /* What they saw, in the order they saw it - taking the FRESH card for
+     each, so distances, hours and the bookmark state are today's. */
+  for (const was of shown) {
+    if (!was.placeId) continue;
+    const now = byPlace.get(was.placeId);
+    if (now) { out.push(now); taken.add(was.placeId); }
+  }
+  /* Then whatever the rebuild found that was not there before. */
+  for (const p of fresh) if (!p.placeId || !taken.has(p.placeId)) out.push(p);
+  /* AND A PLACE THE REBUILD SIMPLY DID NOT RETURN STAYS, where it was.
+     PM 2026-12-30: "Why should it vanish? It must not vanish, and it must
+     remain displayed in the same location." Places answers differently
+     call to call, and a card disappearing because of that is not a
+     decision anybody made.
+     The two removals that ARE decisions are honoured: a place the person
+     crossed out, and one they marked not-for-me. Those stay gone. */
+  if (out.length < shown.length) {
+    const have = new Set(out.map((p) => p.placeId).filter(Boolean) as string[]);
+    const kept: Pick[] = [];
+    for (const was of shown) {
+      if (!was.placeId || have.has(was.placeId)) continue;
+      if (isHiddenPlace(was.placeId) || isDisliked(was.id)) continue;
+      kept.push({ ...was, saved: isSavedPlace(was.placeId) });
+    }
+    if (kept.length > 0) {
+      /* Back into the order they were shown in, not appended. */
+      const order = new Map(shown.map((p, i) => [p.placeId ?? `#${i}`, i]));
+      const at = (p: Pick) => order.get(p.placeId ?? "") ?? Number.MAX_SAFE_INTEGER;
+      const merged = [...out, ...kept].sort((a, b) => at(a) - at(b));
+      return merged.map((p, i) => (p.rank === i ? p : { ...p, rank: i }));
+    }
+  }
+  return out.map((p, i) => (p.rank === i ? p : { ...p, rank: i }));
+}
+
 async function homeRail(id: string, build: () => Promise<Pick[]>): Promise<Pick[]> {
   /* In flight FIRST: while a build runs, a half-built request with this id
      IS in db().requests, and reading its picks is the bug. */
@@ -4004,10 +4080,11 @@ async function homeRail(id: string, build: () => Promise<Pick[]>): Promise<Pick[
          loader card stayed up and no curation appeared even minutes later.
          Bound the whole build; on timeout the rail falls through to
          reviveIfEmpty / the last-good list like any empty result. */
-      return await Promise.race([
+      const fresh = await Promise.race([
         build(),
         new Promise<Pick[]>((resolve) => setTimeout(() => resolve([]), RAIL_BUILD_TIMEOUT_MS)),
       ]);
+      return inTheOrderItWasShown(id, fresh);
     } finally { buildsInFlight.delete(id); }
   })();
   buildsInFlight.set(id, started);
