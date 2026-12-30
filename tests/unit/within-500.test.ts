@@ -199,3 +199,33 @@ describe("a chatbot question stays a chatbot question after hydration", () => {
     assert.match(STORE, /const byRequest = cbSession \? \[\] : chatbotMessagesForRequest\(r\.id\);/);
   });
 });
+
+/* The half of the "Answered by Ally" fix that the first attempt missed.
+
+   chatbotMessagesForRequest searches memory - but the historical messages
+   were never IN memory. This loop skipped any row with no session id, and
+   its own comment admitted it: "rows written before this column existed
+   have none, and they stay where the boundary alone puts them." Nowhere
+   is where that put them. So after a dismissal, a conversation from
+   before the column was added did not exist at all on a cold lambda, and
+   a fix that reads memory could never find it.
+
+   Circular, and caught by asking whether the data the link needs is
+   actually loaded rather than assuming it. */
+describe("the messages are actually in memory for the link to find", () => {
+  test("a row with no session id is grouped by its request, not dropped", () => {
+    assert.match(STORE, /const key = m\.sessionId \?\? \(m\.requestId \? `cs-req-\$\{m\.requestId\}` : null\);/);
+    assert.match(STORE, /if \(!key\) continue;/);
+  });
+
+  test("and the blanket skip on a missing session id is gone", () => {
+    const code = STORE.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/if \(!m\.sessionId \|\| m\.at > dismissedAt\) continue;/.test(code),
+      "that single condition is the whole bug");
+    assert.match(code, /if \(m\.at > dismissedAt\) continue;/, "the dismissal boundary still holds");
+  });
+
+  test("a row with neither id is still left out - there is nothing to group it by", () => {
+    assert.match(STORE, /A row with neither id is the only one left out/);
+  });
+});

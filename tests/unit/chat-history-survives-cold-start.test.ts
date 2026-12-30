@@ -46,8 +46,17 @@ describe("a message says which conversation it belongs to", () => {
 
 describe("ended sessions rebuild from those rows", () => {
   test("grouped by session, and only the ones the dismissal ended", () => {
-    assert.match(STORE, /if \(!m\.sessionId \|\| m\.at > dismissedAt\) continue;/,
-      "live messages are handled separately; rows with no session id cannot be grouped");
+    /* PM 2026-12-30: the dismissal boundary still decides what is history
+       - but a row with NO session id is no longer dropped. It used to be,
+       and the comment said so: "rows written before this column existed
+       have none, and they stay where the boundary alone puts them."
+       Nowhere is where that put them, so a whole conversation from before
+       the column was added vanished from "Answered by Ally" on a cold
+       lambda. It is grouped by its request instead. */
+    assert.match(STORE, /if \(m\.at > dismissedAt\) continue;/,
+      "live messages are still handled separately");
+    assert.match(STORE, /const key = m\.sessionId \?\? \(m\.requestId \? `cs-req-\$\{m\.requestId\}` : null\);/,
+      "a row with no session id is grouped by the request its exchange belongs to");
     assert.match(STORE, /const bySession = new Map<string, typeof cbMessages>\(\);/);
     assert.match(STORE, /ended: true,/);
   });

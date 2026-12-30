@@ -1076,16 +1076,33 @@ export async function hydrateUserContent(userId: string): Promise<void> {
      said which conversation the messages belonged to.
 
      Only messages at or before the dismissal are history - the live ones
-     are handled below - and only rows carrying a session id can be grouped
-     at all. Rows written before this column existed have none, and they
-     stay where the boundary alone puts them, exactly as before. */
+     are handled below.
+
+     PM 2026-12-30: "Questions to Ally chatbot and responses is not visible
+     under Queries -> Answered by Ally. They were visible earlier."
+
+     This loop used to skip any row with no session id, and said so: "rows
+     written before this column existed have none, and they stay where the
+     boundary alone puts them." Nowhere is where that put them. They never
+     entered memory at all, so after a dismissal a whole conversation from
+     before the column was added simply did not exist on a cold lambda -
+     which is why the tab showed 0 of 7, and why they had been "visible
+     earlier", when a warm instance still held them.
+
+     A message carries its requestId (request_app_key) whether or not it
+     has a session id, and one exchange shares one request - so that groups
+     them faithfully without inventing a conversation that did not happen.
+     A row with neither id is the only one left out, because there is
+     nothing to group it BY. */
   if (dismissedAt) {
     const bySession = new Map<string, typeof cbMessages>();
     for (const m of cbMessages) {
-      if (!m.sessionId || m.at > dismissedAt) continue;
-      const list = bySession.get(m.sessionId) ?? [];
+      if (m.at > dismissedAt) continue;
+      const key = m.sessionId ?? (m.requestId ? `cs-req-${m.requestId}` : null);
+      if (!key) continue;
+      const list = bySession.get(key) ?? [];
       list.push(m);
-      bySession.set(m.sessionId, list);
+      bySession.set(key, list);
     }
     const history = (d.chatbotHistory ??= {});
     const mine = (history[userId] ??= []);
