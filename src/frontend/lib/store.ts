@@ -4067,6 +4067,30 @@ export function inTheOrderItWasShown(id: string, fresh: Pick[]): Pick[] {
   return out.map((p, i) => (p.rank === i ? p : { ...p, rank: i }));
 }
 
+/* THE BOOKMARK STATE IS READ NOW, NOT REMEMBERED FROM THE BUILD.
+ *
+ * PM 2026-12-30: "the bookmark icon for both of these in the curation
+ * screen is no longer colored ... if an item is bookmarked in the
+ * bookmark page, when the user lands on the home page, these bookmarked
+ * items, their icon should remain colored."
+ *
+ * `saved` is computed when a pick is BUILT and then travels with it. A
+ * rail served from the cache - which is exactly what happens on the way
+ * back from Bookmarks, and why the positions were right - is a list built
+ * BEFORE the bookmark existed, so every `saved` on it is a stale false.
+ * The Bookmarks screen looked correct because it asks live.
+ *
+ * Whether something is bookmarked is not a property of the curation; it
+ * is a fact about the person, and it changes while the list sits in
+ * memory. So it is read on the way out, for every rail and both paths.
+ */
+function withCurrentSavedState(picks: Pick[]): Pick[] {
+  return picks.map((p) => {
+    const now = isSavedPick(p.id) || (p.placeId ? isSavedPlace(p.placeId) : false);
+    return p.saved === now ? p : { ...p, saved: now };
+  });
+}
+
 async function homeRail(id: string, build: () => Promise<Pick[]>): Promise<Pick[]> {
   /* In flight FIRST: while a build runs, a half-built request with this id
      IS in db().requests, and reading its picks is the bug. */
@@ -4078,7 +4102,8 @@ async function homeRail(id: string, build: () => Promise<Pick[]>): Promise<Pick[
      rebuild from live Places instead (the rebuild recomputes real
      distances). A cached list with at least one real distance is trusted. */
   if (cached && cached.picks.length > 0 && cached.picks.some((p) => p.distanceM > 0)) {
-    return cached.picks;
+    /* The cached CURATION, with today's bookmark state (PM 2026-12-30). */
+    return withCurrentSavedState(cached.picks);
   }
   const started = (async () => {
     try {
@@ -4091,7 +4116,7 @@ async function homeRail(id: string, build: () => Promise<Pick[]>): Promise<Pick[
         build(),
         new Promise<Pick[]>((resolve) => setTimeout(() => resolve([]), RAIL_BUILD_TIMEOUT_MS)),
       ]);
-      return inTheOrderItWasShown(id, fresh);
+      return withCurrentSavedState(inTheOrderItWasShown(id, fresh));
     } finally { buildsInFlight.delete(id); }
   })();
   buildsInFlight.set(id, started);

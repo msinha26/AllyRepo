@@ -121,7 +121,10 @@ describe("the rail is the one that applies it", () => {
   test("every home rail goes through it", async () => {
     const { readFileSync } = await import("node:fs");
     const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
-    assert.match(STORE, /return inTheOrderItWasShown\(id, fresh\);/);
+    /* PM 2026-12-30, later the same day: the result is then given today's
+       bookmark state, because `saved` is baked in at build time and a
+       cached rail carries a stale one. */
+    assert.match(STORE, /return withCurrentSavedState\(inTheOrderItWasShown\(id, fresh\)\);/);
     const rail = STORE.slice(STORE.indexOf("async function homeRail("));
     assert.match(rail.slice(0, 1800), /const fresh = await Promise\.race\(\[/);
   });
