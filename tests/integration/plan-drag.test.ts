@@ -239,9 +239,21 @@ test("the 'Being company for' row is one left-aligned row: checkbox, label, then
   assert.ok(cbAt >= 0 && labelAt > cbAt && selAt > labelAt, "checkbox, label, dropdown in reading order");
 });
 
-test("the open edit input carries the dark focus border of the reference card; a DONE step's title and date are not editable (PM 2026-12-17)", () => {
+test("the open edit input is the app's own .input; a DONE step's title and date are not editable (PM 2026-12-17)", () => {
   const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(body, /borderRadius: 12, border: "1px solid var\(--ink\)"/, "the open title input: dark border, 12px radius, white fill - the reference card's focused field");
+  /* SUPERSEDED 2026-12-30. PM 2026-12-17 gave this input the reference
+     card's dark focused field - a hand-rolled 1px solid var(--ink) - and
+     that is what this line pinned.
+     PM 2026-12-30: "Remove the double border in the todo task textbox.
+     Keep the border single and consistent with other textbox borders in
+     the app." The dark border plus the global :focus-visible ring (this
+     box is auto-focused when the row opens) read as two borders. It takes
+     the shared .input class now, so it cannot drift from the rest of the
+     app's fields again - which also settles the same day's ask that its
+     type match the budget entry, because the budget entry IS .input. */
+  assert.match(body, /className="input"\s*\n?\s*style=\{\{ display: "block" \}\}/,
+    "the open title input is the app's shared field, not a copy of one");
+  assert.ok(!/border: "1px solid var\(--ink\)"/.test(body), "no hand-rolled border left");
   assert.match(body, /\{open && !isDone \? \([\s\S]*?<input/, "the title input only renders when the step is NOT done");
   assert.match(body, /\{isDone \? \(\s*<span className="muted"[\s\S]*?Done by/, "a done step shows the date as plain text, no form");
   const doneBranch = body.slice(body.indexOf("{isDone ? ("), body.indexOf(") : (", body.indexOf("{isDone ? (")));

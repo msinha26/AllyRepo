@@ -283,18 +283,26 @@ export function PlanStepRow({ step }: { step: Step }) {
                   caretAtEnd.current = false;
                   e.stopPropagation();
                 }}
-                /* PM 2026-12-30: "the font style, font color, font weight in
-                   case of todo item names should be the same as ... the
-                   budget entry." That box is .input - the body font at 15px
-                   / 400 in --ink - and this was the heading serif at 14px /
-                   700. Matched here and on the read-only name below, so the
-                   two do not jump when the row goes in and out of editing. */
-                style={{
-                  display: "block", width: "100%", fontFamily: "inherit",
-                  fontSize: 15, fontWeight: 400, color: "var(--ink)",
-                  padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ink)",
-                  background: "#fff",
-                }}
+                /* IT IS JUST .input NOW.
+ 
+                   PM 2026-12-30 asked twice about this box, and both asks
+                   have the same answer. First: "the font style, font color,
+                   font weight in case of todo item names should be the same
+                   as the budget entry" - the budget entry IS .input. Then:
+                   "remove the double border ... keep the border single and
+                   consistent with other textbox borders in the app."
+ 
+                   The double border was a hand-rolled 1px solid var(--ink) -
+                   near-black, where every other input in the app uses the
+                   lighter --border-strong - with the global :focus-visible
+                   ring outside it, since this box is auto-focused when the
+                   row opens. Two heavy rings reading as two borders.
+ 
+                   The focus ring stays: it is how every control in the app
+                   shows focus. Against a hairline it reads as a focus ring
+                   rather than a second border. */
+                className="input"
+                style={{ display: "block" }}
               />
               </span>
             ) : (

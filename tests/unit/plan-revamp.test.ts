@@ -208,8 +208,11 @@ describe("the plan head and the task rows, 2026-12-30", () => {
       "it was the only centred page head in the app");
   });
 
-  test("and its count and filters follow it, rather than floating centred", () => {
-    assert.match(CSS2, /\.pl-meta \{[^}]*justify-content: flex-start;/);
+  test("but the count and the filter pills stay centred", () => {
+    /* PM 2026-12-30, second pass: only the TITLE moves left. The row below
+       reads as a control bar across the page, not as a second thing
+       hanging off the heading. */
+    assert.match(CSS2, /\.pl-meta \{[^}]*justify-content: center;/);
   });
 
   test("a task name takes the budget box's type, not the heading serif", () => {
@@ -219,17 +222,27 @@ describe("the plan head and the task rows, 2026-12-30", () => {
     assert.match(ROW, /<strong\n\s*style=\{\{\n\s*display: "block", fontFamily: "inherit",\n\s*fontSize: 15, fontWeight: 400,/);
   });
 
-  test("the editing box matches it, so the row does not jump", () => {
-    /* Both places - the input while editing and the strong when not -
-       counted rather than sliced: the two blocks sit next to each other
-       and a slice between them is brittle. */
-    /* Both places - the input while editing and the strong when not. A
-       third "inherit" on the row is the toggle button's, unrelated. */
-    assert.equal((ROW.match(/fontSize: 15, fontWeight: 400/g) ?? []).length, 2);
-    assert.match(ROW, /display: "block", width: "100%", fontFamily: "inherit",\n\s*fontSize: 15, fontWeight: 400/,
-      "the editing box");
-    assert.match(ROW, /display: "block", fontFamily: "inherit",\n\s*fontSize: 15, fontWeight: 400/,
-      "and the name as shown");
+  test("the editing box IS .input, so it cannot drift from the budget box", () => {
+    /* PM 2026-12-30, third pass on the same box: "remove the double border
+       ... keep the border single and consistent with other textbox borders
+       in the app." It was a hand-rolled 1px solid var(--ink) - near-black,
+       where every other input uses the lighter --border-strong - with the
+       global :focus-visible ring outside it, since the box is auto-focused
+       when the row opens. Two heavy rings reading as two borders.
+
+       Using the class rather than copying its values answers that ask and
+       the font one together, permanently: there is one definition. */
+    assert.match(ROW, /className="input"\n\s*style=\{\{ display: "block" \}\}/);
+    assert.ok(!/border: "1px solid var\(--ink\)"/.test(ROW), "no hand-rolled border left");
+  });
+
+  test("and the shared class is the budget box's own type and hairline", () => {
+    assert.match(CSS2, /\.input, \.textarea, \.select \{[\s\S]*?border: 1px solid var\(--border-strong\);/);
+    assert.match(CSS2, /\.input, \.textarea, \.select \{[\s\S]*?border-radius: var\(--r-control\);/);
+  });
+
+  test("the focus ring stays - it is how every control shows focus", () => {
+    assert.match(CSS2, /:focus-visible \{\n\s*outline: 2px solid var\(--accent-deep\);/);
   });
 
   test("a done row still greys out - that is state, not styling", () => {
