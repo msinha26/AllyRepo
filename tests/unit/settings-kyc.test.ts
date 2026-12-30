@@ -68,9 +68,19 @@ describe("verification is renamed to KYC (PM 2026-12-08)", () => {
     assert.match(SETTINGS, /Rename verification to KYC/);
   });
 
-  test("the Profile's pointer to the controls says KYC too", () => {
-    assert.match(PROFILE, /KYC, how Ally reaches you/);
+  test("the Profile no longer points at the controls at all", () => {
+    /* PM 2026-12-08 renamed "Verification" to "KYC" everywhere, and this
+       pinned the Profile's copy of that word in its pointer sentence.
+       PM 2026-12-30: "Remove the sentence after signout (Profile screen)
+       - KYC, how ally reaches.." The sentence is gone, so there is no
+       Profile copy of the word left to keep in step. Settings is linked
+       from Home, so nothing is stranded; the rename itself is asserted
+       on Settings above. */
+    assert.ok(!/KYC, how Ally reaches you/.test(PROFILE));
     assert.ok(!/Verification, how Ally reaches you/.test(PROFILE));
+    const home = readFileSync(
+      new URL("../../src/frontend/app/(app)/home/page.tsx", import.meta.url), "utf8");
+    assert.match(home, /href="\/settings"/, "Settings is still reachable");
   });
 
   test("the rename is words only: the flow it opens is unchanged", () => {

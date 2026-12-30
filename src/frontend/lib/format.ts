@@ -178,15 +178,29 @@ export function formatRupees(minor: number | null): string {
    shown as raw codes (PM 2026-12-09: "also fix why invalid language such
    as pa and bn is shown" - the codes were never invalid, the NAME MAP
    was incomplete). */
+/* PM 2026-12-30: the codes the onboarding answer can produce all need a
+   name here, or the profile shows a code. The reader must see the
+   language, never "bho". A code with no entry falls back to itself, which
+   is why an unlisted language keeps the person's own spelling upstream. */
 export const LANG: Record<string, string> = {
   en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", te: "Telugu",
   ml: "Malayalam", mr: "Marathi", bn: "Bengali", gu: "Gujarati",
   pa: "Punjabi", ur: "Urdu", or: "Odia",
+  bho: "Bhojpuri", as: "Assamese", mai: "Maithili", mag: "Magahi",
+  kok: "Konkani", ne: "Nepali", sa: "Sanskrit", sd: "Sindhi",
+  ks: "Kashmiri", doi: "Dogri", mni: "Manipuri", sat: "Santali",
+  tcy: "Tulu", raj: "Rajasthani", bgc: "Haryanvi", hne: "Chhattisgarhi",
+  mwr: "Marwari", awa: "Awadhi", brx: "Bodo",
 };
 
 /** PM rule 2026-12-09, verbatim: "Language data is incorrect: remove
  *  (conversational)". The level is a conservative storage floor, never a
  *  line to show: the display names the language and nothing else. */
 export function languageLine(languages: Array<{ code: string; level: string }>): string {
-  return languages.map((l) => LANG[l.code] ?? l.code).join(", ");
+  /* A code with no name of its own is shown capitalised, so a language
+     Ally has not heard of still reads as a word rather than a token. */
+  return languages
+    .map((l) => LANG[l.code] ?? (l.code ? l.code[0].toUpperCase() + l.code.slice(1) : ""))
+    .filter(Boolean)
+    .join(", ");
 }

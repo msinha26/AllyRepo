@@ -420,7 +420,7 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, basics, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -445,8 +445,11 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     persist.fetchKycUpload(userId),
     /* PM 2026-12-24: the city too. users.city_id was written at onboarding
        confirm but never read back, so a cold lambda rebuilt the user with
-       cityId=null and every area snapshot came back empty. */
-    persist.fetchUserCityId(userId),
+       cityId=null and every area snapshot came back empty.
+       PM 2026-12-30: users.arrived_on had exactly the same fault and rides
+       the same select - the profile said "Moved here: not set yet" about
+       an arrival date she had given. */
+    persist.fetchUserBasics(userId),
     persist.fetchRhythmMarks(userId),
     /* PM 2026-12-25: the raw onboarding answers too - strict read with
        retries in their own IIFE, so a failed read degrades to {} (logged)
@@ -577,6 +580,14 @@ export async function hydrateUserContent(userId: string): Promise<void> {
        2026-12-16 and never once read back - see the replay below. */
     fetchStrict3("pick_feedback", [] as Awaited<ReturnType<typeof persist.fetchPickFeedbackStrict>>, () => persist.fetchPickFeedbackStrict(userId)),
   ]);
+  /* PM 2026-12-30: the arrival date, back from the users row. In-process
+     wins, like the city below it: a value this process already has is the
+     newer one. */
+  if (basics.arrivedOn) {
+    const whoseDate = d.users.find((x) => x.id === userId);
+    if (whoseDate && !whoseDate.arrivedOn) whoseDate.arrivedOn = basics.arrivedOn;
+  }
+  const cityId = basics.cityId;
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
     if (u && !u.cityId) u.cityId = cityId;
@@ -922,6 +933,17 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     if (profileRow.absoluteNos.length) p.absoluteNos = profileRow.absoluteNos;
     if (profileRow.spendRupees != null) p.budgetDefaultMinor = profileRow.spendRupees;
     p.confirmedAt = profileRow.confirmedAt;
+    /* PM 2026-12-30: the Languages row rendered EMPTY for someone who had
+       answered the question. profiles.languages was written on every save
+       and never read back, so u.languages was [] on any process that had
+       not itself run her onboarding. In-process state still wins: a
+       language added in this process is not overwritten by an older row. */
+    const whose = d.users.find((x) => x.id === userId);
+    if (whose && profileRow.languages.length > 0 && whose.languages.length === 0) {
+      whose.languages = profileRow.languages.map((l) => ({
+        code: l.code, level: l.level,
+      })) as typeof whose.languages;
+    }
   }
   if (publicSummary && publicSummary.summary) {
     const me = d.users.find((x) => x.id === userId);
@@ -7795,14 +7817,29 @@ export function applyOnboardingAnswers(
      ("conversational") until a level question exists - never a guess at
      fluency, and never a duplicate entry. */
   if (answers.languages) {
+    /* PM 2026-12-30: "Bhujpuri" was in her answer and in none of these, so
+       her third language was dropped in silence. A language Ally has no
+       code for is not a language she does not speak. The widely-spoken
+       Indian languages are listed, and anything still unknown is kept
+       under its own name rather than discarded (see below). */
     const CODE: Record<string, string> = {
       English: "en", Hindi: "hi", Kannada: "kn", Tamil: "ta", Telugu: "te",
       Malayalam: "ml", Marathi: "mr", Bengali: "bn", Gujarati: "gu",
       Punjabi: "pa", Urdu: "ur", Odia: "or",
+      Bhojpuri: "bho", Bhujpuri: "bho", Assamese: "as", Maithili: "mai",
+      Magahi: "mag", Konkani: "kok", Nepali: "ne", Sanskrit: "sa",
+      Sindhi: "sd", Kashmiri: "ks", Dogri: "doi", Manipuri: "mni",
+      Santali: "sat", Tulu: "tcy", Rajasthani: "raj", Haryanvi: "bgc",
+      Chhattisgarhi: "hne", Marwari: "mwr", Awadhi: "awa", Bodo: "brx",
     };
     for (const name of answers.languages.split(" | ").map((x) => x.trim()).filter(Boolean)) {
-      const code = CODE[name];
-      if (code && !u.languages.some((l) => l.code === code)) {
+      /* An unlisted language keeps the person's own spelling as its code,
+         lower-cased. languageLine falls back to the code when it has no
+         name for it, so "Bhujpuri" reads as itself instead of vanishing -
+         and a language Ally has not heard of is still a language. */
+      const code = CODE[name] ?? CODE[name[0].toUpperCase() + name.slice(1).toLowerCase()]
+        ?? name.toLowerCase();
+      if (!u.languages.some((l) => l.code === code)) {
         u.languages.push({ code, level: "conversational" });
       }
     }

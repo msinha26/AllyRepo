@@ -58,11 +58,11 @@ describe("the area dropdown is populated and multi-select, max 5", () => {
 describe("the empty dropdown on a cold lambda is fixed at the root", () => {
   test("users.city_id is read back and the city re-registered from the cities table", () => {
     assert.match(PERSIST, /export async function fetchUserCityId\(userId: string\)/);
-    assert.match(PERSIST, /select=city_id&id=eq\./);
+    assert.match(PERSIST, /select=city_id,arrived_on&id=eq\./);
     assert.match(PERSIST, /export async function persistCity\(/);
     assert.match(PERSIST, /export async function fetchCityById\(id: string\)/);
     const hyd = STORE.slice(STORE.indexOf("export async function hydrateUserContent"));
-    assert.match(hyd, /persist\.fetchUserCityId\(userId\)/);
+    assert.match(hyd, /persist\.fetchUserBasics\(userId\)/);
     assert.match(hyd, /cities\.registerLiveCity\(\{ name: row\.name, state: row\.state, lat: row\.lat, lng: row\.lng \}\)/);
     assert.match(hyd, /areas\.setActiveCity\(u\.cityId\)/);
   });

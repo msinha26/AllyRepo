@@ -249,12 +249,10 @@ export default async function ProfilePage({
         <button type="submit" className="btn2" style={{ width: "100%" }}>Sign out</button>
       </form>
 
-      {/* ---------- where the controls live ---------- */}
-      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-        KYC, how Ally reaches you, check-in settings, your public summary and deleting
-        your account live on{" "}
-        <Link href="/settings" style={{ fontSize: 12 }}>Settings</Link>.
-      </p>
+      {/* PM 2026-12-30: the line pointing at Settings is REMOVED from under
+          Sign out. Settings is a destination of its own, linked from Home;
+          a sentence listing what lives there read as an apology for the
+          screen not having it. Nothing is stranded by taking it away. */}
     </div>
   );
 }

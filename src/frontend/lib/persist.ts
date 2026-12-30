@@ -652,10 +652,35 @@ export async function persistRequest(req: {
    under the SAME deterministic id. */
 
 export async function fetchUserCityId(userId: string): Promise<string | null> {
-  if (!supabaseOn()) return null;
-  const rows = await sbSelect("users", `select=city_id&id=eq.${encodeURIComponent(mirrorUuid(userId))}`);
+  return (await fetchUserBasics(userId)).cityId;
+}
+
+/** The two facts that live on the USERS row and are needed on a cold
+ *  lambda: the city, and the day they arrived.
+ *
+ *  PM 2026-12-30: the profile showed "Moved here - not set yet" for
+ *  someone who answered the arrival question. users.arrived_on is WRITTEN
+ *  (persistProfileAnswerColumns) and was never read back, so a process
+ *  that had not run onboarding itself had u.arrivedOn null - and the row
+ *  then said "not set yet" about an answer she had given. Same shape as
+ *  pick_feedback before 2026-12-27: a write-only column.
+ *
+ *  One select, because this is on the login path. */
+export async function fetchUserBasics(
+  userId: string,
+): Promise<{ cityId: string | null; arrivedOn: string | null }> {
+  if (!supabaseOn()) return { cityId: null, arrivedOn: null };
+  const rows = await sbSelect(
+    "users",
+    `select=city_id,arrived_on&id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
   const r = rows[0];
-  return r && r.city_id != null ? String(r.city_id) : null;
+  if (!r) return { cityId: null, arrivedOn: null };
+  return {
+    cityId: r.city_id != null ? String(r.city_id) : null,
+    /* The column is a date; the app holds yyyy-mm-dd. */
+    arrivedOn: r.arrived_on != null ? String(r.arrived_on).slice(0, 10) : null,
+  };
 }
 
 export async function persistCity(c: {
@@ -2185,6 +2210,11 @@ export interface DbProfile {
   eatingPreferences: string | null; drinks: string | null; absoluteNos: string[];
   spendRupees: number | null; homeArea: string | null; anchorArea: string | null;
   confirmedAt: string;
+  /** PM 2026-12-30: the Languages row on the profile rendered EMPTY for
+   *  someone who had answered the question. profiles.languages is written
+   *  on every profile save and `select=*` has always returned it - it was
+   *  simply never mapped out, so nothing could read it back. */
+  languages: Array<{ code: string; level: string }>;
   /** When the profile row was last written - the "Updated:" pill. */
   updatedAt: string | null;
 }
@@ -2211,6 +2241,12 @@ export async function fetchProfile(userId: string): Promise<DbProfile | null> {
     homeArea: r.home_area == null ? null : String(r.home_area),
     anchorArea: r.anchor_area == null ? null : String(r.anchor_area),
     confirmedAt: String(r.confirmed_at ?? ""),
+    languages: Array.isArray(r.languages)
+      ? (r.languages as unknown[])
+          .map((x) => x as { code?: unknown; level?: unknown })
+          .filter((x) => typeof x?.code === "string" && x.code !== "")
+          .map((x) => ({ code: String(x.code), level: String(x.level ?? "conversational") }))
+      : [],
     /* PM 2026-12-28: "the moment user presses save after doing an update
        ... updated date and time must be shown next to the label". The
        column has always been written on every upsert; it was simply never
