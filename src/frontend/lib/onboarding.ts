@@ -1747,10 +1747,25 @@ export function noFixedPlace(a: Answers): boolean {
     prompt: "Which of these describes you best?",
     type: "multi",
     exclusive: true,
-    options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
+    /* PM 2026-12-30: "I am an entrepreneur but artistic too" had no chip
+       that fitted, so the screen offered her Student / Homemaker /
+       Currently not working and she had to pick something untrue. Both
+       are added, next to the other ways a person earns rather than
+       appended after Retired.
+       The question stays EXCLUSIVE (PM 2026-12-08: "User MUST not be
+       allowed to select mutually exclusive descriptions. e.g student cant
+       be retired"), so someone who is both still picks the one that fits
+       best - and the detail prompt below is where the rest goes. */
+    options: ["Student", "Working professional", "Homemaker", "Freelancer",
+              "Entrepreneur", "Artist", "Currently not working", "Retired"],
     /* The exact-work detail rides THIS screen, shown only when a working
        pick is in the selection. PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown" when user said in previoys screen she is a house wife' (screenshots "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04 at 6.07.27 PM.png"). The exact-work prompt is not a question of its own any more: it is this question's OWN detail (the needsDetailWhen mechanism the PM has kept all along, like moved_reason's "Something else"), so a person who picks only Homemaker (or Student, Retired, Currently not working) is never asked "And what exactly do you do?" */
-    needsDetailWhen: ["Working professional", "Freelancer"],
+    /* PM 2026-12-30: Entrepreneur and Artist ask it too. An entrepreneur
+       has a business and an artist has a craft, and this is the prompt
+       that would have caught "planning to setup a business here". The
+       picks that are NOT a job - Student, Homemaker, Currently not
+       working, Retired - are still never asked (PM 2026-12-04). */
+    needsDetailWhen: ["Working professional", "Freelancer", "Entrepreneur", "Artist"],
     detailPrompt: "And what exactly do you do?",
     detailHelp: "For example: I work as a product manager.",
     detailKey: "profession",

@@ -350,7 +350,17 @@ describe("no deterministic branching: everyone walks the same flow", () => {
        never sees it anywhere. */
     const occ = questionByKey("occupation")!;
     assert.ok(Array.isArray(occ.needsDetailWhen));
-    assert.deepEqual(occ.needsDetailWhen, ["Working professional", "Freelancer"]);
+    /* PM 2026-12-30 added Entrepreneur and Artist: an entrepreneur has a
+       business and an artist has a craft, and this is the prompt that
+       would have caught "planning to setup a business here". The rule
+       this test exists for is unchanged - the picks that are NOT a job
+       are still never asked. */
+    assert.deepEqual(occ.needsDetailWhen,
+      ["Working professional", "Freelancer", "Entrepreneur", "Artist"]);
+    for (const notAJob of ["Student", "Homemaker", "Currently not working", "Retired"]) {
+      assert.ok(!occ.needsDetailWhen!.includes(notAJob),
+        `${notAJob} must never see "what exactly do you do?"`);
+    }
     assert.equal(occ.detailKey, "profession");
     assert.equal(occ.detailPrompt, "And what exactly do you do?");
     assert.equal(occ.detailHelp, "For example: I work as a product manager.");
@@ -1180,4 +1190,76 @@ test("PM 2026-12-26: a Google sign-up's name claim pre-fills the onboarding name
   assert.match(page, /account\.via === "google" \? currentUser\(\)\.displayName : ""/);
   const flow = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
   assert.match(flow, /q\.key === "name" && !answers\.name \? googleName : ""/);
+});
+
+/* PM 2026-12-30: 'User said in tell me about yourself - "I moved or will
+   move to Udaipur because ... I am planning to setup a business here" and
+   "For work, I (professional, student, homemaker) ... I am an entrepreneur
+   but artistic too". We can add Enterpreneur as a pin and artist as a pin
+   too.'
+
+   The screen offered Student / Working professional / Homemaker /
+   Freelancer / Currently not working / Retired. Nothing fitted, so she was
+   left picking something untrue about herself.
+
+   The question stays EXCLUSIVE, per PM 2026-12-08 ("User MUST not be
+   allowed to select mutually exclusive descriptions. e.g student cant be
+   retired") - confirmed with the PM on the day. */
+describe("the occupation chips cover an entrepreneur and an artist", () => {
+  const occupation = () => questionByKey("occupation")!;
+
+  test("both are offered", () => {
+    const opts = occupation().options ?? [];
+    assert.ok(opts.includes("Entrepreneur"));
+    assert.ok(opts.includes("Artist"));
+  });
+
+  test("beside the other ways a person earns, not appended after Retired", () => {
+    const opts = occupation().options ?? [];
+    assert.ok(opts.indexOf("Entrepreneur") < opts.indexOf("Currently not working"));
+    assert.ok(opts.indexOf("Artist") < opts.indexOf("Retired"));
+  });
+
+  test("nothing that was there before was removed", () => {
+    const opts = occupation().options ?? [];
+    for (const o of ["Student", "Working professional", "Homemaker", "Freelancer",
+                     "Currently not working", "Retired"]) {
+      assert.ok(opts.includes(o), `${o} must still be offered`);
+    }
+  });
+
+  test("the one-only rule is untouched - a student still cannot be retired", () => {
+    assert.equal(occupation().exclusive, true);
+  });
+
+  test("both are asked what exactly they do", () => {
+    const when = occupation().needsDetailWhen ?? [];
+    assert.ok(when.includes("Entrepreneur"), "an entrepreneur has a business");
+    assert.ok(when.includes("Artist"), "an artist has a craft");
+  });
+
+  test("and the picks that are not a job are still never asked", () => {
+    const when = occupation().needsDetailWhen ?? [];
+    for (const o of ["Student", "Homemaker", "Currently not working", "Retired"]) {
+      assert.ok(!when.includes(o), `${o} must not be asked "what exactly do you do?"`);
+    }
+  });
+});
+
+describe("and the summary says them as a person would", () => {
+  test("each new label has its article", async () => {
+    const { buildParagraphs } = await import("../../src/frontend/lib/profileText.ts");
+    const line = (occ: string) =>
+      (buildParagraphs({ occupation: occ }).join(" ").match(/You're [^.]*\./) ?? [""])[0];
+    assert.equal(line("Entrepreneur"), "You're an entrepreneur.");
+    assert.equal(line("Artist"), "You're an artist.");
+  });
+
+  test("the older labels are unchanged", async () => {
+    const { buildParagraphs } = await import("../../src/frontend/lib/profileText.ts");
+    const line = (occ: string) =>
+      (buildParagraphs({ occupation: occ }).join(" ").match(/You're [^.]*\./) ?? [""])[0];
+    assert.equal(line("Student"), "You're a student.");
+    assert.equal(line("Freelancer"), "You're a freelancer.");
+  });
 });

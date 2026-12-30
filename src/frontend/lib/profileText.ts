@@ -473,6 +473,11 @@ const OCCUPATION_PHRASE: Record<string, string> = {
   "Working professional": "a working professional",
   "Homemaker": "a homemaker",
   "Freelancer": "a freelancer",
+  /* PM 2026-12-30. Without these the fallback lower-cases the label and
+     the summary reads "You're entrepreneur." - the article is the whole
+     reason this map exists. */
+  "Entrepreneur": "an entrepreneur",
+  "Artist": "an artist",
   "Currently not working": "currently not working",
   "Retired": "retired",
 };
