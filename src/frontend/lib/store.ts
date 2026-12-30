@@ -7187,7 +7187,14 @@ export function applyOnboardingAnswers(
       modality: "typed",
     };
   }
-  if (answers.profession) p.profession = answers.profession;
+  /* PM 2026-12-30: there is no "profession" question. The onboarding key
+     is OCCUPATION - clarify.ts even carries the alias
+     { profession: "occupation" } - so this line never fired for anyone,
+     profiles.profession stayed null, and the ASKER PROFILE sent to the
+     chatbot had no Profession line at all. Found by reading a real
+     profile row: occupation "Student", profession null. */
+  const occupation = answers.profession ?? answers.occupation;
+  if (occupation) p.profession = occupation;
   if (answers.moved_from) p.movedFrom = answers.moved_from;
   if (answers.native_place) p.nativePlace = answers.native_place;
   if (answers.weekends) p.weekends = answers.weekends;
