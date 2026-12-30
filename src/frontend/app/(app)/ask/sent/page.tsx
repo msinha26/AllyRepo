@@ -16,6 +16,13 @@ export default async function AskSentPage({
   searchParams: Promise<{ id?: string }>;
 }) {
   await requireUser();
+  /* The area catalogue, before any area id is turned into a name.
+     PM 2026-12-30: areas.areaById reads a PER-PROCESS cache that only
+     getAreas() fills, so on a lambda that had not already served a page
+     which warms it, every lookup missed and the area simply vanished -
+     the Queries pins and "Posted to locals of Bakrol" both went at once.
+     Instant for the 43 baseline cities; refreshes in the background. */
+  await areas.getAreas();
   const { id } = await searchParams;
   const req = id ? store.requestById(id) : undefined;
 

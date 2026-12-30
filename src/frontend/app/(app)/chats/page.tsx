@@ -22,6 +22,7 @@
  */
 
 import { requireUser } from "@/lib/session";
+import * as areas from "@/lib/areas";
 import Link from "next/link";
 import { myQuestions } from "@/lib/store";
 import { Empty } from "@/components/States";
@@ -29,6 +30,29 @@ import { QuestionsList } from "./QuestionsList";
 
 export default async function ChatsPage() {
   await requireUser();
+  /* THE CITY'S AREAS, BEFORE THE QUESTIONS ARE READ.
+ 
+     PM 2026-12-30: "Area pin for the housing / ask locals questions are
+     not visible anymore" - and every card read "Posted to locals in your
+     city" instead of "Posted to locals of Bakrol". Both come from the same
+     failed lookup: myQuestions() turns a request's stored area_id into a
+     name through areas.areaById, which reads areasSnapshot() - a
+     per-process cache written ONLY by getAreas().
+ 
+     Eight server pages warm it first (home, ask, picks, chats/new,
+     profile/edit, the people map, and two API routes). This one did not,
+     so on any lambda that had not already served one of those, the
+     snapshot was empty, every id missed, and the pins vanished. It reads
+     as intermittent because a warm lambda has them - which is why they
+     came back on their own earlier today.
+ 
+     requireUser() sets the active CITY but never fetches its areas, so it
+     is not enough on its own. The area NAME is persisted nowhere - only
+     area_id - so the catalogue is the only thing that can resolve it.
+ 
+     Costs nothing for the 43 baseline cities: getAreas serves the
+     committed OSM baseline instantly and refreshes in the background. */
+  await areas.getAreas();
   const questions = myQuestions();
 
   return (

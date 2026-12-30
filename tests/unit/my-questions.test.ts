@@ -84,8 +84,14 @@ describe("the chat screen", () => {
     assert.ok(capAt > LIST.indexOf("{q.isChatbot ? ("),
       "the 'Posted to ...' caption sits inside the non-chatbot branch only");
     assert.match(LIST, /q\.chatbotMessages\.map\(\(m\) => \(/, "the expanded thread renders the session's Q&A");
-    assert.match(STORE, /isChatbot: r\.sessionId != null/);
-    assert.match(STORE, /chatbotMessages: cbSession/);
+    /* PM 2026-12-30: EITHER signal now marks it a chatbot question. The
+       session id alone is null on every request row written before the
+       chatbot began sending it, so a historical question lost its identity
+       the moment it was hydrated rather than remembered - which is why the
+       "Answered by Ally" tab showed 0 of 7. The message->request link does
+       not depend on it. */
+    assert.match(STORE, /isChatbot: r\.sessionId != null \|\| byRequest\.length > 0,/);
+    assert.match(STORE, /chatbotMessages: \(cbSession\?\.messages \?\? byRequest\)\.map/);
   });
 
   test("a like / dislike given in the home chat is shown on the Ally answer in My Queries", () => {

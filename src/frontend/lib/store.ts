@@ -48,7 +48,7 @@ import {
 import type {
   Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, CityPlanContentRecord, CityPlanItem, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentGroup, ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
-  ChatDraft, ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
+  ChatDraft, ChatbotMessage, ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 import * as planContent from "./planContent.ts";
@@ -1214,6 +1214,38 @@ export function chatbotSession(): ChatbotSession {
 /** Any of the acting person's chatbot sessions - the live one or an ended
  *  one from the history - by id, so a My Queries entry can show the whole
  *  session's Q&A even after the person dismissed the chat on Home. */
+/** Every chatbot message of this person's that belongs to one request.
+ *
+ *  PM 2026-12-30: "Questions to Ally chatbot and responses is not visible
+ *  under Queries -> Answered by Ally. They were visible earlier." The tab
+ *  showed 0 while All showed 7 - and two of those seven ("Why does the sun
+ *  shine?", "how does this ally system work?") are plainly chatbot
+ *  questions, listed as "Posted to locals in your city".
+ *
+ *  isChatbot read ONE field: requests.session_id. That is set when the row
+ *  is written and null on every row written before the chatbot started
+ *  sending it, so a historical question loses its identity the moment it
+ *  is hydrated rather than remembered - which is exactly why they were
+ *  "visible earlier" and are not now. The same family as every other
+ *  in-process-memory-read-as-truth bug on this app.
+ *
+ *  A chatbot message carries requestId (request_app_key in the database),
+ *  written on the same mirror pass, so the link survives independently.
+ *  Searched across the live session AND the history, because a dismissed
+ *  session keeps its messages only in the history copy. */
+export function chatbotMessagesForRequest(requestId: string): ChatbotMessage[] {
+  const uid = actingUserId();
+  const out: ChatbotMessage[] = [];
+  for (const sess of (db().chatbotHistory ??= {})[uid] ?? []) {
+    for (const m of sess.messages) if (m.requestId === requestId) out.push(m);
+  }
+  const live = db().chatbot[uid];
+  if (live) for (const m of live.messages) {
+    if (m.requestId === requestId && !out.some((x) => x.id === m.id)) out.push(m);
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
 export function chatbotSessionById(sessionId: string): ChatbotSession | undefined {
   const uid = actingUserId();
   /* The history entry wins: after a dismiss the live record keeps the id but
@@ -5701,6 +5733,9 @@ export function myQuestions() {
          locals of ...". The thread's Q&A comes from the session itself -
          the last question and answer in it being the entry's question. */
       const cbSession = r.sessionId ? chatbotSessionById(r.sessionId) : undefined;
+      /* The session may be gone or its id never stored; the messages still
+         name the request they came from. */
+      const byRequest = cbSession ? [] : chatbotMessagesForRequest(r.id);
       /* PM 2026-12-24: every area the question was posted to (multi-select
          "Where should Ally look?", max 5) - the My Queries card shows one
          pin per area. */
@@ -5727,13 +5762,15 @@ export function myQuestions() {
         areaNames,
         prefLabels,
         postedToKind: (single ? "person" : "area") as "person" | "area",
-        isChatbot: r.sessionId != null,
-        chatbotMessages: cbSession
-          ? cbSession.messages.map((m) => ({
-              id: m.id, role: m.role, text: m.text, at: m.at,
-              sources: m.sources ?? [], vote: chatbotVoteOf(m.id),
-            }))
-          : [],
+        /* EITHER signal is enough. session_id is null on every request
+           written before the chatbot started sending it, so on its own it
+           loses a historical question's identity on hydration (PM
+           2026-12-30). The message->request link does not. */
+        isChatbot: r.sessionId != null || byRequest.length > 0,
+        chatbotMessages: (cbSession?.messages ?? byRequest).map((m) => ({
+          id: m.id, role: m.role, text: m.text, at: m.at,
+          sources: m.sources ?? [], vote: chatbotVoteOf(m.id),
+        })),
         responses,
         replyCount: responses.reduce((n, g) => n + g.messages.length, 0),
         localCount: responses.length,

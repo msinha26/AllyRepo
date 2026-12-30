@@ -7,6 +7,7 @@
    message never reaches the other person. */
 
 import { requireUser } from "@/lib/session";
+import * as areas from "@/lib/areas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser, messagesIn, myThreads, publicPerson, requestById, threadById } from "@/lib/store";
@@ -24,6 +25,13 @@ export default async function ChatPage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  /* The area catalogue, before any area id is turned into a name.
+     PM 2026-12-30: areas.areaById reads a PER-PROCESS cache that only
+     getAreas() fills, so on a lambda that had not already served a page
+     which warms it, every lookup missed and the area simply vanished -
+     the Queries pins and "Posted to locals of Bakrol" both went at once.
+     Instant for the 43 baseline cities; refreshes in the background. */
+  await areas.getAreas();
 
   const { threadId } = await params;
   const thread = threadById(threadId);

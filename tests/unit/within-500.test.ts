@@ -155,3 +155,47 @@ describe("4. the prompt's own half: citations and repetition", () => {
     assert.match(V18, /\{\{_voice\.md\}\}/);
   });
 });
+
+
+/* PM 2026-12-30: "Questions to Ally chatbot and responses is not visible
+   under Queries -> Answered by Ally. They were visible earlier."
+
+   The tab showed 0 while All showed 7 - and two of those seven ("Why does
+   the sun shine?", "how does this ally system work?") are plainly chatbot
+   questions, listed as "Posted to locals in your city".
+
+   isChatbot read ONE field: requests.session_id. It is set when the row is
+   written and NULL on every row written before the chatbot began sending
+   it, so a historical question loses its identity the moment it is
+   hydrated rather than remembered - which is precisely why they were
+   "visible earlier" and are not now. Same family as every other
+   in-process-memory-read-as-truth bug on this app. */
+describe("a chatbot question stays a chatbot question after hydration", () => {
+  test("either signal is enough - the session id OR the message link", () => {
+    assert.match(STORE, /isChatbot: r\.sessionId != null \|\| byRequest\.length > 0,/);
+  });
+
+  test("the link is the message's own requestId, which is mirrored beside it", () => {
+    assert.match(STORE, /export function chatbotMessagesForRequest\(requestId: string\): ChatbotMessage\[\]/);
+    assert.match(STORE, /if \(m\.requestId === requestId\)/);
+    const persist = read("src/frontend/lib/persist.ts");
+    assert.match(persist, /request_app_key: msg\.requestId \?\? null,/,
+      "written on the same mirror pass, so the link survives on its own");
+  });
+
+  test("a dismissed session keeps its messages only in the history copy", () => {
+    const fn = STORE.slice(STORE.indexOf("export function chatbotMessagesForRequest"),
+      STORE.indexOf("export function chatbotSessionById"));
+    assert.match(fn, /db\(\)\.chatbotHistory/);
+    assert.match(fn, /db\(\)\.chatbot\[uid\]/, "and the live one");
+    assert.match(fn, /!out\.some\(\(x\) => x\.id === m\.id\)/, "without counting one twice");
+  });
+
+  test("and the Q&A still renders when the session id does not resolve", () => {
+    assert.match(STORE, /chatbotMessages: \(cbSession\?\.messages \?\? byRequest\)\.map/);
+  });
+
+  test("the fallback is only consulted when the session is actually missing", () => {
+    assert.match(STORE, /const byRequest = cbSession \? \[\] : chatbotMessagesForRequest\(r\.id\);/);
+  });
+});
