@@ -1324,6 +1324,27 @@ export function ensureChatbotReply(): void {
   persist.mirror(() => persist.persistChatbotMessage(uid, { ...msg, sessionId: s.id }));
 }
 
+/** PM 2026-12-30: the city a profile summary names that ISN'T the one
+ *  they are settling in - "that is why you moved to Delhi" in the summary
+ *  of somebody settling into Anand. Returns the name so the context can
+ *  point at it, or null when there is nothing to flag.
+ *
+ *  Only cities Ally knows, so an ordinary word is never mistaken for one,
+ *  and never the person's own city or the place they moved FROM, which it
+ *  is perfectly normal for a summary to mention. */
+function summaryNamesAnotherCity(summary: string, cityName: string): string | null {
+  const mine = cityName.trim().toLowerCase();
+  const from = (profile().movedFrom ?? "").toLowerCase();
+  const text = summary.toLowerCase();
+  for (const c of cities.CITIES) {
+    const n = c.name.trim();
+    const low = n.toLowerCase();
+    if (!low || low === mine || from.includes(low)) continue;
+    if (new RegExp(`\\b${low.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text)) return n;
+  }
+  return null;
+}
+
 export async function chatbotAsk(question: string): Promise<void> {
   const uid = actingUserId();
   let s = db().chatbot[uid] ?? { id: `cs-${uid}-${Date.now()}`, open: true, messages: [] };
@@ -1469,6 +1490,28 @@ export async function chatbotAsk(question: string): Promise<void> {
     p.weekends ? `Weekends: ${p.weekends}` : null,
     p.passion ? `Passion: ${p.passion}` : null,
     p.goals ? `Goals: ${p.goals}` : null,
+    /* PM 2026-12-30: THE FIELDS ABOVE WIN.
+       Her stored summary says "that is why you moved to Delhi" - she
+       moved to Anand, and `City they are settling in: Anand` is four
+       lines above it. The summary is her own dictated words, transcribed
+       from speech, and it carries whatever she said including a slip
+       like that one. Ally does not rewrite a person's own statement
+       (PRD: what they type is what a helper reads, verbatim), so the
+       summary goes in untouched and the model is told which half of a
+       disagreement is the record.
+
+       A named contradiction beats a general caution, so when the summary
+       mentions a city that is NOT the one they are settling in, it is
+       pointed at by name. */
+    p.summaryPrivate
+      ? "Their own profile summary follows. It is their own words, transcribed from "
+        + "speech, so it may contain slips. WHERE IT DISAGREES WITH THE FIELDS ABOVE, "
+        + "THE FIELDS ARE RIGHT - they are the record, the summary is a retelling."
+      : null,
+    p.summaryPrivate && summaryNamesAnotherCity(p.summaryPrivate, cityName)
+      ? `(For example its mention of ${summaryNamesAnotherCity(p.summaryPrivate, cityName)} `
+        + `- they are settling in ${cityName}.)`
+      : null,
     p.summaryPrivate ? `Their own profile summary: ${p.summaryPrivate.slice(0, 600)}` : null,
   ].filter(Boolean).join("\n");
   /* PM 2026-12-29: A THIN FOLLOW-UP IS ASKED ABOUT, NOT GUESSED AT.
