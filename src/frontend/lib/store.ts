@@ -2642,7 +2642,14 @@ async function buildPicksAsync(
       .test(req.questionText.toLowerCase());
   let eventPicks: Array<{ title: string; startsAt: string; bookingUrl: string }> = [];
   if (wantsEvents) {
-    const found = await eventsClient().search({ areaName: area.name, lookaheadDays: EVENTS_LOOKAHEAD_DAYS });
+    /* PM 2026-12-30: THE CITY GOES TOO. Without it the query said
+       "events in {area}" - a neighbourhood a search engine cannot place -
+       and nothing checked the event's own location, so a Hyderabad New
+       Year party was shown to someone settling into Udaipur. */
+    const found = await eventsClient().search({
+      areaName: area.name, cityName: myCityNameOf(actingUserId()),
+      lookaheadDays: EVENTS_LOOKAHEAD_DAYS,
+    });
     if (found.events.length > 0) {
       collectSources(req.id, [
         { kind: "web_search", name: EVENTS_SOURCE_NAME, url: null },
@@ -5136,7 +5143,10 @@ export async function eventsNear(areaId: string): Promise<
 > {
   const area = areas.areaById(areaId);
   if (!area) return [];
-  const { events } = await eventsClient().search({ areaName: area.name, lookaheadDays: EVENTS_LOOKAHEAD_DAYS });
+  const { events } = await eventsClient().search({
+    areaName: area.name, cityName: myCityNameOf(actingUserId()),
+    lookaheadDays: EVENTS_LOOKAHEAD_DAYS,
+  });
   return events;
 }
 
@@ -5272,7 +5282,10 @@ export async function eventsForHome(): Promise<
   if (!whereFinal) return [];
   let events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }> = [];
   try {
-    ({ events } = await eventsClient().search({ areaName: whereFinal, lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags() }));
+    ({ events } = await eventsClient().search({
+      areaName: whereFinal, cityName: myCityNameOf(actingUserId()),
+      lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags(),
+    }));
   } catch (e) {
     console.warn("events search failed, serving the last good list -",
       e instanceof Error ? e.message : String(e));

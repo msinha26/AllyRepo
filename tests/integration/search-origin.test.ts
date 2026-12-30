@@ -753,7 +753,7 @@ describe("PM 2026-12-27: events are actually fetched (schema.org extraction + ho
        happening 30 days from today's date". Declared once as
        EVENTS_LOOKAHEAD_DAYS so the three call sites and the empty-state
        copy cannot drift apart. */
-    assert.match(body, /areaName: whereFinal, lookaheadDays: EVENTS_LOOKAHEAD_DAYS/);
+    assert.match(body, /areaName: whereFinal, cityName: myCityNameOf\(actingUserId\(\)\)/);
   });
 });
 
@@ -794,7 +794,7 @@ describe("PM 2026-12-27: Brave results are chosen/ranked by the user's profile a
     const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
     assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{\s*\n\s*likes: \[\.\.\.me\.interests/);
     assert.match(S, /absoluteNos: p\.absoluteNos/);
-    assert.match(S, /eventsClient\(\)\.search\(\{ areaName: whereFinal, lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags\(\) \}\)/);
+    assert.match(S, /eventsClient\(\)\.search\(\{\s*\n?\s*areaName: whereFinal, cityName: myCityNameOf\(actingUserId\(\)\),\s*\n?\s*lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags\(\),/);
     const E = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/integrations/events.ts"), "utf8");
     assert.match(E, /const likeQ = \(args\.prefs \?\? \[\]\)\.filter\(Boolean\)\.slice\(0, 3\)\.join\(" "\)/);
   });

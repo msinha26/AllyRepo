@@ -74,6 +74,43 @@ export function eventFromSearchResult(raw: {
 /** PM 2026-12-27: read one result page's schema.org Event JSON-LD and map it
  *  to events. Bounded (6 s per page); any failure yields [] - a page Ally
  *  cannot read never invents a date (PRD 11.5, 13.2). */
+/* IS THIS EVENT WHERE THE PERSON IS?
+ *
+ * PM 2026-12-30: "Evaluate why event which is happening in Hyderabad is
+ * shown while the area which is the settle-in area is Udaipur ... let me
+ * know why someone who settled in or is planning to settle in Udaipur is
+ * shown an event which is happening in Hyderabad."
+ *
+ * Because nothing asked. The page's own schema.org location was parsed,
+ * printed on the card ("Happening at Hyderabad, India") and never
+ * compared with the city - under a rail headed "Coming up near you".
+ *
+ * Anchoring the query to the city makes the right events more likely; it
+ * cannot make a wrong one impossible, because a search engine answers
+ * what it likes. This is the part that can: the event's OWN stated place
+ * has to name the city or the area, or Ally does not show it.
+ *
+ * An event with no city to check against is let through unchanged - that
+ * is the stub's path and the tests', and a missing city is not evidence
+ * the event is far away.
+ *
+ * Matched on the whole word, so "Anand" does not pass "Anandpur", and
+ * accent/case differences are folded first.
+ */
+export function isWhereTheyAre(
+  placeName: string,
+  cityName?: string,
+  areaName?: string,
+): boolean {
+  const city = (cityName ?? "").trim();
+  if (!city) return true;
+  const fold = (x: string) =>
+    x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const hay = ` ${fold(placeName)} `;
+  const names = [city, areaName ?? ""].map(fold).filter(Boolean);
+  return names.some((n) => n !== "" && hay.includes(` ${n} `));
+}
+
 async function eventsFromPage(pageUrl: string, fallbackTitle: string): Promise<EventResult[]> {
   if (!/^https:\/\//.test(pageUrl)) return [];
   try {
@@ -126,7 +163,15 @@ function live(key: string): EventsClient {
       /* PM 2026-12-27: the person's likes shape the events query too, so the
          raw results already fit their preferences. */
       const likeQ = (args.prefs ?? []).filter(Boolean).slice(0, 3).join(" ");
-      const q = `events in ${args.areaName} this week${likeQ ? ` ${likeQ}` : ""}`;
+      /* PM 2026-12-30: this asked for "events in {areaName}" - a
+         NEIGHBOURHOOD name. A search engine cannot place "Aala Ki Dhani",
+         so it answered nationally and a Hyderabad New Year party came
+         back for someone in Udaipur. The city anchors the query; the area
+         still narrows it when there is one. */
+      const where = [args.areaName, args.cityName]
+        .map((x) => (x ?? "").trim()).filter(Boolean)
+        .filter((x, i, all) => all.indexOf(x) === i).join(" ");
+      const q = `events in ${where} this week${likeQ ? ` ${likeQ}` : ""}`;
       try {
         const res = await fetch(
           `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&freshness=pw`,
@@ -155,7 +200,11 @@ function live(key: string): EventsClient {
         const seen = new Set<string>();
         const events = [...fromSearch, ...fromPages]
           .filter((e) => (seen.has(e.bookingUrl) ? false : (seen.add(e.bookingUrl), true)))
-          .filter((e) => withinWindow(e.startsAt, args.lookaheadDays));
+          .filter((e) => withinWindow(e.startsAt, args.lookaheadDays))
+          /* The event's own stated place has to be this city, or the rail
+             would be telling someone in Udaipur about a Hyderabad party
+             under the words "near you" (PM 2026-12-30). */
+          .filter((e) => isWhereTheyAre(e.placeName, args.cityName, args.areaName));
 
         return { events, sourceName: EVENTS_SOURCE_NAME };
       } catch {

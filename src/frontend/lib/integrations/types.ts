@@ -169,7 +169,20 @@ export interface EventResult {
 
 export interface EventsClient {
   /** GET https://api.search.brave.com/res/v1/web/search */
-  search(args: { areaName: string; lookaheadDays: number; /** PM 2026-12-27: the person's likes, folded into the query. */ prefs?: string[] }): Promise<{
+  search(args: {
+    areaName: string;
+    /** THE CITY. PM 2026-12-30: a Hyderabad New Year party was shown to
+     *  someone settling into Udaipur, under a rail headed "Coming up near
+     *  you". The query said "events in {areaName}" - a NEIGHBOURHOOD name,
+     *  which a web search cannot place, so it answered nationally; and the
+     *  location parsed back off the page was displayed without ever being
+     *  checked against where the person actually is. The city is both the
+     *  query's anchor and the test an event has to pass. */
+    cityName?: string;
+    lookaheadDays: number;
+    /** PM 2026-12-27: the person's likes, folded into the query. */
+    prefs?: string[];
+  }): Promise<{
     events: EventResult[];
     sourceName: string;
   }>;
