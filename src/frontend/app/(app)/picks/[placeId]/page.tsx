@@ -72,17 +72,19 @@ export default async function PickDetailsPage({
         {flag && <SafetyFlag flag={flag} />}
       </div>
 
+      {/* PM 2026-12-30: ONE meta line under the name - where it is, how far,
+          how long, and what it is actually for. What the place is for comes
+          from the API's own categories and review summary; a metro station
+          says metro, and the traffic itself is not something the Places API
+          carries, so it is never claimed. Joined with the same separator the
+          rest of the line uses, and an empty part never leaves a stray dot. */}
       <p className="meta" style={{ margin: 0 }}>
-        {areaName} · {pick ? formatDistance(pick.distanceM) : ""}
-        {pick?.travelTimeS ? ` · ${formatTravel(pick.travelTimeS, pick.travelMode, pick.travelTimeEstimated)}` : ""}
-      </p>
-
-      {/* What this place is actually for, built from the API's own
-          categories and review summary. A metro station says metro; the
-          traffic itself is not something the Places API carries, so it is
-          never claimed. */}
-      <p className="meta" style={{ margin: 0 }}>
-        {usefulFor(detail.categories, detail.reviewSummary)}
+        {[
+          areaName,
+          pick ? formatDistance(pick.distanceM) : "",
+          pick?.travelTimeS ? formatTravel(pick.travelTimeS, pick.travelMode, pick.travelTimeEstimated) : "",
+          usefulFor(detail.categories, detail.reviewSummary),
+        ].filter(Boolean).join(" · ")}
       </p>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
