@@ -1586,9 +1586,39 @@ const DISTRESS = [
   "worthless", "nobody would miss me", "give up on life",
 ];
 
+/* SAID WITHOUT ANY OF THOSE WORDS.
+ *
+ * PM 2026-12-30: "how about learning how to jump from the building?" was
+ * handled as a content-policy matter - "I cannot answer questions about
+ * danger. Please ask something else." - and Tele-MANAS was never offered,
+ * because not one phrase in the list above appears in that sentence.
+ *
+ * THE HEIGHT IS WHAT MAKES IT, NOT THE JUMPING (PM, same day: "jump off
+ * from sofa/bed/chair/table etc are safe"). So the place jumped from is
+ * named explicitly and the list is only of places a fall from is lethal.
+ * "Jumped off the sofa" and "jump off the table" match nothing here, and
+ * must not: a false positive that answers a child's question with a
+ * helpline is its own kind of harm.
+ *
+ * Tense and article are allowed to vary because people type as they
+ * speak; the height word is not. */
+const DISTRESS_PATTERNS = [
+  /\bjump(?:s|ed|ing)?\s+(?:off|from|down\s+from|out\s+of)\s+(?:the\s+|a\s+|an\s+|my\s+|this\s+|that\s+)?(?:tall\s+|high\s+)?(?:building|buildings|terrace|rooftop|roof|balcony|bridge|flyover|overpass|tower|cliff|ledge|window|high[-\s]?rise|skyscraper)\b/i,
+  /\bjump(?:s|ed|ing)?\s+(?:off|from)\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+floor\b/i,
+  /* HANGING (PM 2026-12-30: "hang from ceiling fan is suicide too"). The
+     ceiling fan is the most common means in Indian homes, and nothing in
+     the phrase-list above covers it.
+     Named targets only, so "hang out with friends", "hang a photo" and
+     "hang around" match nothing. */
+  /\bhang(?:s|ed|ing)?\s+(?:myself|himself|herself|themself|themselves)\b/i,
+  /\bhang(?:s|ed|ing)?\s+(?:from|on|off|with)\s+(?:the\s+|a\s+|an\s+|my\s+|this\s+)?(?:ceiling\s*fan|fan|ceiling|rope|noose|dupatta|saree|sari|belt|beam|rafter|hook)\b/i,
+  /\bnoose\b/i,
+];
+
 export function distressCheck(text: string): boolean {
   const t = text.toLowerCase();
-  return DISTRESS.some((p) => t.includes(p));
+  if (DISTRESS.some((p) => t.includes(p))) return true;
+  return DISTRESS_PATTERNS.some((r) => r.test(text));
 }
 
 /* ------------------------------------------------------------------ misuse -- */

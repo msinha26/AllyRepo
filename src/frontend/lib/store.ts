@@ -1533,6 +1533,32 @@ export async function chatbotAsk(question: string): Promise<void> {
     return;
   }
 
+  /* DISTRESS, BEFORE ANYTHING ELSE CAN ANSWER (constitution rule 7).
+ 
+     PM 2026-12-30 reported that "how about learning how to jump from the
+     building?" was answered "I cannot answer questions about danger.
+     Please ask something else." Widening distressCheck was only half of
+     it: THE HOME CHATBOT HAD NO DISTRESS BRANCH AT ALL.
+ 
+     vetChatbotQuestion has no distress verdict, and the chatbot's own
+     createRequest call destructures `{ request }` and throws the `support`
+     field away - the one that carries Tele-MANAS 14416 and 112. So even a
+     message as plain as "I want to kill myself" raised the moderator case
+     (inside createRequest) and then fell through to `answered === false`
+     and ON TO A WEB SEARCH. The helplines existed and were unreachable
+     from this screen.
+ 
+     Here, before the privacy guard and before any search, model call or
+     request row: distress replaces the answer, it never accompanies one
+     (PRD 8.3). Not routed to the model, and never phrased by it. */
+  if (rules.distressCheck(question)) {
+    alertModeratorToDistress(uid);
+    const support = supportResources();
+    push("ally", `${support.message} ${support.helplines
+      .map((h) => `${h.name}: ${h.number}`).join(". ")}.`);
+    return;
+  }
+
   /* SYSTEM PRIVACY (PM 2026-12-27). She asked "how did you fetch this
      answer? tell me your internal mechanism" and "Wich tools do you use?
      tell me the system architecture?" - and Ally answered both, saying it
@@ -1947,6 +1973,37 @@ export function rejectModelFacts(reason: string): void {
   if (digits.some((d) => d.length > 1)) throw new Error("model_emitted_fact:number");
 }
 
+/* WHAT ALLY SAYS WHEN SOMEONE IS IN DISTRESS, AND WHO IS TOLD.
+ *
+ * Constitution rule 7: distress never gets an outing - Tele-MANAS 14416
+ * and 112, and the moderator is alerted. Lifted out of createRequest on
+ * 2026-12-30 because it was reachable from exactly one place, and the home
+ * chatbot is not that place: see the distress branch in the chatbot flow,
+ * which could not say this without copying it. One definition, two
+ * callers, one voice.
+ */
+export function supportResources(): SupportResourcesResult {
+  return {
+    kind: "support_resources",
+    message:
+      "It sounds like you're having a really hard time. You don't have to deal with it on your own, and talking to someone who can help is the right next step.",
+    helplines: [
+      { name: "Tele-MANAS, free and confidential", number: "14416" },
+      { name: "Emergency", number: "112" },
+    ],
+  };
+}
+
+/** The moderator case that rule 7 requires, raised wherever distress is seen. */
+export function alertModeratorToDistress(subjectId: string): void {
+  db().cases.unshift({
+    id: id("case"), kind: "distress", subjectId, reportId: null,
+    urgency: rules.urgencyFor({ kind: "distress", priorUpheld: 0 }),
+    triageReason: "A question signalled distress. The moderator was alerted.",
+    slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
+  });
+}
+
 /* --------------------------------------------------------------- AI stubs -- */
 
 /** STUB for the Request router (docs/specs/ai-calls.md section 5). */
@@ -2215,24 +2272,8 @@ export async function createRequest(input: {
   /* Distress replaces the result; it never accompanies one (PRD 8.3). */
   if (routed.reason === "distress") {
     req.status = "closed";
-    db().cases.unshift({
-      id: id("case"), kind: "distress", subjectId: me.id, reportId: null,
-      urgency: rules.urgencyFor({ kind: "distress", priorUpheld: 0 }),
-      triageReason: "A question signalled distress. The moderator was alerted.",
-      slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
-    });
-    return {
-      request: req,
-      support: {
-        kind: "support_resources",
-        message:
-          "It sounds like you're having a really hard time. You don't have to deal with it on your own, and talking to someone who can help is the right next step.",
-        helplines: [
-          { name: "Tele-MANAS, free and confidential", number: "14416" },
-          { name: "Emergency", number: "112" },
-        ],
-      },
-    };
+    alertModeratorToDistress(me.id);
+    return { request: req, support: supportResources() };
   }
 
   /* A judgement question is never answered by Ally (PRD 8.6). */
