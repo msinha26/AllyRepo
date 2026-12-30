@@ -26,7 +26,16 @@
 
 import { composeSystemPrompt, CHATBOT_SMALLTALK_PROMPT } from "./prompts/compose.ts";
 
-const MODEL = "mistral-large-latest";
+/* THE SAME MODEL THE CITY ANSWER USES, chosen the same way.
+ *
+ * PM 2026-12-30: "hey" came back with the code-written fallback twice in
+ * a row, word for word. This was hardcoded to mistral-large-latest while
+ * every working call in the app reads MISTRAL_MODEL and falls back to
+ * mistral-small-latest - so if the key or the deployment does not serve
+ * large, every request here 400'd and took the fallback, silently and
+ * every time. A second model name is a second thing to keep in step, and
+ * it was out of step the day it was written. */
+const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 /* Shorter than the city answer's: there is nothing to look up, so a slow
    reply here is worse than a plain one. */
 const TIMEOUT_MS = 9_000;
@@ -108,7 +117,13 @@ export async function smallTalkReply(input: SmallTalkInput): Promise<string | nu
       }),
       signal: controller.signal,
     } as Parameters<FetchFn>[1]);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      /* LOUD, like the city answer's. This returned null in silence, so a
+         call that failed on every single request looked exactly like a
+         model that had nothing to say (PM 2026-12-30). */
+      console.warn(`chatbot smalltalk: ${res.status} - the fixed reply answers instead`);
+      return null;
+    }
     const data = await res.json();
     const raw = data?.choices?.[0]?.message?.content;
     const text = cleanReply(typeof raw === "string" ? raw : "");
@@ -121,7 +136,9 @@ export async function smallTalkReply(input: SmallTalkInput): Promise<string | nu
        no name, so the reply is refused and the code-written greeting (which
        composes the name itself) answers instead. */
     return text !== null && callsThemTheWrongName(text, input.firstName) ? null : text;
-  } catch {
+  } catch (e) {
+    console.warn("chatbot smalltalk: call failed -",
+      e instanceof Error ? `${e.name}: ${e.message}` : String(e));
     return null;
   } finally {
     clearTimeout(timer);

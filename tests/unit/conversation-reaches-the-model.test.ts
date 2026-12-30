@@ -110,7 +110,10 @@ describe("the floor is intact - every validation still runs", () => {
 
   test("a model that is down costs the tone of a reply, never the reply", () => {
     assert.match(CALL, /if \(!apiKey\) return null;/);
-    assert.match(CALL, /\} catch \{\n\s*return null;/);
+    /* It logs now before returning null: a call that failed on every
+       single request looked exactly like a model with nothing to say
+       (PM 2026-12-30). */
+    assert.match(CALL, /\} catch \(e\) \{\n\s*console\.warn\("chatbot smalltalk: call failed -",/);
     assert.match(STORE, /\}\)\.catch\(\(\) => null\);/);
   });
 
@@ -288,5 +291,33 @@ describe("'anything else' is two questions, so Ally asks which", () => {
     assert.match(PROMPT, /NAME THE TOPIC THAT WAS RUNNING/);
     assert.match(PROMPT, /Do you mean more on settling in and meeting people, or something/);
     assert.match(PROMPT, /That answers a question they did not ask/);
+  });
+});
+
+/* PM 2026-12-30: "hey" came back with the code-written fallback TWICE,
+   word for word - and that string is the fixed reply, not a model one.
+   The conversational call was hardcoded to mistral-large-latest while
+   every other call in the app reads MISTRAL_MODEL, which the deployment
+   sets. So it 400'd on every request and took the fallback, silently. */
+describe("the conversational call uses the model the app is configured with", () => {
+  test("every model call in the app picks it the same way", () => {
+    const files = ["cityAnswer", "placeAskVet", "questionSummary", "replyAssess", "smallTalk"];
+    for (const f of files) {
+      const src = read(`src/frontend/lib/${f}.ts`);
+      assert.match(src, /^const MODEL = process\.env\.MISTRAL_MODEL\?\.trim\(\) \|\| "mistral-small-latest";$/m,
+        `${f}.ts must not hardcode a model - a second name is a second thing to keep in step`);
+    }
+  });
+
+  test("and no model name is hardcoded into a request body", () => {
+    const src = read("src/frontend/lib/smallTalk.ts").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/mistral-large/.test(src));
+    assert.match(src, /model: MODEL,/);
+  });
+
+  test("a failed call says so, rather than looking like a model with nothing to say", () => {
+    const src = read("src/frontend/lib/smallTalk.ts");
+    assert.match(src, /console\.warn\(`chatbot smalltalk: \$\{res\.status\} - the fixed reply answers instead`\)/);
+    assert.match(src, /console\.warn\("chatbot smalltalk: call failed -"/);
   });
 });
