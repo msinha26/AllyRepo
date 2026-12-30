@@ -12,11 +12,17 @@ import { join } from "node:path";
 const CHATS_DIR = join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "chats");
 const PAGE = readFileSync(join(CHATS_DIR, "page.tsx"), "utf8");
 const LIST = readFileSync(join(CHATS_DIR, "QuestionsList.tsx"), "utf8");
+const PAGER = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "pager.ts"), "utf8");
 const CSS = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "globals.css"), "utf8");
 
 describe("My Queries paginates at 10 per category tab", () => {
   test("the page size is 10 and the FILTERED list slices by pages", () => {
-    assert.match(LIST, /export const QUESTIONS_PAGE = 10;/);
+    /* PM 2026-12-30: the page size and the window arithmetic moved to
+       lib/pager.ts so they could be tested as values instead of as a regex
+       over a .tsx the test runner cannot even load. Re-exported from here,
+       so every screen that had it from this file still does. */
+    assert.match(LIST, /export \{ QUESTIONS_PAGE \} from "@\/lib\/pager";/);
+    assert.match(PAGER, /export const QUESTIONS_PAGE = 10;/);
     assert.match(LIST, /filtered\.slice\(\(current - 1\) \* QUESTIONS_PAGE, current \* QUESTIONS_PAGE\)/);
     assert.match(LIST, /const totalPages = Math\.max\(1, Math\.ceil\(filtered\.length \/ QUESTIONS_PAGE\)\)/);
     /* PM 2026-12-16: a real pager - previous, numbered pages, next - so the
@@ -43,7 +49,11 @@ describe("My Queries paginates at 10 per category tab", () => {
     assert.ok(!/>\s*\{t\.label\}\s*<span/.test(LIST), "no count span inside the tab button");
     assert.match(LIST, /\{postedCount\} posted · \{responsesCount\}/);
     assert.ok(!/Search queries/.test(LIST), "no search feature, per the standing instruction");
-    assert.match(LIST, /useEffect\(\(\) => \{ setPage\(1\); \}, \[tab\]\)/, "switching tab restarts at page 1");
+    /* Switching tab still restarts at page 1 - but in the HANDLER now, not
+       in an effect. The effect ran after paint, so page 3 of the new tab
+       flashed before it snapped back (PM 2026-12-30). */
+    assert.match(LIST, /onClick=\{\(\) => \{ setTab\(t\.key\); go\(1, false\); \}\}/,
+      "switching tab restarts at page 1");
   });
 
   test("the tab bar styles match the reference: hairline divider, gray active pill", () => {

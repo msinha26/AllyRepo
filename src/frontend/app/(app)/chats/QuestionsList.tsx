@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { pageWindow, QUESTIONS_PAGE } from "@/lib/pager";
 import Link from "next/link";
 import { VerifyBadge } from "@/components/VerifyBadge";
 import { stamp, relative } from "@/lib/when";
@@ -11,7 +12,9 @@ type Q = ReturnType<typeof store.myQuestions>[number];
 
 /* Pagination after 10 questions per category tab (All / Answered by Ally /
    Community); a ‹ 1 2 3 › pager navigates the pages. */
-export const QUESTIONS_PAGE = 10;
+/* Re-exported so the screens that had it from here keep working; the
+   arithmetic itself lives in lib/pager.ts, where it can be tested. */
+export { QUESTIONS_PAGE } from "@/lib/pager";
 
 type Tab = "all" | "ally" | "community";
 
@@ -126,10 +129,81 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
      pill expands them (name, date-time, text, thumbs). */
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const totalPages = Math.max(1, Math.ceil(filtered.length / QUESTIONS_PAGE));
+  /* The clamp is the guard for a list that SHRANK under the page the person
+     is on - a question answered and filtered away must never strand them on
+     an empty page. Kept, and the mount read below clamps the same way. */
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * QUESTIONS_PAGE, current * QUESTIONS_PAGE);
-  /* Switching category starts at that category's first page. */
-  useEffect(() => { setPage(1); }, [tab]);
+
+  const topRef = useRef<HTMLDivElement | null>(null);
+  /* The card the mount read is trying to reach, scrolled to once its page
+     has actually rendered. */
+  const pendingHash = useRef<string | null>(null);
+
+  /* WHICH PAGE TO OPEN ON.
+   *
+   * PM 2026-12-30, two faults with one cause - the page lived only in this
+   * component's head:
+   *
+   *   - /chats#q-<id> (the link after asking, ask/sent) scrolled to a card
+   *     that was not rendered, because the question was on page 2. The link
+   *     silently did nothing.
+   *   - leaving and coming back lost the page.
+   *
+   * So the URL carries it. Read here on mount rather than through
+   * useSearchParams, which in the App Router deopts the whole route to
+   * client rendering unless it is wrapped in Suspense - a far worse trade
+   * than the bug, on a screen whose server render is the point. A pager
+   * needs no shareable link; the only reader is this component, on mount.
+   *
+   * The hash wins over ?page=: it names a specific question, which is a
+   * stronger intent than a remembered page. */
+  useEffect(() => {
+    const hash = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    const wanted = hash.startsWith("q-") ? hash.slice(2) : "";
+    if (wanted) {
+      const i = questions.findIndex((q) => q.request.id === wanted);
+      if (i !== -1) {
+        pendingHash.current = hash;
+        setPage(Math.floor(i / QUESTIONS_PAGE) + 1);
+        return;
+      }
+    }
+    const n = Number(new URLSearchParams(window.location.search).get("page"));
+    /* A stale ?page=9 on a two-page list lands on page 2, never on nothing. */
+    if (Number.isInteger(n) && n > 1) setPage(Math.min(n, totalPages));
+    /* Mount only: this reads the URL the person arrived on, and every change
+       after that goes the other way (go() writes it). */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* The hash's card, once its page is on screen. */
+  useEffect(() => {
+    const want = pendingHash.current;
+    if (!want) return;
+    pendingHash.current = null;
+    document.getElementById(want)?.scrollIntoView({ block: "start" });
+  }, [current]);
+
+  /* EVERY page change goes through here, so the URL, the scroll and the
+     state can never disagree. PM 2026-12-30: the reset on a tab switch used
+     to be useEffect(() => setPage(1), [tab]) - which runs AFTER paint, so
+     switching tabs from page 3 showed page 3 of the new tab for a frame
+     before snapping back. The same mistake as the twenty-second Dismiss:
+     state that belongs in the handler, put where it runs later. */
+  const go = (n: number, scroll = true) => {
+    setPage(n);
+    /* replaceState, not push: a pager is not a place in history, and Back
+       must still leave the screen rather than walking the pages. */
+    window.history.replaceState(null, "", n > 1 ? `?page=${n}` : window.location.pathname);
+    /* THE TOP OF THE LIST, not the pager. The pager sits below ten cards,
+       so clicking "2" left the person at the bottom of the screen looking
+       at the END of page 2. Scrolling the pager into view cannot fix that -
+       it is already in view, they just clicked it. A tab switch passes
+       false: the list is already under their eyes, and yanking the page
+       would be a jolt they did not ask for. */
+    if (scroll) topRef.current?.scrollIntoView({ block: "start" });
+  };
   const toggle = (id: string) =>
     setOpenIds((prev) => {
       const next = new Set(prev);
@@ -145,7 +219,7 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
           with no fill, and NO counts on the tabs - the posted / responses
           line below carries the numbers. No search box - per the standing
           instruction. */}
-      <div role="tablist" aria-label="Query categories" className="qtabs">
+      <div ref={topRef} role="tablist" aria-label="Query categories" className="qtabs">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -153,7 +227,7 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
             role="tab"
             aria-selected={tab === t.key}
             className={tab === t.key ? "qtab is-active" : "qtab"}
-            onClick={() => setTab(t.key)}
+            onClick={() => { setTab(t.key); go(1, false); }}
           >
             {t.label}
           </button>
@@ -183,11 +257,18 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
             style={{ minHeight: 32, fontSize: 13, padding: "0 10px" }}
             disabled={current <= 1}
             aria-label="Previous page"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            onClick={() => go(Math.max(1, current - 1))}
           >
             ‹
           </button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+          {pageWindow(current, totalPages).map((n, i) => (
+            n === "gap" ? (
+              /* A gap is not a button: there is no single page it would go
+                 to, and a disabled chip reads as one that failed. */
+              <span key={`gap-${i}`} aria-hidden="true" className="muted" style={{ fontSize: 13, padding: "0 2px" }}>
+                …
+              </span>
+            ) : (
             <button
               key={n}
               type="button"
@@ -199,10 +280,11 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
                 fontWeight: n === current ? 700 : 400,
                 borderColor: n === current ? "var(--accent)" : "var(--border)",
               }}
-              onClick={() => setPage(n)}
+              onClick={() => go(n)}
             >
               {n}
             </button>
+            )
           ))}
           <button
             type="button"
@@ -210,7 +292,7 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
             style={{ minHeight: 32, fontSize: 13, padding: "0 10px" }}
             disabled={current >= totalPages}
             aria-label="Next page"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            onClick={() => go(Math.min(totalPages, current + 1))}
           >
             ›
           </button>
