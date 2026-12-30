@@ -247,6 +247,37 @@ const NON_QUESTIONS = new Set([
   "yup", "sure", "fine", "cool", "thanks", "thank", "thanx", "ty", "great",
 ]);
 
+/* "ANY PLACE POSSIBLE WITHIN 500?" - FIVE HUNDRED WHAT?
+ *
+ * PM 2026-12-30: Ally read it as kilometres, answered about a bird
+ * sanctuary "45 km northwest" (and said "within 50 km", which is not even
+ * the number typed), and the person had to correct it: "i meant within a
+ * budget of 500".
+ *
+ * In an Indian city app a bare 500 is far more often rupees than
+ * kilometres - but "more often" is a guess, and the standing rule is that
+ * ambiguity gets a clarifying question. Two readings, both plausible, so
+ * Ally asks which rather than picking one.
+ *
+ * Only when NO unit is given. "within 500 km", "under Rs 500", "within a
+ * budget of 500" all say which way and are answered as asked. */
+const A_LIMIT = /\b(?:within|under|below|upto|up to|less than|max|maximum)\s+(?:₹|rs\.?|inr)?\s*(\d[\d,]*)\b/i;
+const UNIT_AFTER = /\b\d[\d,]*\s*(?:km|kms|kilomet\w+|metres?|meters?|mins?|minutes?|hours?|hrs?|rs\.?|rupees?|inr)\b/i;
+const UNIT_BEFORE = /(?:₹|\brs\.?\s|\binr\b|budget(?: of)?|price|cost|spend|pay)\s*(?:of\s*)?₹?\s*\d/i;
+
+/** The number, when a limit was given with no unit - otherwise null. */
+export function limitWithoutAUnit(text: string): string | null {
+  const m = A_LIMIT.exec(text);
+  if (!m) return null;
+  if (UNIT_AFTER.test(text) || UNIT_BEFORE.test(text)) return null;
+  return m[1];
+}
+
+/** The question Ally asks instead of guessing the unit. */
+export function clarifyTheUnit(n: string): string {
+  return `Do you mean within ₹${n}, or within ${n} km? Tell me which and I will look it up.`;
+}
+
 /* ASKING FOR MORE, WITHOUT SAYING MORE OF WHAT.
  *
  * PM 2026-12-30: "Anythng else you can suggest?" was answered "I don't

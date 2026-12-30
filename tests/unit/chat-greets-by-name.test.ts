@@ -3,7 +3,7 @@
    then the username. That way, whenever any session starts, user knows that
    he is being acknowledged and his name is known."
 
-   The MODEL already did this - chatbot-city-answer.v17 instruction 0 opens
+   The MODEL already did this - chatbot-city-answer.v18 instruction 0 opens
    the first answer of a session with "Hi <first name>". But the replies in
    the report were REFUSALS, and those are written in code, never by the
    model: a question Ally cannot read, one about another city, a privacy
@@ -22,7 +22,7 @@ const CHAT = readFileSync(
 const PAGE = readFileSync(
   new URL("../../src/frontend/app/(app)/home/page.tsx", import.meta.url), "utf8");
 const PROMPT = readFileSync(
-  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v17.md", import.meta.url), "utf8");
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v18.md", import.meta.url), "utf8");
 
 describe("the first Ally line of a session says the person's name", () => {
   test("whoever writes it", () => {

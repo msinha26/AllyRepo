@@ -225,6 +225,50 @@ export function hasNoTopicOfItsOwn(question: string): boolean {
   return contentWords(question.trim()).length === 0;
 }
 
+/* "GIVE ME THE NAMES" - OF WHAT?
+ *
+ * PM 2026-12-30, the end of a four-turn exchange:
+ *   "give me the list of such places" -> the previous answer, repeated
+ *   "give me the names"              -> "I don't have a reliable answer"
+ *
+ * Measured: "give me the names" was sent to Brave as literally "give me
+ * the names Anand", which can return nothing useful. doesNotStandAlone
+ * counts "give" and "names" as two content words, and the two-word case
+ * defers to FOLLOW_UP_OPENER - a list of openers ("tell me more", "what
+ * else", "go on") that does not include this shape at all.
+ *
+ * The shape is a BACK-REFERENCE plus nothing of its own: "such places",
+ * "the names", "those", "list them". It asks to expand the previous
+ * answer, so the previous question is what must be searched.
+ *
+ * The irony of the reported case: the turn before had cited five pages
+ * that are LISTS OF PLACE NAMES. The answer was already in hand.
+ */
+const POINTS_BACK =
+  /\b(such|those|these|them|they|the (?:names?|list|ones)|that list|the above|which ones)\b/i;
+
+/* Nouns that name no subject - they are placeholders for whatever was
+   just discussed. "places" in "give me the list of such places" adds
+   nothing the previous turn did not already say. */
+const SAYS_NOTHING_NEW = new Set([
+  "give", "list", "lists", "name", "names", "show", "tell", "share", "send",
+  "place", "places", "spot", "spots", "option", "options", "thing", "things",
+  "one", "ones", "item", "items", "such", "those", "these", "them", "they",
+  "above", "mentioned", "said", "suggest", "suggested", "suggestion", "suggestions",
+]);
+
+/** True when the message asks to EXPAND the previous answer and carries no
+ *  subject of its own - "give me the names", "list them", "the names of
+ *  such places".
+ *
+ *  Not when it names something real: "what are the names of Amul's
+ *  products" points back in form but says exactly what it wants, and a
+ *  question that carries its own subject is answered, never queried. */
+export function expandsThePrevious(question: string): boolean {
+  if (!POINTS_BACK.test(question)) return false;
+  return contentWords(question).every((w) => SAYS_NOTHING_NEW.has(w));
+}
+
 export function doesNotStandAlone(question: string): boolean {
   const asked = question.trim();
   const own = contentWords(asked);
@@ -246,8 +290,10 @@ export function resolveFollowUp(
 ): string {
   const asked = question.trim();
   /* One definition of "can this be searched as it stands", shared with
-     the clarifier above - they must never disagree. */
-  if (!doesNotStandAlone(asked)) return asked;
+     the clarifier above - they must never disagree. PM 2026-12-30: a
+     message that only asks to expand the previous answer is the same
+     case, however many words it uses to do it. */
+  if (!doesNotStandAlone(asked) && !expandsThePrevious(asked)) return asked;
   const own = contentWords(asked);
   /* The most recent earlier question that could itself be searched. Never
      the current one, and never Ally's own words - a follow-up is resolved

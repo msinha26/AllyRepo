@@ -54,7 +54,7 @@ import type {
 import * as planContent from "./planContent.ts";
 import { IS_NEW_NO } from "./onboarding.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
-import { asksAboutFit, asksForMoreWithoutSaying, clarifyFollowUp, vetChatbotQuestion } from "./chatbot.ts";
+import { asksAboutFit, asksForMoreWithoutSaying, clarifyFollowUp, clarifyTheUnit, limitWithoutAUnit, vetChatbotQuestion } from "./chatbot.ts";
 import { smallTalkReply } from "./smallTalk.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
 import { weatherForCity } from "./weather.ts";
@@ -1676,6 +1676,25 @@ export async function chatbotAsk(question: string): Promise<void> {
     push("ally", spoken, undefined, requestId);
     return true;
   };
+
+  /* "WITHIN 500" - FIVE HUNDRED WHAT?
+ 
+     PM 2026-12-30: read as kilometres, answered with a bird sanctuary
+     "45 km northwest", and the person had to come back with "i meant
+     within a budget of 500". Two readings, both plausible in an Indian
+     city app, so Ally asks which instead of picking one - the standing
+     rule for ambiguity. Code-written, because the two options ARE the
+     question and there is nothing for a model to improve on.
+ 
+     Before the search: guessing wrong here wastes a search and, worse,
+     produces a confident answer to a question nobody asked. */
+  {
+    const n = limitWithoutAUnit(question);
+    if (n) {
+      push("ally", greeted(clarifyTheUnit(n)));
+      return;
+    }
+  }
 
   /* "ANYTHING ELSE YOU CAN SUGGEST?" - MORE OF WHAT?
  

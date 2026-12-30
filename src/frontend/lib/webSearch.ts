@@ -48,6 +48,49 @@ function clean(v: unknown, cap: number): string {
 
 /** The results worth showing a model: a real https URL, a title, and
  *  something to read. Anything else is dropped rather than patched. */
+/* SOURCES THAT CANNOT ANSWER A QUESTION ABOUT A CITY.
+ *
+ * PM 2026-12-30: asked for places within a 500 budget, Ally cited
+ * askfilo.com - a HOMEWORK ANSWER SITE - and reported its "Rs 490 plan" as
+ * though it were about Anand. The page is a school exercise ("you have Rs
+ * 500 to spend, make a budget for a dream day"); it mentions no city at
+ * all. Until now there was no credibility filter of any kind: whatever
+ * Brave returned was ranked by the person's interests and handed to the
+ * model as fact.
+ *
+ * A DENYLIST OF KINDS, not an allowlist of good sites (PM's choice, same
+ * day). An allowlist would make Ally say "I don't know" to ordinary
+ * questions, which is the failure already reported several times over; a
+ * narrow denylist removes the sources that are wrong BY CATEGORY and
+ * leaves coverage otherwise untouched.
+ *
+ * Every entry here is a site whose content is, by its nature, not a
+ * statement about the world: homework and answer mills (a student's
+ * submitted exercise), and essay/assignment mills. Forums and
+ * user-generated pages are NOT here - a local answering on Reddit may be
+ * the best source there is about a neighbourhood, and the PM declined to
+ * demote them.
+ *
+ * Matched on the registrable host, so a subdomain cannot slip past. */
+const NOT_A_SOURCE_ABOUT_THE_WORLD = [
+  /* Homework and answer mills - the reported case and its neighbours. */
+  "askfilo.com", "filo.com", "brainly.com", "brainly.in", "doubtnut.com",
+  "chegg.com", "coursehero.com", "numerade.com", "studysmarter.co.uk",
+  "toppr.com", "vedantu.com", "byjus.com", "shaalaa.com", "sarthaks.com",
+  "homeworklib.com", "studocu.com", "scribd.com", "slideshare.net",
+  /* Essay and assignment mills. */
+  "studymoose.com", "ivypanda.com", "bartleby.com", "cram.com",
+];
+
+/** True when the URL's host is one Ally must never answer a city question
+ *  from - matched on the host and any subdomain of it. */
+export function isNotACredibleSource(url: string): boolean {
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); }
+  catch { return true; }
+  return NOT_A_SOURCE_ABOUT_THE_WORLD.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
 export function sanitizeResults(raw: unknown, cap: number = MAX_RESULTS): WebResult[] {
   const list = (raw as { web?: { results?: unknown[] } })?.web?.results;
   if (!Array.isArray(list)) return [];
@@ -59,6 +102,11 @@ export function sanitizeResults(raw: unknown, cap: number = MAX_RESULTS): WebRes
     const title = clean(rec.title, 200);
     const description = clean(rec.description, 600);
     if (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(url) || !title) continue;
+    /* Dropped HERE, before the model ever sees it - not filtered out of the
+       citations afterwards. A result the model was shown is a result it can
+       reason from, and the reported answer repeated a homework exercise's
+       numbers as fact even where it did not cite the page. */
+    if (isNotACredibleSource(url)) continue;
     out.push({ title, url, description, age: clean(rec.page_age ?? rec.age, 40) || null });
     if (out.length >= cap) break;
   }

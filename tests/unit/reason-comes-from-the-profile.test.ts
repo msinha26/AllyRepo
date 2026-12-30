@@ -26,13 +26,13 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 const P = readFileSync(
-  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v17.md", import.meta.url), "utf8");
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v18.md", import.meta.url), "utf8");
 const COMPOSE = readFileSync(
   new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
 
 describe("a named reason has to be in the profile", () => {
-  test("v17 is live", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v17\.md"/);
+  test("v18 is live", () => {
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v18\.md"/);
   });
 
   test("the rule names the source, and the trap", () => {

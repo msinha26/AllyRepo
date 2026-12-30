@@ -99,7 +99,11 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
    category filled in as "this". Nothing else changed - a released prompt
    is versioned rather than edited, so the three that carried the line get
    a new version each and the old ones stay readable. */
-export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v17.md";
+/* v18 (PM 2026-12-30): cite only what you drew on, and never serve the
+   same answer twice. An answer about a 490 budget arrived with five "Best
+   Places in Anand" pages attached that it never mentioned, and the next
+   turn - "give me the list of such places" - repeated it verbatim. */
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v18.md";
 /* THE CONVERSATIONAL TURNS. PM 2026-12-30: "Route every question in the
    chatbot to the model." A greeting, an acknowledgement, a subject change
    with no subject, and unreadable input were each answered by a fixed
