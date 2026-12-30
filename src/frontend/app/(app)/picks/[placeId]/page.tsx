@@ -114,11 +114,18 @@ export default async function PickDetailsPage({
 
         <hr className="divider" />
 
+        {/* PM 2026-12-30: the reason sits to the RIGHT of its label, like the
+            hours and the price above it - label left, value right, one
+            column of values down the card. A reason can run to a sentence,
+            so the row tops-align and the text stays right-aligned as it
+            wraps. The caption stays on its own full-width line below. */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={{ fontSize: 14 }}>Why it fits you</span>
-          <strong style={{ fontSize: 15, fontFamily: "var(--font-head)" }}>
-            {pick?.reason ?? qualities.slice(0, 2).join(", ")}
-          </strong>
+          <div className="row" style={{ alignItems: "flex-start" }}>
+            <span style={{ fontSize: 14 }}>Why it fits you</span>
+            <strong style={{ fontSize: 15, fontFamily: "var(--font-head)", textAlign: "right" }}>
+              {pick?.reason ?? qualities.slice(0, 2).join(", ")}
+            </strong>
+          </div>
           <span className="muted" style={{ fontSize: 12 }}>
             From what Ally has learned about you, and what this place is actually like.
           </span>
