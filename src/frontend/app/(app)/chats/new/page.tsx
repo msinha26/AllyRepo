@@ -169,7 +169,13 @@ export default async function NewChatPage({
         )}
         {error === "notcompany" && (
           <div className="notice notice-warn">
-            This question doesn&apos;t require company - Ally can answer it in the Home chat.
+            {/* PM 2026-12-30: it used to say "Ally can answer it in the
+                Home chat". For "the difference between distance and
+                displacement" that is a dead end - the Home chat is
+                city-only and would refuse it. Promising an answer that
+                will not come is worse than saying plainly that this is
+                not what Ally is for. */}
+            This question doesn&apos;t require company - Ally may not be able to help you.
             Please revise your question to something you need company for - an errand, a gym
             partner, someone to talk a topic through with.
           </div>

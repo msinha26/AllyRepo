@@ -122,7 +122,7 @@ export async function vetCompanyWithAI(text: string): Promise<CompanyVetVerdict>
       return {
         ok: false, read: true, reason,
         message: String(parsed.message ?? "") ||
-          "This question doesn't require company - Ally can answer it in the Home chat. Please revise your question.",
+          "This question doesn't require company - Ally may not be able to help you. Please revise your question.",
       };
     }
     const kind = parsed.kind === "talk" || parsed.kind === "outing" ? parsed.kind : undefined;

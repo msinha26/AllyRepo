@@ -84,7 +84,7 @@ describe("the refusal sentence reads as English", () => {
       new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
     assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v17\.md"/);
     for (const f of ["chatbot-city-answer.v17.md", "_guardrails.md",
-                     "company-need.v6.md", "local-need.v3.md"]) {
+                     "company-need.v7.md", "local-need.v3.md"]) {
       const P = readFileSync(new URL(`../../src/frontend/lib/prompts/${f}`, import.meta.url), "utf8");
       assert.doesNotMatch(P, /questions pertains to/, `${f} still carries the old line`);
     }

@@ -38,7 +38,7 @@ describe("the AI company-need layer", () => {
     }
     assert.match(PROMPT, /reiki center/);
     assert.match(PROMPT, /netflix/i);
-    assert.match(PROMPT, /This question doesn't require company - Ally can answer it in the Home chat\. Please revise your question\./);
+    assert.match(PROMPT, /This question doesn't require company - Ally may not be able to help you\. Please revise your question\./);
     assert.match(PROMPT, /Ally is not a dating platform/);
     assert.match(SRC, /response_format: \{ type: "json_object" \}/);
     /* import.meta.dirname is undefined in the Next server bundle - the
@@ -82,7 +82,7 @@ describe("the AI company-need layer", () => {
   test("AI refusal (not-company) is honoured with the revise message", async () => {
     setCompanyVetFetcherForTests(aiSaying({
       ok: false, reason: "not-company",
-      message: "This question doesn't require company - Ally can answer it in the Home chat. Please revise your question.",
+      message: "This question doesn't require company - Ally may not be able to help you. Please revise your question.",
     }));
     const v = await vetCompanyWithAI("what netflix series to watch?");
     assert.ok(v.ok === false && v.reason === "not-company");
@@ -107,9 +107,9 @@ describe("the AI company-need layer", () => {
 });
 
 describe("PM 2026-12-26: garbage in the Find Company box gets the re-type message", () => {
-  test("company-need.v6 is live and defines garbage distinct from not-company/inappropriate", async () => {
+  test("company-need.v7 is live and defines garbage distinct from not-company/inappropriate", async () => {
     const { COMPANY_NEED_PROMPT } = await import("../../src/frontend/lib/prompts/compose.ts");
-    assert.equal(COMPANY_NEED_PROMPT, "company-need.v6.md");
+    assert.equal(COMPANY_NEED_PROMPT, "company-need.v7.md");
     const md = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", COMPANY_NEED_PROMPT), "utf8");
     assert.match(md, /"reason": "garbage"/);
     assert.match(md, /never classify\s+unintelligible text as inappropriate or as answerable-alone/i);

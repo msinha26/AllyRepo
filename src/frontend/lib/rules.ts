@@ -1503,7 +1503,7 @@ export function vetCompanyQuestion(text: string): { ok: true } | { ok: false; me
       || NOT_COMPANY.some((w) => t.includes(w))) {
     return {
       ok: false,
-      message: "This question doesn't require company - Ally can answer it in the Home chat. Please revise your question.",
+      message: "This question doesn't require company - Ally may not be able to help you. Please revise your question.",
     };
   }
   /* Neither list matched: a short imperative like "anyone for biryani?"
