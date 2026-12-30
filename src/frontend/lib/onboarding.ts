@@ -2273,6 +2273,46 @@ export function screenFlow(a: Answers, skip: Record<string, boolean> = {}): Ques
   return inFlow.filter((x) => !pairedAway.has(x.key) && !answered.has(x.key));
 }
 
+/* ASKED ONCE ALREADY - SO ASK FOR MORE, NOT AGAIN.
+ *
+ * PM 2026-12-30: "the same question screen - things you dislike - noisy
+ * places was repeated. It was the 15th question and a prior question too."
+ *
+ * It was not a loop. `absolute_nos` is asked in TWO places on purpose: as
+ * one of the seventeen guided sentences inside Tell Me About Yourself
+ * ("What I really don't like is ") and again as its own screen. The five
+ * LIST questions are deliberately exempt from "a question already
+ * answered is never asked again" - PM 2026-12-04, "it can happen that the
+ * user likes biryani also, and chicken also" - so the screen comes back
+ * with what was said already showing, for more to be added.
+ *
+ * The intent is right; the WORDING was not. Asked the identical question
+ * a second time, a person reads it as Ally having forgotten, not as an
+ * invitation to add. So when the answer is already there, the screen asks
+ * for the rest instead - and says plainly that what they said is saved.
+ *
+ * All six, not just the reported one: food, drinks and languages collide
+ * with the guided sentences in exactly the same way.
+ */
+const ASK_FOR_MORE: Record<string, string> = {
+  food_veg: "Anything else about how you eat?",
+  food_drink: "Anything else you drink?",
+  looking_for: "Anything else you're looking for from Ally?",
+  languages: "Any other languages you speak?",
+  meeting_people: "Anything else that sounds like you?",
+  absolute_nos: "Anything else you'd never want Ally to suggest?",
+};
+
+/** The prompt for a list question the person has ALREADY answered, or
+ *  null when there is no second wording for it. */
+export function askForMorePrompt(key: string): string | null {
+  return ASK_FOR_MORE[key] ?? null;
+}
+
+/** The line under it, so the second asking explains itself. */
+export const ALREADY_SAVED_NOTE =
+  "You already told Ally this - it is saved. Add anything else, or carry on.";
+
 export function questionByKey(key: string): Question | undefined {
   return QUESTIONS.find((q) => q.key === key);
 }

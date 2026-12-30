@@ -29,6 +29,7 @@ import {
   MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
   applicableFor, citiesInState, cityOfPlace, pinnedMandatory, questionByKey, samePlaceCity, screenFlow, storedAsOption,
   type Answers, type Question,
+  askForMorePrompt, ALREADY_SAVED_NOTE,
 } from "@/lib/onboarding";
 import { LIST_QUESTIONS, firstOpenIndex, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import * as rules from "@/lib/rules";
@@ -821,7 +822,19 @@ export default function OnboardingFlow({ userId, googleName = "" }: { userId: st
         ? q.optionsFor(answers)
         : q.options;
   /* The prompt can be worded for who the person said they are. */
-  const prompt = q.promptFor?.(answers) ?? q.prompt;
+  /* AND FOR WHETHER THEY HAVE ALREADY ANSWERED IT.
+     PM 2026-12-30: "the same question screen - things you dislike - noisy
+     places was repeated." It was not a loop. The five LIST questions are
+     asked a second time ON PURPOSE (PM 2026-12-04: "it can happen that
+     the user likes biryani also, and chicken also"), because a list
+     answer is rarely finished - but asked in the IDENTICAL words, that
+     reads as Ally having forgotten rather than as an invitation to add.
+     So when there is already an answer, the screen asks for the rest. */
+  const alreadySaid =
+    LIST_QUESTIONS.includes(q.key) && String(answers[q.key] ?? "").trim() !== "";
+  const prompt =
+    (alreadySaid ? askForMorePrompt(q.key) : null)
+    ?? q.promptFor?.(answers) ?? q.prompt;
   /* Which chip a CHOICE question should show as picked. The draft wins
      while the person is on the screen; otherwise it is what was stored,
      translated out of the shape the store keeps it in. */
@@ -1744,6 +1757,13 @@ export default function OnboardingFlow({ userId, googleName = "" }: { userId: st
             {/* PM 2026-12-25: ONE static instruction for the about_you
                 round, whether the person types or speaks - no variant
                 after "Speak instead" anymore. */}
+            {/* PM 2026-12-30: and the second asking says WHY it is back -
+                what they said is saved, this is for anything else. */}
+            {alreadySaid && (
+              <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, display: "block" }}>
+                {ALREADY_SAVED_NOTE}
+              </span>
+            )}
             {(() => {
               const help = q.help;
               /* PM 2026-12-25: the help line uses the app-wide family
