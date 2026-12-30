@@ -200,3 +200,93 @@ describe("what comes back is fit to show", () => {
     assert.match(CALL, /word-identical\s*\n?\s*(?:\*\s*)?every time a person says "ok" is the failure/);
   });
 });
+
+/* PM 2026-12-30, three more reports in the same sitting. */
+
+import { asksForMoreWithoutSaying } from "../../src/frontend/lib/chatbot.ts";
+import { callsThemTheWrongName } from "../../src/frontend/lib/smallTalk.ts";
+
+describe("a greeting carries their name, every time", () => {
+  test("the 'Hey' opener is exempt from the once-a-session rule", () => {
+    /* "hey" came back a bare "How can I help you settle into Anand?" -
+       Ally had already spoken, so the name prefix was suppressed. */
+    assert.match(STORE, /firstName && \(!greetedOnce \|\| opener === "Hey"\)/);
+  });
+
+  test("and the model is told to do it too, from the one field that holds it", () => {
+    assert.match(PROMPT, /GREET THEM BY NAME/);
+    assert.match(PROMPT, /USE THE EXACT STRING GIVEN TO YOU AS "Their first name"/);
+  });
+
+  test("a salutation to the wrong name is refused, not shown", () => {
+    assert.ok(callsThemTheWrongName("Hi Anand. How can I help?", "Meha"), "the CITY, the 2026-12-29 bug");
+    assert.ok(callsThemTheWrongName("Hey Aashi.", "Meha"), "and the invented one");
+    assert.ok(callsThemTheWrongName("Hey Meha.", ""), "with no name known, any salutation is invented");
+  });
+
+  test("but a salutation to nobody in particular is fine", () => {
+    assert.ok(!callsThemTheWrongName("Hey Meha. How can I help?", "Meha"));
+    assert.ok(!callsThemTheWrongName("Hey there, what is up?", "Meha"));
+    assert.ok(!callsThemTheWrongName("Sure - go ahead.", "Meha"));
+    assert.ok(!callsThemTheWrongName("You could ask Meha later", "Meha"), "not a salutation");
+  });
+
+  test("the guard runs on the model's reply before it is pushed", () => {
+    assert.match(CALL, /callsThemTheWrongName\(text, input\.firstName\) \? null : text/);
+  });
+});
+
+describe("an 'ok' is read for what it is agreeing TO", () => {
+  test("accepting a boundary is not an invitation to press them", () => {
+    assert.match(PROMPT, /You had DECLINED something, or set a boundary/);
+    assert.match(PROMPT, /Do NOT press them\s*\n?\s*for a question/);
+  });
+
+  test("and a bare ok is often simply the end of the conversation", () => {
+    assert.match(PROMPT, /A BARE "ok" OR "fine" IS OFTEN THE END OF THE CONVERSATION/);
+    assert.match(PROMPT, /It is completely fine for your reply to close warmly\s*\n?\s*and ask nothing at all/);
+    assert.match(PROMPT, /Do not manufacture a question to keep them\s*\n?\s*talking/);
+  });
+
+  test("the reported exchange is a worked example with the wrong reply named", () => {
+    assert.match(PROMPT, /I am sorry, I cannot answer questions\s*\n?\s*about danger/);
+    assert.match(PROMPT, /Thanks for understanding\./);
+    assert.match(PROMPT, /Not: "So what would you like to know\?" — too eager/);
+  });
+});
+
+describe("'anything else' is two questions, so Ally asks which", () => {
+  test("asking for more without saying more of what is detected", () => {
+    for (const q of ["Anythng else you can suggest?", "anything else?",
+                     "what else can you suggest", "any other suggestions?", "any suggestions"]) {
+      assert.ok(asksForMoreWithoutSaying(q), `${JSON.stringify(q)} names no subject`);
+    }
+  });
+
+  test("a typo does not defeat it - the reported message was 'Anythng'", () => {
+    assert.ok(asksForMoreWithoutSaying("Anythng else you can suggest?"));
+  });
+
+  test("but a question that DOES name its subject is answered, not queried", () => {
+    for (const q of ["Anything else for food?", "anything else about housing",
+                     "any good cafes nearby?"]) {
+      assert.ok(!asksForMoreWithoutSaying(q), `${JSON.stringify(q)} says which way`);
+    }
+  });
+
+  test("it routes to the model, which has the conversation and can name the topic", () => {
+    assert.match(STORE, /if \(lastAnswer && asksForMoreWithoutSaying\(question\)\) \{/);
+    assert.match(STORE, /if \(await conversationalFallback\(\)\) return;/);
+  });
+
+  test("only when there IS a previous answer to offer back", () => {
+    assert.match(STORE, /lastAnswer && asksForMoreWithoutSaying/,
+      "a first message of 'any suggestions?' has no topic to name");
+  });
+
+  test("and the clarifying question names the running topic, not a generic list", () => {
+    assert.match(PROMPT, /NAME THE TOPIC THAT WAS RUNNING/);
+    assert.match(PROMPT, /Do you mean more on settling in and meeting people, or something/);
+    assert.match(PROMPT, /That answers a question they did not ask/);
+  });
+});

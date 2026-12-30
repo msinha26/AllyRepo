@@ -247,6 +247,56 @@ const NON_QUESTIONS = new Set([
   "yup", "sure", "fine", "cool", "thanks", "thank", "thanx", "ty", "great",
 ]);
 
+/* ASKING FOR MORE, WITHOUT SAYING MORE OF WHAT.
+ *
+ * PM 2026-12-30: "Anythng else you can suggest?" was answered "I don't
+ * have a reliable, current answer for that in Anand", followed by a
+ * generic offer about acting and dance. The conversation had been about
+ * loneliness.
+ *
+ * It slipped every gate for an arithmetic reason: hasNoTopicOfItsOwn
+ * counts content words, and "anythng", "you", "can" and "suggest" are four
+ * of them, so the message looked like it carried a subject and went to a
+ * web search. It carries no subject at all - every one of those words is
+ * part of the ASKING.
+ *
+ * "Anything else" is genuinely two questions: more about what we were just
+ * discussing, or something new. The PM's rule is the same one that settled
+ * "tell me more" - do not guess, ask - and this time the clarifying
+ * question must name the topic that was running, because that is the
+ * reading the person most likely meant.
+ */
+const ASK_FOR_MORE = /\b(?:else|any\s+other|some\s+other|anything\s+more|any\s+(?:more\s+)?(?:suggestions?|ideas?|options?|recommendations?|tips?))\b/i;
+
+/* Every word that can appear in "is there anything else you could suggest"
+   WITHOUT naming a subject. A message made only of these is pure asking.
+   `any...` is matched by shape so a typo ("anythng") does not defeat it -
+   which is exactly how the reported message got through. */
+const ONLY_ASKING = new Set([
+  "else", "other", "others", "more", "what", "which", "any", "some", "thing", "things",
+  "you", "u", "your", "i", "me", "my", "we", "us", "can", "could", "would", "will",
+  "do", "does", "did", "is", "are", "was", "there", "have", "has", "got", "give",
+  "tell", "share", "show", "suggest", "suggests", "suggestion", "suggestions",
+  "recommend", "recommends", "recommendation", "recommendations",
+  "idea", "ideas", "option", "options", "tip", "tips", "advice", "help",
+  "please", "pls", "ally", "to", "for", "of", "about", "on", "in", "at", "a", "an",
+  "the", "and", "or", "so", "ok", "okay", "thanks", "thank", "else", "that", "this",
+  "it", "else", "like", "want", "need", "looking", "look",
+]);
+
+/** True when they are asking for MORE but have not said more of what.
+ *
+ *  "Anything else you can suggest?" - yes. "Anything else for food?" - no,
+ *  "food" says which way, and a question that carries its own subject is
+ *  answered rather than queried (the same line that separates "tell me
+ *  more" from "and tomorrow?"). */
+export function asksForMoreWithoutSaying(text: string): boolean {
+  if (!ASK_FOR_MORE.test(text)) return false;
+  const left = text.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean)
+    .filter((w) => !ONLY_ASKING.has(w) && !/^any\w*$/.test(w) && !/^some\w*$/.test(w));
+  return left.length === 0;
+}
+
 /** True when the message only declines or acknowledges - "nothing",
  *  "no thanks", "idk" - and asks for nothing at all. */
 export function isNonQuestion(text: string): boolean {

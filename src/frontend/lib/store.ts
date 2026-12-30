@@ -54,7 +54,7 @@ import type {
 import * as planContent from "./planContent.ts";
 import { IS_NEW_NO } from "./onboarding.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
-import { asksAboutFit, clarifyFollowUp, vetChatbotQuestion } from "./chatbot.ts";
+import { asksAboutFit, asksForMoreWithoutSaying, clarifyFollowUp, vetChatbotQuestion } from "./chatbot.ts";
 import { smallTalkReply } from "./smallTalk.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
 import { weatherForCity } from "./weather.ts";
@@ -1405,8 +1405,22 @@ export async function chatbotAsk(question: string): Promise<void> {
      profile Ally already has; nothing new is asked of anyone. */
   const greetedOnce = s.messages.some((m) => m.role === "ally");
   const firstName = currentUser().displayName.trim().split(/\s+/)[0] ?? "";
+  /* THE NAME, COMPOSED IN CODE. A name is a fact about the person, so code
+     fills it and the model writes the words around it (constitution 1) -
+     the one time a model was asked to write it, it used the city.
+ 
+     PM 2026-12-30: "if user says hey, I think Ally can say something like
+     hi and then the first name of the user ... it will kind of give a
+     personalized feel." A GREETING carries the name every time, whether or
+     not Ally has spoken before: someone saying hey to a person they know
+     gets their name back, and suppressing it mid-session is why "hey" came
+     back as a bare "How can I help you settle into Anand?".
+ 
+     Every other reply keeps the old rule - the name opens the FIRST reply
+     of a session and never repeats, because a name on every line is a
+     script rather than warmth. */
   const greeted = (text: string, opener = "Hi"): string =>
-    !greetedOnce && firstName ? `${opener} ${firstName}. ${text}` : text;
+    firstName && (!greetedOnce || opener === "Hey") ? `${opener} ${firstName}. ${text}` : text;
   const cityName = myCityNameOf(uid);
   const others = seed.cities.map((c) => c.name).filter((n) => n.toLowerCase() !== cityName.toLowerCase());
   /* THE THREE INPUTS, BUILT BEFORE ANY BRANCH (PM 2026-12-30: "the model
@@ -1636,6 +1650,31 @@ export async function chatbotAsk(question: string): Promise<void> {
     push("ally", spoken, undefined, requestId);
     return true;
   };
+
+  /* "ANYTHING ELSE YOU CAN SUGGEST?" - MORE OF WHAT?
+ 
+     PM 2026-12-30: that message, after a conversation about loneliness,
+     was answered "I don't have a reliable, current answer for that in
+     Anand" plus a generic offer about acting and dance. It had slipped the
+     clarifier above for an arithmetic reason - "anythng", "you", "can" and
+     "suggest" count as four content words, so it looked like it carried a
+     subject - and went to a web search, which had nothing to find because
+     there was no subject to search for.
+ 
+     "Anything else" is two questions: more about what we were discussing,
+     or something new. The PM's rule is the one that settled "tell me more"
+     - do not guess, ask - and the asking goes to the MODEL rather than to
+     a fixed sentence, because only the model has the conversation and can
+     name the topic that was actually running.
+ 
+     Only when there IS a previous answer: a first message of "any
+     suggestions?" has no topic to offer back, and the model handles that
+     as the open invitation it is. */
+  if (lastAnswer && asksForMoreWithoutSaying(question)) {
+    if (await conversationalFallback()) return;
+    push("ally", clarifyFollowUp(cityName, lastAnswer.text));
+    return;
+  }
 
   const sourcedAnswer = async (requestId?: string): Promise<boolean> => {
     const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history, profileCtx, {

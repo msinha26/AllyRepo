@@ -27,7 +27,7 @@ const PROMPT = readFileSync(
 describe("the first Ally line of a session says the person's name", () => {
   test("whoever writes it", () => {
     assert.match(STORE, /const greetedOnce = s\.messages\.some\(\(m\) => m\.role === "ally"\);/);
-    assert.match(STORE, /!greetedOnce && firstName \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
+    assert.match(STORE, /firstName && \(!greetedOnce \|\| opener === "Hey"\) \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
   });
 
   test("every code-written reply is covered, not just one", () => {
@@ -86,6 +86,6 @@ describe("the optimistic refusal greets identically", () => {
        on the server, which prefixes the name only when there is one. The
        client used to carry a copy of that condition for its optimistic
        line; with no optimistic line there is no copy to keep in step. */
-    assert.match(STORE, /!greetedOnce && firstName \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
+    assert.match(STORE, /firstName && \(!greetedOnce \|\| opener === "Hey"\) \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
   });
 });

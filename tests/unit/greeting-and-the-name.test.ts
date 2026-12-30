@@ -98,6 +98,48 @@ describe("the name is written by code, never by the model", () => {
 
   test("the greeting prefix is still first-reply-only", () => {
     assert.match(STORE, /const greetedOnce = s\.messages\.some\(\(m\) => m\.role === "ally"\);/);
-    assert.match(STORE, /!greetedOnce && firstName \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
+    assert.match(STORE, /firstName && \(!greetedOnce \|\| opener === "Hey"\) \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
+  });
+});
+
+/* PM 2026-12-30: "When user types hey, hi, hello, I think a bit of
+   personalized output by the AI will be more suitable ... Ally can say
+   something like hi and then the first name of the user, because now Ally
+   has the first name of the user. It will kind of give a personalized
+   feel."
+
+   "hey" had come back as a bare "How can I help you settle into Anand?" -
+   Ally had already spoken in that session, and the name prefix was
+   suppressed after the first reply. A greeting is the one reply that
+   should carry the name EVERY time. */
+describe("a greeting carries the name, every time", () => {
+  const STORE2 = readFileSync(
+    new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
+  const PROMPT2 = readFileSync(
+    new URL("../../src/frontend/lib/prompts/chatbot-smalltalk.v1.md", import.meta.url), "utf8");
+
+  test("the 'Hey' opener is exempt from the once-per-session rule", () => {
+    assert.match(STORE2, /firstName && \(!greetedOnce \|\| opener === "Hey"\)/);
+  });
+
+  test("and 'Hey' is the opener a greeting gets", () => {
+    assert.match(STORE2, /verdict\.kind === "greeting" \? "Hey" : "Hi"/);
+  });
+
+  test("every other reply still greets at most once", () => {
+    assert.match(STORE2, /!greetedOnce \|\| opener === "Hey"/,
+      "a name on every line is a script, not warmth");
+    assert.match(PROMPT2, /ON ANY OTHER TURN, DO NOT USE THEIR NAME/);
+  });
+
+  test("the model is told to greet by name, from the one field that holds it", () => {
+    assert.match(PROMPT2, /GREET THEM BY NAME/);
+    assert.match(PROMPT2, /Do\s*\n?\s*this EVERY time they greet you/);
+    assert.match(PROMPT2, /USE THE EXACT STRING GIVEN TO YOU AS "Their first name"/);
+  });
+
+  test("and the 'Anand' / 'Aashi' failure is named in the prompt so it is not repeated", () => {
+    assert.match(PROMPT2, /addressed the person as "Anand" - the CITY/);
+    assert.match(PROMPT2, /then as "Aashi", which was\s*\n?\s*invented outright/);
   });
 });

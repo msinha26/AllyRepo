@@ -111,12 +111,45 @@ export async function smallTalkReply(input: SmallTalkInput): Promise<string | nu
     if (!res.ok) return null;
     const data = await res.json();
     const raw = data?.choices?.[0]?.message?.content;
-    return cleanReply(typeof raw === "string" ? raw : "");
+    const text = cleanReply(typeof raw === "string" ? raw : "");
+    /* A SALUTATION MUST NAME THE PERSON, OR NOBODY.
+       PM 2026-12-29: asked to open with a name, the model addressed her as
+       "Anand" - the city - and then as "Aashi", invented. The prompt now
+       names the one field a name may come from; this is the check behind
+       it, because a prompt rule alone has been enough exactly never. A
+       greeting addressed to the wrong name is worse than one addressed to
+       no name, so the reply is refused and the code-written greeting (which
+       composes the name itself) answers instead. */
+    return text !== null && callsThemTheWrongName(text, input.firstName) ? null : text;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** True when the reply OPENS by addressing someone who is not this person.
+ *
+ *  Only a salutation counts - "Hey Meha", "Hi Aashi" - because that is the
+ *  shape the bug took and the only place a stray capitalised word is being
+ *  used AS a name. A name appearing later in a sentence is not a
+ *  salutation and is left alone. With no first name to compare against,
+ *  any salutation at all is wrong: Ally would be inventing one. */
+export function callsThemTheWrongName(reply: string, firstName?: string): boolean {
+  const m = /^(?:hi|hey|hello|hiya|namaste|good (?:morning|afternoon|evening))[,!]?\s+(\p{L}[\p{L}'’-]*)/iu
+    .exec(reply.trim());
+  if (!m) return false;
+  const said = m[1];
+  /* Capitalised, or it is not being used as a name: "Hey there", "Hi
+     again", "Hello you" are all salutations to nobody in particular and
+     are perfectly fine. The `i` flag is on the opener because the model
+     capitalises its first word; the NAME's own capital is checked here. */
+  if (!/^\p{Lu}/u.test(said)) return false;
+  /* Words that follow a greeting and are not names, capitalised or not. */
+  if (["There", "Again", "You", "Everyone", "Friend"].includes(said)) return false;
+  const mine = (firstName ?? "").trim();
+  if (!mine) return true;
+  return said.toLowerCase() !== mine.toLowerCase();
 }
 
 /** What comes back, or null when it is not usable.
