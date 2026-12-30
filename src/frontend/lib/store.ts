@@ -55,6 +55,7 @@ import * as planContent from "./planContent.ts";
 import { IS_NEW_NO } from "./onboarding.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
 import { asksAboutFit, clarifyFollowUp, vetChatbotQuestion } from "./chatbot.ts";
+import { smallTalkReply } from "./smallTalk.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
 import { weatherForCity } from "./weather.ts";
 import { answerCityQuestion, hasNoTopicOfItsOwn } from "./cityAnswer.ts";
@@ -1306,6 +1307,28 @@ export function setChatbotOpen(open: boolean): void {
  *  left in - on screen it is indistinguishable from still thinking, which
  *  is what "hung" means here. Called after chatbotAsk, whatever happened
  *  inside it. */
+/* THE VERDICTS THAT ARE CONVERSATION, not safety.
+ *
+ * PM 2026-12-30 ("Route every question in the chatbot to the model"):
+ * these three go to the model with the session in front of it; every
+ * other verdict keeps its code-written reply.
+ *
+ *   greeting - "hey" on its own.
+ *   unclear  - "ok", "thanks", "nothing": understood perfectly well, asks
+ *              nothing. This is the one that produced the report.
+ *   garbage  - "asdfgh": genuinely unreadable. It goes to the model too,
+ *              which says it could not make it out and asks what they are
+ *              after, rather than reciting a sentence at them.
+ *
+ * NOT here, deliberately: `inappropriate` and `pii` - moderation and
+ * distress, which are the floor under the conversation rather than part
+ * of it (constitution rule 7 makes Tele-MANAS 14416 a code path, and the
+ * "hot chicks" report of 2026-12-21 was a model being trusted with this
+ * and answering with a weather forecast). Nor `language` (an empty box),
+ * nor `city` and `companionship`, the gates that say what Ally is for.
+ */
+const CONVERSATIONAL_VERDICTS = new Set(["greeting", "unclear", "garbage"]);
+
 export function ensureChatbotReply(): void {
   const uid = actingUserId();
   const s = db().chatbot[uid];
@@ -1386,8 +1409,109 @@ export async function chatbotAsk(question: string): Promise<void> {
     !greetedOnce && firstName ? `${opener} ${firstName}. ${text}` : text;
   const cityName = myCityNameOf(uid);
   const others = seed.cities.map((c) => c.name).filter((n) => n.toLowerCase() !== cityName.toLowerCase());
+  /* THE THREE INPUTS, BUILT BEFORE ANY BRANCH (PM 2026-12-30: "the model
+     needs to get the user context, the user profile ... the context of the
+     entire conversation ... the Brave API search results"). They were
+     assembled further down, below the verdict check, which is exactly why
+     the conversational verdicts could not be given them. Nothing in them
+     depends on the verdict and none of it touches the network, so they are
+     built once, here, and every path below gets the same three. */
+  const history = s.messages
+    .filter((m) => m.role === "user" || m.role === "ally")
+    .map((m) => ({ role: m.role as "user" | "ally", text: m.text }))
+    .filter((m, i, all) => !(i === all.length - 1 && m.role === "user" && m.text === question));
+  /* PM 2026-12-24: context #1 for the chatbot - the asker's own PROFILE,
+     fed on every answer so the model always knows who it is talking to:
+     name, city, areas, likes, dislikes (absolute nos), food, profession,
+     and their own summary. Session history is context #2 (above), the
+     Brave web results are context #3 (inside answerCityQuestion). */
+  const me = currentUser();
+  const p = profile();
+  const profileCtx = [
+    `Name: ${me.displayName}`,
+    /* PM 2026-12-29: "First name" and "First exchange of this session"
+       are GONE from here. They existed so the model could open with a
+       greeting, and it addressed the person as "Anand" - the city, two
+       lines below - and then as "Aashi". The greeting is prefixed in
+       code now, so nothing the model is given tempts it to write a name,
+       and the prompt forbids it outright. `Name` stays: knowing whose
+       profile this is shapes an answer, which is not the same as putting
+       it in a salutation. */
+    `City they are settling in: ${cityName}`,
+    me.homeAreaName ? `Home area: ${me.homeAreaName}` : null,
+    me.anchorAreaName ? `Office/college anchor area: ${me.anchorAreaName}` : null,
+    me.interests.length ? `Likes: ${me.interests.join("; ")}` : null,
+    p.absoluteNos.length ? `Dislikes / absolute nos (NEVER suggest these): ${p.absoluteNos.join("; ")}` : null,
+    p.food.vegetarian !== null || p.food.drinks ? `Food: ${[p.food.vegetarian === true ? "vegetarian" : p.food.vegetarian === false ? "non-vegetarian" : null, p.food.drinks].filter(Boolean).join(", ")}` : null,
+    p.profession ? `Profession: ${p.profession}` : null,
+    p.weekends ? `Weekends: ${p.weekends}` : null,
+    p.passion ? `Passion: ${p.passion}` : null,
+    p.goals ? `Goals: ${p.goals}` : null,
+    /* PM 2026-12-30: THE FIELDS ABOVE WIN.
+       Her stored summary says "that is why you moved to Delhi" - she
+       moved to Anand, and `City they are settling in: Anand` is four
+       lines above it. The summary is her own dictated words, transcribed
+       from speech, and it carries whatever she said including a slip
+       like that one. Ally does not rewrite a person's own statement
+       (PRD: what they type is what a helper reads, verbatim), so the
+       summary goes in untouched and the model is told which half of a
+       disagreement is the record.
+
+       A named contradiction beats a general caution, so when the summary
+       mentions a city that is NOT the one they are settling in, it is
+       pointed at by name. */
+    p.summaryPrivate
+      ? "Their own profile summary follows. It is their own words, transcribed from "
+        + "speech, so it may contain slips. WHERE IT DISAGREES WITH THE FIELDS ABOVE, "
+        + "THE FIELDS ARE RIGHT - they are the record, the summary is a retelling."
+      : null,
+    p.summaryPrivate && summaryNamesAnotherCity(p.summaryPrivate, cityName)
+      ? `(For example its mention of ${summaryNamesAnotherCity(p.summaryPrivate, cityName)} `
+        + `- they are settling in ${cityName}.)`
+      : null,
+    p.summaryPrivate ? `Their own profile summary: ${p.summaryPrivate.slice(0, 600)}` : null,
+  ].filter(Boolean).join("\n");
+
   const verdict = vetChatbotQuestion(question, cityName, others);
   if (!verdict.ok) {
+    /* THE CONVERSATIONAL VERDICTS GO TO THE MODEL.
+ 
+       PM 2026-12-30: "OK", typed in reply to Ally's own "please re-type
+       your question", came back as "Sorry, I could not understand what
+       you typed" - because "ok" and "okay" sat in the garbage gate's
+       placeholder list beside "asdf", and the reply was a fixed string
+       chosen in 3ms with no model call at all. A person saying "OK" there
+       is AGREEING, and reading that needs the turn before it, which a
+       fixed string does not have.
+ 
+       Same family as the "hey" fix of 2026-12-29, which lifted the
+       greetings out of that same list and left "ok" sitting in it.
+ 
+       The model gets the three inputs every chatbot call gets: the
+       profile, the whole session, and the search results - none here, and
+       the prompt is told none means none, so it states no facts.
+ 
+       The fixed string stays as the FALLBACK. A model that is down or slow
+       costs the tone of one reply, never the reply itself. */
+    if (CONVERSATIONAL_VERDICTS.has(verdict.kind)) {
+      const spoken = await smallTalkReply({
+        message: question,
+        cityName,
+        firstName,
+        profileCtx,
+        history,
+        found: [],
+        greetedAlready: greetedOnce,
+      }).catch(() => null);
+      /* leaksSystem on the way out, like every other reply on this screen.
+         The prompt tells it to describe nothing about the system, and a
+         prompt rule alone has already proved insufficient once - that is
+         the whole reason the privacy check is code (PM 2026-12-27). */
+      if (spoken && !leaksSystem(spoken, "", "")) {
+        push("ally", spoken);
+        return;
+      }
+    }
     /* PM 2026-12-29: a greeting is greeted back with "Hey", not the "Hi"
        that opens a refusal - the person said hello, and the reply should
        sound like one. */
@@ -1459,61 +1583,6 @@ export async function chatbotAsk(question: string): Promise<void> {
      than the code. Dropping the trailing copy also matters to
      resolveFollowUp, which looks back through these turns for the last
      real question and would otherwise find the thin follow-up itself. */
-  const history = s.messages
-    .filter((m) => m.role === "user" || m.role === "ally")
-    .map((m) => ({ role: m.role as "user" | "ally", text: m.text }))
-    .filter((m, i, all) => !(i === all.length - 1 && m.role === "user" && m.text === question));
-  /* PM 2026-12-24: context #1 for the chatbot - the asker's own PROFILE,
-     fed on every answer so the model always knows who it is talking to:
-     name, city, areas, likes, dislikes (absolute nos), food, profession,
-     and their own summary. Session history is context #2 (above), the
-     Brave web results are context #3 (inside answerCityQuestion). */
-  const me = currentUser();
-  const p = profile();
-  const profileCtx = [
-    `Name: ${me.displayName}`,
-    /* PM 2026-12-29: "First name" and "First exchange of this session"
-       are GONE from here. They existed so the model could open with a
-       greeting, and it addressed the person as "Anand" - the city, two
-       lines below - and then as "Aashi". The greeting is prefixed in
-       code now, so nothing the model is given tempts it to write a name,
-       and the prompt forbids it outright. `Name` stays: knowing whose
-       profile this is shapes an answer, which is not the same as putting
-       it in a salutation. */
-    `City they are settling in: ${cityName}`,
-    me.homeAreaName ? `Home area: ${me.homeAreaName}` : null,
-    me.anchorAreaName ? `Office/college anchor area: ${me.anchorAreaName}` : null,
-    me.interests.length ? `Likes: ${me.interests.join("; ")}` : null,
-    p.absoluteNos.length ? `Dislikes / absolute nos (NEVER suggest these): ${p.absoluteNos.join("; ")}` : null,
-    p.food.vegetarian !== null || p.food.drinks ? `Food: ${[p.food.vegetarian === true ? "vegetarian" : p.food.vegetarian === false ? "non-vegetarian" : null, p.food.drinks].filter(Boolean).join(", ")}` : null,
-    p.profession ? `Profession: ${p.profession}` : null,
-    p.weekends ? `Weekends: ${p.weekends}` : null,
-    p.passion ? `Passion: ${p.passion}` : null,
-    p.goals ? `Goals: ${p.goals}` : null,
-    /* PM 2026-12-30: THE FIELDS ABOVE WIN.
-       Her stored summary says "that is why you moved to Delhi" - she
-       moved to Anand, and `City they are settling in: Anand` is four
-       lines above it. The summary is her own dictated words, transcribed
-       from speech, and it carries whatever she said including a slip
-       like that one. Ally does not rewrite a person's own statement
-       (PRD: what they type is what a helper reads, verbatim), so the
-       summary goes in untouched and the model is told which half of a
-       disagreement is the record.
-
-       A named contradiction beats a general caution, so when the summary
-       mentions a city that is NOT the one they are settling in, it is
-       pointed at by name. */
-    p.summaryPrivate
-      ? "Their own profile summary follows. It is their own words, transcribed from "
-        + "speech, so it may contain slips. WHERE IT DISAGREES WITH THE FIELDS ABOVE, "
-        + "THE FIELDS ARE RIGHT - they are the record, the summary is a retelling."
-      : null,
-    p.summaryPrivate && summaryNamesAnotherCity(p.summaryPrivate, cityName)
-      ? `(For example its mention of ${summaryNamesAnotherCity(p.summaryPrivate, cityName)} `
-        + `- they are settling in ${cityName}.)`
-      : null,
-    p.summaryPrivate ? `Their own profile summary: ${p.summaryPrivate.slice(0, 600)}` : null,
-  ].filter(Boolean).join("\n");
   /* PM 2026-12-29: A THIN FOLLOW-UP IS ASKED ABOUT, NOT GUESSED AT.
      "Tell me more" after an answer about Anand could mean more about the
      city or more about that answer. Widening the search against the last
@@ -1535,6 +1604,38 @@ export async function chatbotAsk(question: string): Promise<void> {
     push("ally", clarifyFollowUp(cityName, lastAnswer.text));
     return;
   }
+
+  /* WHEN THE SOURCES HAVE NOTHING, ASK - DO NOT REFUSE.
+   *
+   * PM 2026-12-30: "thanks. I am interested in something else." was
+   * answered "I don't have a reliable, current answer for that in Anand -
+   * I'd rather say so than guess". Nothing was asked, so there was nothing
+   * to be unsure about. The message is seven words, so the non-question
+   * gate (capped at three) let it through; it carries content words, so
+   * the follow-up clarifier let it through; it went to a web search, which
+   * naturally found nothing about "something else", and answerCityQuestion
+   * returns null on an empty search WITHOUT CALLING ANY MODEL.
+   *
+   * So the refusal the person read was a fixed string too. The honest
+   * reply to a subject change with no subject named is to ask which
+   * subject - which is a conversational turn, and goes where those go.
+   *
+   * Runs only after sourcedAnswer has already failed, so a question that
+   * HAS an answer is never diverted here. */
+  const conversationalFallback = async (requestId?: string): Promise<boolean> => {
+    const spoken = await smallTalkReply({
+      message: question,
+      cityName,
+      firstName,
+      profileCtx,
+      history,
+      found: [],
+      greetedAlready: greetedOnce,
+    }).catch(() => null);
+    if (!spoken || leaksSystem(spoken, "", "")) return false;
+    push("ally", spoken, undefined, requestId);
+    return true;
+  };
 
   const sourcedAnswer = async (requestId?: string): Promise<boolean> => {
     const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history, profileCtx, {
@@ -1591,6 +1692,7 @@ export async function chatbotAsk(question: string): Promise<void> {
        turned that throw into "I don't have a reliable answer for that
        right now" without ever asking the sources. */
     if (await sourcedAnswer()) return;
+    if (await conversationalFallback()) return;
     push("ally", greeted(chatbotFallback));
     return;
   }
@@ -1616,6 +1718,7 @@ export async function chatbotAsk(question: string): Promise<void> {
        with every citation attached. Ally's own judgement is still
        withheld; it is the sources that are quoted. */
     if (await sourcedAnswer(request.id)) return;
+    if (await conversationalFallback(request.id)) return;
     push("ally", greeted(chatbotFallback), undefined, request.id);
     return;
   }

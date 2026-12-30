@@ -69,10 +69,33 @@ describe("a draft that narrates the plumbing never ships", () => {
   });
 
   test("EVERY model-written reply is checked, not just one path", () => {
-    assert.equal((STORE.match(/leaksSystem\(/g) ?? []).length, 2,
-      "the request-pipeline answer was pushed unchecked");
-    assert.match(STORE, /if \(leaksSystem\(a\.text, "", ""\)\) \{/);
-    assert.match(STORE, /if \(leaksSystem\(sourced\.text, "", ""\)\) \{/);
+    /* An EXACT count, on purpose: this test exists because a path was once
+       added that pushed a model-written reply without checking it. The
+       number only ever goes up with a named path beside it.
+
+       PM 2026-12-30 took it from two to four. The conversational turns -
+       a greeting, "ok", "thanks", unreadable input, and a question whose
+       search came back empty - used to be answered by fixed strings
+       written in code, which cannot leak. They are written by the model
+       now, so they are checked like every other model-written reply. */
+    assert.equal((STORE.match(/leaksSystem\(/g) ?? []).length, 4,
+      "a model-written reply was pushed unchecked");
+    assert.match(STORE, /if \(leaksSystem\(a\.text, "", ""\)\) \{/,
+      "the request pipeline's answer");
+    assert.match(STORE, /if \(leaksSystem\(sourced\.text, "", ""\)\) \{/,
+      "the sourced city answer");
+    assert.match(STORE, /if \(spoken && !leaksSystem\(spoken, "", ""\)\) \{/,
+      "the conversational reply to a greeting, an acknowledgement or unreadable input");
+    assert.match(STORE, /if \(!spoken \|\| leaksSystem\(spoken, "", ""\)\) return false;/,
+      "the conversational reply when the sources came back empty");
+  });
+
+  test("and a model that leaks falls back to the code-written sentence", () => {
+    /* Not to silence. The fixed reply every one of these paths used to
+       write is still there, and a leaking or failing model costs the tone
+       of one reply rather than the reply itself. */
+    assert.match(STORE, /push\("ally", greeted\(verdict\.message, verdict\.kind === "greeting" \? "Hey" : "Hi"\)\);/);
+    assert.match(STORE, /push\("ally", greeted\(chatbotFallback\)\);/);
   });
 
   test("and the replacement still answers what was asked", () => {

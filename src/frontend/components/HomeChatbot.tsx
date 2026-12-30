@@ -9,8 +9,7 @@
 import { useEffect, useOptimistic, useRef, useState } from "react";
 import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
 import {
-  asksNothing, chatNotice, COULD_NOT_UNDERSTAND, greetingReply, isGreetingOnly,
-  isNonQuestion, nonQuestionReply, tidyAnswerText,
+  chatNotice, tidyAnswerText,
 } from "@/lib/chatbot";
 
 interface Msg {
@@ -218,56 +217,29 @@ export function HomeChatbot({
     messages,
     (current: Msg[], text: string): Msg[] => {
       const asked: Msg = { id: `asking-${current.length}`, role: "user", text, optimistic: true };
-      /* PM 2026-12-27: "there is no message shown to user saying that AI
-         could not understand what the user types. All user saw is 'AI is
-         thinking'."
-
-         It WAS shown - eventually. Deciding it costs no network and takes
-         about 3ms (vetChatbotQuestion refuses "JGDJDGW" outright), but the
-         decision was reached only on the server, so the refusal could not
-         reach the screen until the whole round trip had finished: the
-         awaited chatbot_messages writes, then /home re-rendering every
-         rail. For those seconds the person watched "Ally is finding an
-         answer" for a question Ally had already decided it could not read.
-
-         So the answer is echoed with the question. asksNothing() is the
-         SAME function the server vets with - imported, not copied, so the
-         rule still has one definition - and the server still writes the
-         authoritative message, which replaces this one when it lands. */
-      /* PM 2026-12-29: a greeting is answered, not refused - and the
-         optimistic reply must be the SAME one the server writes, or the
-         line rewrites itself a moment later. */
-      if (isGreetingOnly(text)) {
-        const greet = !current.some((m) => m.role === "ally") && firstName
-          ? `Hi ${firstName}. ` : "";
-        return [...current, asked, {
-          id: `greeting-${current.length}`, role: "ally",
-          text: `${greet}${greetingReply(city)}`, optimistic: true,
-        }];
-      }
-      /* PM 2026-12-30: "nothing" is not a question and must not be
-         answered as one - same reply as the server writes. */
-      if (isNonQuestion(text)) {
-        const greet = !current.some((m) => m.role === "ally") && firstName
-          ? `Hi ${firstName}. ` : "";
-        return [...current, asked, {
-          id: `nonq-${current.length}`, role: "ally",
-          text: `${greet}${nonQuestionReply(city)}`, optimistic: true,
-        }];
-      }
-      if (asksNothing(text)) {
-        /* PM 2026-12-29: greeted exactly as the server greets, or the line
-           would visibly rewrite itself when the real one lands - the
-           server prefixes "Hi <first name>." to the FIRST Ally reply of a
-           session, including the code-written refusals. Same condition:
-           no Ally message yet. */
-        const greet = !current.some((m) => m.role === "ally") && firstName
-          ? `Hi ${firstName}. ` : "";
-        return [...current, asked, {
-          id: `unreadable-${current.length}`, role: "ally",
-          text: `${greet}${COULD_NOT_UNDERSTAND}`, optimistic: true,
-        }];
-      }
+      /* PM 2026-12-30: THE THREE OPTIMISTIC REFUSALS ARE GONE.
+ 
+         A greeting, a non-question ("ok", "thanks", "nothing") and
+         unreadable input were each answered here instantly with the same
+         fixed string the server wrote, so the two could not disagree.
+         They now go to the MODEL with the session in front of it - "OK"
+         after "please re-type your question" is agreement, and no fixed
+         string can know that - so there is no longer a sentence the client
+         could predict. Showing one would be a guess that visibly rewrote
+         itself a second later, which is the exact failure these branches
+         were added to avoid.
+ 
+         So the question is echoed on its own and the thinking line shows
+         until the real reply lands, which is what every other message
+         already does. The instant-refusal behaviour these replaced
+         (PM 2026-12-27, "all user saw is AI is thinking") is not lost:
+         it was about a REFUSAL arriving only after the whole round trip -
+         "there is no message shown to user saying that AI could not
+         understand what the user types. All user saw is AI is thinking" -
+         and the thing that now arrives is an answer, not a refusal. The
+         server still decides in about 3ms which path a message takes; what
+         it no longer does is write that path a sentence this screen could
+         have guessed in advance. */
       return [...current, asked];
     },
   );

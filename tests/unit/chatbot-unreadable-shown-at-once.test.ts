@@ -21,6 +21,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { asksNothing, COULD_NOT_UNDERSTAND, vetChatbotQuestion } from "../../src/frontend/lib/chatbot.ts";
+const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
+const CHATBOT = readFileSync(new URL("../../src/frontend/lib/chatbot.ts", import.meta.url), "utf8");
+const PROMPT = readFileSync(new URL("../../src/frontend/lib/prompts/chatbot-smalltalk.v1.md", import.meta.url), "utf8");
 
 const CHAT = readFileSync(
   new URL("../../src/frontend/components/HomeChatbot.tsx", import.meta.url), "utf8");
@@ -54,21 +57,29 @@ describe("one rule, not two", () => {
 });
 
 describe("the refusal is shown with the question, not after the round trip", () => {
-  test("the screen imports the rule rather than restating it", () => {
-    /* tidyAnswerText joined the import on 2026-12-28; what this asserts is
-       that the RULE comes from the shared module, not which names ride along. */
-    assert.match(CHAT, /import \{[^}]*asksNothing[^}]*COULD_NOT_UNDERSTAND[^}]*\} from "@\/lib\/chatbot"/);
-    /* The giveaways of a second copy: the sentence typed out, or the
-       placeholder/vowel test rebuilt in the component. */
-    assert.doesNotMatch(CHAT, /could not understand what you typed/i,
-      "the sentence must come from the shared constant, never be retyped here");
-    assert.doesNotMatch(CHAT, /aeiou/,
-      "the gibberish test lives in lib/chatbot.ts and nowhere else");
+  test("the rule still has ONE definition, on the server", () => {
+    /* PM 2026-12-30: THE CLIENT NO LONGER PREDICTS THIS REPLY.
+       A greeting, an acknowledgement and unreadable input were each
+       answered instantly here with the same fixed string the server
+       wrote, so the two could not disagree. They are written by the MODEL
+       now, with the session in front of it - "OK" after "please re-type
+       your question" is agreement, and no fixed string can know that - so
+       there is nothing the client could echo without guessing. A guessed
+       line that rewrites itself a second later is the exact failure these
+       echoes were added to prevent, so they are gone and the question
+       echoes on its own until the real reply lands. */
+    assert.match(CHATBOT, /export function asksNothing\(text: string\): boolean \{/,
+      "the gate itself is untouched - it still decides, and its sentence is the fallback");
+    assert.ok(!/asksNothing/.test(CHAT), "the client no longer needs it");
   });
 
-  test("the echo carries Ally's answer when there is nothing to answer", () => {
-    assert.match(CHAT, /if \(asksNothing\(text\)\) \{/);
-    assert.match(CHAT, /role: "ally",\s*\n\s*text: `\$\{greet\}\$\{COULD_NOT_UNDERSTAND\}`/);
+  test("unreadable input goes to the model, which says so in its own words", () => {
+    /* PM 2026-12-30: "asdfgh" still reaches the garbage gate, which still
+       classifies it - but the reply is written by the model now, with a
+       worked example telling it to say it could not make that out and ask
+       what they are after, rather than reciting a sentence at them. */
+    assert.match(STORE, /const CONVERSATIONAL_VERDICTS = new Set\(\["greeting", "unclear", "garbage"\]\)/);
+    assert.match(PROMPT, /I could not make that one out\. What are you looking for\?/);
   });
 
   test("and the thinking dots do NOT run alongside it", () => {

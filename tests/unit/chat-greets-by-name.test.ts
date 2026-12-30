@@ -62,9 +62,19 @@ describe("later turns do not repeat it", () => {
 });
 
 describe("the optimistic refusal greets identically", () => {
-  test("so the line does not rewrite itself when the server reply lands", () => {
-    assert.match(CHAT, /!current\.some\(\(m\) => m\.role === "ally"\) && firstName/);
-    assert.match(CHAT, /\$\{greet\}\$\{COULD_NOT_UNDERSTAND\}/);
+  test("the client no longer writes the greeting - the model does", () => {
+    /* PM 2026-12-30: THE CLIENT NO LONGER PREDICTS THIS REPLY.
+       A greeting, an acknowledgement and unreadable input were each
+       answered instantly here with the same fixed string the server
+       wrote, so the two could not disagree. They are written by the MODEL
+       now, with the session in front of it - "OK" after "please re-type
+       your question" is agreement, and no fixed string can know that - so
+       there is nothing the client could echo without guessing. A guessed
+       line that rewrites itself a second later is the exact failure these
+       echoes were added to prevent, so they are gone and the question
+       echoes on its own until the real reply lands. */
+    assert.ok(!/isGreetingOnly\(text\)/.test(CHAT), "no predicted greeting on the client");
+    assert.match(CHAT, /return \[\.\.\.current, asked\];/, "the question echoes on its own");
   });
 
   test("Home hands it the same first name the server uses", () => {
@@ -72,7 +82,10 @@ describe("the optimistic refusal greets identically", () => {
   });
 
   test("a person with no name set is never greeted 'Hi .'", () => {
-    assert.match(STORE, /&& firstName \?/, "an empty first name falls back to the plain text");
-    assert.match(CHAT, /&& firstName\s*\n?\s*\? `Hi \$\{firstName\}\. ` : ""/);
+    /* The rule still holds, and it still lives in ONE place - greeted()
+       on the server, which prefixes the name only when there is one. The
+       client used to carry a copy of that condition for its optimistic
+       line; with no optimistic line there is no copy to keep in step. */
+    assert.match(STORE, /!greetedOnce && firstName \? `\$\{opener\} \$\{firstName\}\. \$\{text\}` : text/);
   });
 });

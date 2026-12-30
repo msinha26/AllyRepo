@@ -56,9 +56,20 @@ describe("a greeting is greeted, not refused", () => {
       "the name and the hello are prefixed in the store, once");
   });
 
-  test("the client says the same thing, so the line does not rewrite itself", () => {
-    assert.match(CHAT, /if \(isGreetingOnly\(text\)\) \{/);
-    assert.match(CHAT, /\$\{greet\}\$\{greetingReply\(city\)\}/);
+  test("a greeting goes to the model, and the fixed greeting is the fallback", () => {
+    /* PM 2026-12-30: THE CLIENT NO LONGER PREDICTS THIS REPLY.
+       A greeting, an acknowledgement and unreadable input were each
+       answered instantly here with the same fixed string the server
+       wrote, so the two could not disagree. They are written by the MODEL
+       now, with the session in front of it - "OK" after "please re-type
+       your question" is agreement, and no fixed string can know that - so
+       there is nothing the client could echo without guessing. A guessed
+       line that rewrites itself a second later is the exact failure these
+       echoes were added to prevent, so they are gone and the question
+       echoes on its own until the real reply lands. */
+    assert.match(STORE, /CONVERSATIONAL_VERDICTS\.has\(verdict\.kind\)/);
+    assert.match(STORE, /push\("ally", greeted\(verdict\.message, verdict\.kind === "greeting" \? "Hey" : "Hi"\)\);/,
+      "the code-written greeting still answers when the model cannot");
   });
 });
 

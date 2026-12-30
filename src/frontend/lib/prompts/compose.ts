@@ -100,6 +100,15 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
    is versioned rather than edited, so the three that carried the line get
    a new version each and the old ones stay readable. */
 export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v17.md";
+/* THE CONVERSATIONAL TURNS. PM 2026-12-30: "Route every question in the
+   chatbot to the model." A greeting, an acknowledgement, a subject change
+   with no subject, and unreadable input were each answered by a fixed
+   string decided in code - so "OK" after "please re-type your question"
+   came back as "Sorry, I could not understand what you typed", which no
+   person would say. Reading "ok" needs the turn before it, which a fixed
+   string does not have. This prompt is given the conversation and no
+   sources at all, so it can acknowledge and ask but can state nothing. */
+export const CHATBOT_SMALLTALK_PROMPT = "chatbot-smalltalk.v1.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

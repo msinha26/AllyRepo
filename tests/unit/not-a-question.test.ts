@@ -18,6 +18,9 @@ import { describe, test } from "node:test";
 import {
   isNonQuestion, nonQuestionReply, vetChatbotQuestion, isGreetingOnly, asksNothing,
 } from "../../src/frontend/lib/chatbot.ts";
+const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
+const CHATBOT = readFileSync(new URL("../../src/frontend/lib/chatbot.ts", import.meta.url), "utf8");
+const PROMPT = readFileSync(new URL("../../src/frontend/lib/prompts/chatbot-smalltalk.v1.md", import.meta.url), "utf8");
 
 const CHAT = readFileSync(
   new URL("../../src/frontend/components/HomeChatbot.tsx", import.meta.url), "utf8");
@@ -64,14 +67,28 @@ describe("it cannot swallow a real question", () => {
 });
 
 describe("the client says the same thing", () => {
-  test("so the line does not rewrite itself when the server replies", () => {
-    assert.match(CHAT, /if \(isNonQuestion\(text\)\) \{/);
-    assert.match(CHAT, /\$\{greet\}\$\{nonQuestionReply\(city\)\}/);
+  test("a non-question goes to the model, which has the turn before it", () => {
+    /* PM 2026-12-30: THE CLIENT NO LONGER PREDICTS THIS REPLY.
+       A greeting, an acknowledgement and unreadable input were each
+       answered instantly here with the same fixed string the server
+       wrote, so the two could not disagree. They are written by the MODEL
+       now, with the session in front of it - "OK" after "please re-type
+       your question" is agreement, and no fixed string can know that - so
+       there is nothing the client could echo without guessing. A guessed
+       line that rewrites itself a second later is the exact failure these
+       echoes were added to prevent, so they are gone and the question
+       echoes on its own until the real reply lands. */
+    assert.ok(!/isNonQuestion\(text\)/.test(CHAT));
+    assert.match(STORE, /CONVERSATIONAL_VERDICTS\.has\(verdict\.kind\)/);
   });
 
-  test("and it is decided before the gibberish gate, which would be ruder", () => {
-    const i = CHAT.indexOf("if (isNonQuestion(text))");
-    const j = CHAT.indexOf("if (asksNothing(text))");
-    assert.ok(i !== -1 && j !== -1 && i < j);
+  test("and the server still decides it before the gibberish gate", () => {
+    /* The ORDER that matters was always the server's: "nothing" must be
+       read as a non-question before the garbage gate calls it unreadable.
+       That order is in vetChatbotQuestion and is untouched; what moved is
+       only who writes the sentence afterwards. */
+    const i = CHATBOT.indexOf("isNonQuestion(text)");
+    const j = CHATBOT.indexOf("asksNothing(text)");
+    assert.ok(i !== -1 && j !== -1 && i < j, "the non-question gate runs first");
   });
 });
