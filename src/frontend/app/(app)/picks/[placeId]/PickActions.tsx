@@ -39,7 +39,7 @@ export function PickActions({
             Start KYC on Settings; "Ask locals instead" stays white (btn2),
             like Why KYC. */}
         <a href={mapsUrl} target="_blank" rel="noreferrer" className="btn" style={{ flex: 1, minWidth: 140 }}>
-          Open in maps
+          Open in map
         </a>
         {/* PM 2026-12-16: the question asked from a pick is ABOUT that pick -
            carry its name so the ask screen is pre-filled for it. After Ask

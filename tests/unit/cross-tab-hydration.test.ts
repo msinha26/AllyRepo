@@ -184,7 +184,7 @@ describe("PM 2026-12-26: ask screen has ← Back (history) and no duplicated Abo
 });
 
 describe("PM 2026-12-26: button colour pairs (Settings KYC + pick detail)", () => {
-  test("pick detail: Open in maps is black (btn), Ask locals instead is white (btn2)", () => {
+  test("pick detail: Open in map is black (btn), Ask locals instead is white (btn2)", () => {
     const pa = read("src/frontend/app/(app)/picks/[placeId]/PickActions.tsx");
     const mapsBtn = pa.slice(pa.indexOf('href={mapsUrl}'), pa.indexOf("</a>"));
     assert.match(mapsBtn, /className="btn"/);
