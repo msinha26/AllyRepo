@@ -1056,6 +1056,66 @@ export const RULE_CONFIDENCE_MIN_VERIFIED_FLAGS: number | null = null;
  */
 export const DEMO_MIN_VERIFIED_FLAGS = 3;
 
+/**
+ * When a place stops being treated as new.
+ *
+ * PM 2026-12-30: "If more than 50 feedback is received, do not show 'Not
+ * enough verified members have flagged this place yet ... it may simply be
+ * new.'" That sentence exists to stop an empty flag reading as a bad sign,
+ * and at this many flags it is no longer true of the place - whatever the
+ * verified count is, plenty of people have been and said so.
+ *
+ * Counted on THIS PLACE, not its area (PM, same day): the sentence is about
+ * this place being new, so a busy area must not retire it for a shop that
+ * opened last week.
+ *
+ * MORE than this, so 51 retires the line and exactly 50 does not.
+ */
+export const PLACE_FLAGS_NOT_NEW_ANY_MORE = 50;
+
+/* The four fixed "Been here?" answers, and how each is said back to the
+   next person. The chips post their label verbatim, so the label IS the
+   key - one vocabulary, written once, read by the place screen.
+
+   Anything else in the box is something a person typed into "Others". It
+   is counted but never quoted: nobody else's typed words are put in front
+   of a reader here, because nothing moderates this surface. */
+export const BEEN_HERE_VERDICTS: ReadonlyArray<{ label: string; said: string }> = [
+  { label: "Felt safe", said: "felt safe here" },
+  { label: "Take care at night", said: "said take care at night" },
+  { label: "Not great", said: "said it is not great" },
+  { label: "It's closed", said: "said it is closed" },
+];
+
+/** The tally the place screen shows, from the flags themselves.
+ *
+ *  Pure, so it can be tested without a database: it takes the verdicts and
+ *  returns what to say. `total` counts EVERY flag - including a typed one
+ *  and a legacy row whose verdict was lost to the old enum - because the
+ *  question "has this place been flagged enough to stop calling it new" is
+ *  about how many people went, not about which words they chose. */
+export function beenHereTally(verdicts: readonly (string | null)[]): {
+  total: number;
+  lines: { said: string; count: number }[];
+  typed: number;
+} {
+  const counts = new Map<string, number>();
+  let typed = 0;
+  for (const v of verdicts) {
+    const t = (v ?? "").trim();
+    if (t === "") continue;
+    const known = BEEN_HERE_VERDICTS.find((k) => k.label.toLowerCase() === t.toLowerCase());
+    if (known) counts.set(known.said, (counts.get(known.said) ?? 0) + 1);
+    else typed += 1;
+  }
+  /* In the chips' own order, so the card reads the same way every time
+     rather than reshuffling as counts change. */
+  const lines = BEEN_HERE_VERDICTS
+    .map((k) => ({ said: k.said, count: counts.get(k.said) ?? 0 }))
+    .filter((l) => l.count > 0);
+  return { total: verdicts.length, lines, typed };
+}
+
 /* What the level was actually computed FROM, named.
  *
  * PM 2026-12-07: "Always quote which data was used to determine

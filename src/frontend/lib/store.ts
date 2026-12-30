@@ -4067,6 +4067,43 @@ function mirrorFeedbackRow(
   });
 }
 
+/** WHAT EVERYONE WHO WENT SAID ABOUT THIS PLACE.
+ *
+ *  PM 2026-12-30: the place screen tells the next person "{N} locals felt
+ *  safe here". That is a count across MEMBERS, so it cannot come from
+ *  db().feedback, which only ever holds the acting person's own rows - it
+ *  is read from the ledger, unfiltered by user.
+ *
+ *  This lambda's own rows are merged on top, so a flag pressed a second ago
+ *  is in the tally even though the mirror has not landed yet. Merged by
+ *  (verdict, time) because the same press exists in both places once it
+ *  has: the same family as every other "in memory is not the whole truth"
+ *  bug on this app, except here memory is the half that is AHEAD.
+ *
+ *  Nothing identifying is returned - the verdicts and a count, never who.
+ *  A read failure is not an error on this screen: it returns no tally, and
+ *  the card says what it says when a place has no flags. */
+export async function placeFlagTally(placeId: string | null): Promise<{
+  total: number; lines: { said: string; count: number }[]; typed: number;
+}> {
+  const empty = { total: 0, lines: [], typed: 0 };
+  if (!placeId) return empty;
+  let rows: { note: string | null; at: string }[] = [];
+  try {
+    rows = await persist.fetchPlaceFlags(placeId);
+  } catch {
+    /* The tally is an extra, never the screen. */
+  }
+  const seen = new Set(rows.map((r) => `${r.note ?? ""}@${r.at}`));
+  const mine = db().feedback
+    .filter((f) => f.action === "been_there" && f.placeId === placeId)
+    .filter((f) => !seen.has(`${f.reason ?? ""}@${f.at}`));
+  return rules.beenHereTally([
+    ...rows.map((r) => r.note),
+    ...mine.map((f) => f.reason),
+  ]);
+}
+
 /** PM 2026-12-29: every pick id this place is bookmarked under.
  *
  *  A place bookmarked from an EARLIER curation carries a different pick id

@@ -4,8 +4,9 @@ import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {allyQualitiesFor, db, forYou, myRequests, placeDetail, profile, weekdayName} from "@/lib/store";
+import {allyQualitiesFor, db, forYou, myRequests, placeDetail, placeFlagTally, profile, weekdayName} from "@/lib/store";
 import { safetyFlagFor, withinBudget, BUDGET_TOLERANCE_PCT } from "@/lib/rules";
+import * as rules from "@/lib/rules";
 import { SafetyFlag, SourceLink } from "@/components/Trust";
 import { formatDistance, formatTravel, usefulFor } from "@/lib/format";
 import { PickActions } from "./PickActions";
@@ -54,6 +55,10 @@ export default async function PickDetailsPage({
   const hours = detail.hours[weekday];
   const flags = db().placeFlags.filter((f) => f.googlePlaceId === placeId);
   const flag = safetyFlagFor(flags);
+  /* What everyone who went said - read across members, unlike every other
+     read on this screen (PM 2026-12-30). It never throws: a tally is an
+     extra on the card, never the thing that decides whether it renders. */
+  const tally = await placeFlagTally(placeId);
   /* PM rule 2026-12-03 ("no test data"): the seed's place-to-area table
      was demo data. The area is the one the REQUEST that produced this
      pick was asked in - real, and already in the pick's own request. */
@@ -142,10 +147,33 @@ export default async function PickDetailsPage({
         )}
       </div>
 
-      {/* The safety flag's own source, spelled out. Ally never gives its own
-          safety judgement (PRD 8.3). */}
+      {/* The flag's own source, spelled out. Ally never gives its own safety
+          judgement (PRD 8.3).
+
+          PM 2026-12-30: headed "Is it safe?" until now - a question this
+          card deliberately refuses to answer, which set up an answer the
+          body then declined to give. It holds two things, members' flags
+          and Google's reviews, and "What people say" is true of both. */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <strong className="h2">Is it safe?</strong>
+        <strong className="h2">What people say</strong>
+
+        {/* WHAT EVERYONE WHO WENT SAID. PM 2026-12-30: shown IN ADDITION to
+            the flag (or to the no-flag line below), and counting EVERY
+            member, not only verified ones - the verified-only percentage
+            above is untouched, and these two are never added together.
+            Said in words rather than as a percentage, so there is no
+            mistaking a tally for the flag. */}
+        {tally.lines.map((l) => (
+          <p key={l.said} style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>
+            {l.count} {l.count === 1 ? "local" : "locals"} {l.said}.
+          </p>
+        ))}
+        {tally.typed > 0 && (
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>
+            {tally.typed} {tally.typed === 1 ? "local" : "locals"} left a note of their own.
+          </p>
+        )}
+
         {flag ? (
           <>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>
@@ -158,6 +186,14 @@ export default async function PickDetailsPage({
               safety.
             </span>
           </>
+        ) : tally.total > rules.PLACE_FLAGS_NOT_NEW_ANY_MORE ? (
+          /* PM 2026-12-30: past this many flags the sentence below is simply
+             untrue of the place - plenty of people have been - so it goes,
+             and the tally above stands on its own. There is still no flag,
+             because the flag counts verified members only. */
+          <span className="muted" style={{ fontSize: 12 }}>
+            There is no verified-member flag on this place yet. What people said is above.
+          </span>
         ) : (
           <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
             Not enough verified members have flagged this place yet, so there is no flag. That is not a

@@ -884,8 +884,44 @@ export async function persistPickFeedback(
     user_id: mirrorUuid(userId),
     action: dbAction as never,
     reason: feedbackReasonForDb(action, reason),
+    /* PM 2026-12-30: THE VERDICT ITSELF, in the person's own words.
+       `reason` is a four-value enum (too_far / too_loud / too_costly /
+       other), so every Been-here answer - "Felt safe", "It's closed", and
+       anything typed into Others - was flattened to 'other' on the way in.
+       The database could not tell safe from closed, which is exactly what
+       the next person needs to be told. `note` is free text and was sitting
+       unused for this, so the verdict goes there verbatim. */
+    ...(reason ? { note: reason } : {}),
     ...(at ? { created_at: at } : {}),
   }]);
+}
+
+/** EVERY member's Been-here flag on one place, for the place screen.
+ *
+ *  PM 2026-12-30: "when another user clicks the details of this curation
+ *  item the section should display that {N} locals marked it as {safe}".
+ *
+ *  So this one read is deliberately NOT filtered by user_id - it is the
+ *  only cross-member read in the file, and the whole point of it. Nothing
+ *  personal crosses: the verdict and its time, never who gave it. The flag
+ *  rows carry no place of their own, so picks is joined inner on place_id.
+ *
+ *  Newest first, capped: a tally does not need the whole history, and an
+ *  unbounded read on a busy place would sit in front of the screen. */
+export async function fetchPlaceFlags(
+  placeId: string,
+): Promise<{ note: string | null; at: string }[]> {
+  if (!supabaseOn() || !placeId) return [];
+  const rows = await sbSelectStrict(
+    "pick_feedback",
+    `select=note,created_at,picks!inner(place_id)` +
+    `&picks.place_id=eq.${encodeURIComponent(placeId)}&action=eq.went` +
+    `&order=created_at.desc&limit=500`,
+  );
+  return rows.map((r) => ({
+    note: typeof r.note === "string" && r.note.trim() !== "" ? r.note : null,
+    at: typeof r.created_at === "string" ? r.created_at : "",
+  }));
 }
 
 /** A bookmark, in the ledger's own table. The pick and its request ride
@@ -1004,7 +1040,10 @@ export async function fetchPickFeedbackStrict(userId: string): Promise<DbPickFee
   if (!supabaseOn()) return [];
   const rows = await sbSelectStrict(
     "pick_feedback",
-    `select=action,reason,created_at,picks(app_key,place_id,name)` +
+    /* `note` as well as `reason`: the Been-here verdict lives there
+       verbatim, because `reason` is a four-value enum that flattens every
+       one of them to 'other' (2026-12-30). */
+    `select=action,reason,note,created_at,picks(app_key,place_id,name)` +
     `&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
   );
   return rows
@@ -1016,7 +1055,10 @@ export async function fetchPickFeedbackStrict(userId: string): Promise<DbPickFee
         placeId: pick && typeof pick.place_id === "string" ? pick.place_id : null,
         name: pick && typeof pick.name === "string" ? pick.name : pickId,
         action: typeof r.action === "string" ? r.action : "",
-        reason: typeof r.reason === "string" ? r.reason : null,
+        /* The verbatim note wins over the enum: "Felt safe" says something,
+           'other' says nothing. */
+        reason: typeof r.note === "string" && r.note.trim() !== "" ? r.note
+          : typeof r.reason === "string" ? r.reason : null,
         at: typeof r.created_at === "string" ? r.created_at : "",
       };
     })

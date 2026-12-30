@@ -51,9 +51,15 @@ export function PickActions({
 
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <strong className="h2" style={{ fontSize: 15 }}>Been here?</strong>
+        {/* PM 2026-12-30: this used to read "Only verified members' flags
+            count towards what others see", which stopped being true the day
+            the place screen started showing EVERYONE's flags in its tally.
+            Verification still gates the percentage flag, and only that -
+            so the sentence now says which is which rather than overclaiming
+            one of them. */}
         <span className="muted" style={{ fontSize: 13 }}>
-          Your flag helps the next person. Only verified members&apos; flags count towards what others
-          see.
+          Your flag helps the next person: it is counted on this place for everyone who looks it up.
+          Only verified members&apos; flags count towards the safety percentage.
         </span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {BEEN_HERE.map((l) => (

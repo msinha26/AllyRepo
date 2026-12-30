@@ -41,8 +41,20 @@ export interface LedgerState {
 
 /** Actions that answer "is this bookmarked / not for me", where the newest
  *  row for a pick or place is the answer. Likes are tracked separately
- *  because the rails read them through likedPickIds/likedSnapshots. */
-const LEDGER_ACTIONS = new Set(["not_for_me", "undislike", "save", "unsave"]);
+ *  because the rails read them through likedPickIds/likedSnapshots.
+ *
+ *  PM 2026-12-30: `went` - the "Been here?" flag - was missing, so those
+ *  rows were fetched and then silently dropped here. The flag survived in
+ *  the database and on the lambda that took it, and vanished from every
+ *  other one. It is written as `went` by the enum mapping and carried in
+ *  the ledger under the app's own word for it, `been_there`. */
+const LEDGER_ACTIONS = new Set(["not_for_me", "undislike", "save", "unsave", "been_there"]);
+
+/** The schema's word for an action, back in the app's own vocabulary.
+ *  Only `went` differs; everything else is spelled the same both ways. */
+function appAction(action: string): string {
+  return action === "went" ? "been_there" : action;
+}
 
 /**
  * Merge persisted ledger rows into the in-process state.
@@ -58,7 +70,8 @@ export function replayPickFeedback(rows: readonly LedgerRow[], state: LedgerStat
   let likedSnapshots = [...state.likedSnapshots];
   const feedback = [...state.feedback];
 
-  for (const r of rows) {
+  for (const row of rows) {
+    const r = { ...row, action: appAction(row.action) };
     if (!r.pickId || !r.action) continue;
     if (r.action === "like") {
       if (!likedPickIds.includes(r.pickId)) likedPickIds.push(r.pickId);
