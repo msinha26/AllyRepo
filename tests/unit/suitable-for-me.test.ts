@@ -19,15 +19,15 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 const P = readFileSync(
-  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v16.md", import.meta.url), "utf8");
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v17.md", import.meta.url), "utf8");
 const COMPOSE = readFileSync(
   new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
 const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
 import { asksAboutFit, asksAboutThePerson } from "../../src/frontend/lib/chatbot.ts";
 
 describe("a question about the person is answered from the profile", () => {
-  test("v16 is live", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v16\.md"/);
+  test("v17 is live", () => {
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v17\.md"/);
   });
 
   test("the shapes a person actually uses are named", () => {

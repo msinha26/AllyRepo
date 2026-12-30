@@ -22,13 +22,13 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 const P = readFileSync(
-  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v16.md", import.meta.url), "utf8");
+  new URL("../../src/frontend/lib/prompts/chatbot-city-answer.v17.md", import.meta.url), "utf8");
 const COMPOSE = readFileSync(
   new URL("../../src/frontend/lib/prompts/compose.ts", import.meta.url), "utf8");
 
 describe("the example that was being copied is scoped", () => {
-  test("v16 is live", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v16\.md"/);
+  test("v17 is live", () => {
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v17\.md"/);
   });
 
   test("the no-answer example says it is for a CITY question", () => {
@@ -54,7 +54,10 @@ describe("there are worked examples of answering from the profile", () => {
   });
 
   test("both show an ASKER PROFILE in the user turn, as the real call does", () => {
-    assert.equal((P.match(/User: ASKER PROFILE:/g) ?? []).length, 2);
+    /* v17 added a third: the one where the profile does NOT cover what
+       was asked, and Ally says so instead of borrowing a preference
+       from the suggestion. */
+    assert.equal((P.match(/User: ASKER PROFILE:/g) ?? []).length, 3);
   });
 
   test("and the person example cites nothing, because there is nothing to cite", () => {
