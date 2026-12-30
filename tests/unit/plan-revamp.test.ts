@@ -194,3 +194,49 @@ describe("PM 2026-12-26: a to-do that is not done is always editable (name AND d
     assert.ok(!/open && isDone/.test(ROW), "no path renders editors for a done step");
   });
 });
+
+/* PM 2026-12-30, three asks on the Plan screen. */
+describe("the plan head and the task rows, 2026-12-30", () => {
+  const ROW = readFileSync(
+    new URL("../../src/frontend/app/(app)/plan/PlanStepRow.tsx", import.meta.url), "utf8");
+  const CSS2 = readFileSync(
+    new URL("../../src/frontend/app/globals.css", import.meta.url), "utf8");
+
+  test("the heading opens left, like every other screen", () => {
+    assert.match(CSS2, /\.pl-head \{ text-align: left;/);
+    assert.ok(!/\.pl-head \{ text-align: center;/.test(CSS2),
+      "it was the only centred page head in the app");
+  });
+
+  test("and its count and filters follow it, rather than floating centred", () => {
+    assert.match(CSS2, /\.pl-meta \{[^}]*justify-content: flex-start;/);
+  });
+
+  test("a task name takes the budget box's type, not the heading serif", () => {
+    /* .input is the body font at 15px / 400 in --ink; the name was
+       var(--font-head) at 14px / 700. */
+    assert.match(CSS2, /\.input, \.textarea, \.select \{[^}]*font-family: inherit;[^}]*font-size: 15px;[^}]*font-weight: 400;/s);
+    assert.match(ROW, /<strong\n\s*style=\{\{\n\s*display: "block", fontFamily: "inherit",\n\s*fontSize: 15, fontWeight: 400,/);
+  });
+
+  test("the editing box matches it, so the row does not jump", () => {
+    /* Both places - the input while editing and the strong when not -
+       counted rather than sliced: the two blocks sit next to each other
+       and a slice between them is brittle. */
+    /* Both places - the input while editing and the strong when not. A
+       third "inherit" on the row is the toggle button's, unrelated. */
+    assert.equal((ROW.match(/fontSize: 15, fontWeight: 400/g) ?? []).length, 2);
+    assert.match(ROW, /display: "block", width: "100%", fontFamily: "inherit",\n\s*fontSize: 15, fontWeight: 400/,
+      "the editing box");
+    assert.match(ROW, /display: "block", fontFamily: "inherit",\n\s*fontSize: 15, fontWeight: 400/,
+      "and the name as shown");
+  });
+
+  test("a done row still greys out - that is state, not styling", () => {
+    assert.match(ROW, /color: isDone \? "var\(--ink-muted\)" : "var\(--ink\)"/);
+  });
+
+  test("the Added line no longer sits flush against the box above it", () => {
+    assert.match(ROW, /display: "block", marginTop: 6, fontSize: 11, color: "var\(--ink-muted\)"/);
+  });
+});

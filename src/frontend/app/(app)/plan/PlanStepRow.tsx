@@ -283,18 +283,29 @@ export function PlanStepRow({ step }: { step: Step }) {
                   caretAtEnd.current = false;
                   e.stopPropagation();
                 }}
+                /* PM 2026-12-30: "the font style, font color, font weight in
+                   case of todo item names should be the same as ... the
+                   budget entry." That box is .input - the body font at 15px
+                   / 400 in --ink - and this was the heading serif at 14px /
+                   700. Matched here and on the read-only name below, so the
+                   two do not jump when the row goes in and out of editing. */
                 style={{
-                  display: "block", width: "100%", fontFamily: "var(--font-head)",
-                  fontSize: 14, fontWeight: 700, color: "var(--ink)",
+                  display: "block", width: "100%", fontFamily: "inherit",
+                  fontSize: 15, fontWeight: 400, color: "var(--ink)",
                   padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ink)",
                   background: "#fff",
                 }}
               />
               </span>
             ) : (
+              /* strong stays for the semantics - this IS the row's name -
+                 but it takes the budget box's type, not the heading serif
+                 (PM 2026-12-30). A done row still greys out: that is state,
+                 not styling. */
               <strong
                 style={{
-                  display: "block", fontFamily: "var(--font-head)",
+                  display: "block", fontFamily: "inherit",
+                  fontSize: 15, fontWeight: 400,
                   color: isDone ? "var(--ink-muted)" : "var(--ink)",
                 }}
               >
@@ -303,7 +314,11 @@ export function PlanStepRow({ step }: { step: Step }) {
             )}
             {/* Every row carries its own dates: when it was added, when the
                 person wants it done by, and when it was slid done. */}
-            <span style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+            {/* PM 2026-12-30: this line sat flush against the border of the
+                name box above it while the row is being edited. It is the
+                row's own footnote, so it gets a little air and sits on its
+                own line rather than hard against the control. */}
+            <span style={{ display: "block", marginTop: 6, fontSize: 11, color: "var(--ink-muted)" }}>
               Added {dayMonth(addedOn)}
               {/* PM 2026-12-26: the "by" date stays on the row even once
                   done - switching to the Done tab and back must never make

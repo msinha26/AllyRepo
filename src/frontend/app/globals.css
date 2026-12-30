@@ -1385,9 +1385,14 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 
 /* --- the header: centred, with the count, the filter and the bar --- */
-.pl-head { text-align: center; margin-bottom: 40px; }
+/* PM 2026-12-30: "Make 'Your settle-in plan' left aligned the way other
+   page headings are." Every other screen opens left - Rhythm, Queries,
+   Home - and this one was the only centred head in the app. The meta row
+   follows it, or the title would sit left with its count and filters
+   still floating in the middle. */
+.pl-head { text-align: left; margin-bottom: 40px; }
 .pl-title { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.55px; margin: 0; }
-.pl-meta { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: var(--space-3); flex-wrap: wrap; }
+.pl-meta { margin-top: 14px; display: flex; align-items: center; justify-content: flex-start; gap: var(--space-3); flex-wrap: wrap; }
 /* PM 2026-12-29: the Plan head's count and filter pills take the same type
    as the My Queries category tabs (.qtab) - 13px / 20px / 500 in the muted
    ink, going to --ink at 600 when selected. The COLOURS already agreed
