@@ -237,6 +237,7 @@ export default async function ProfilePage({
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <strong className="h2">What Ally has learned</strong>
         <span className="muted" style={{ fontSize: 12 }}>Your feedback from the last 14 days.</span>
+        <div className="card-inset">
         {recentLearnings.length === 0 ? (
           <span className="muted" style={{ fontSize: 14 }}>
             Nothing yet. This fills up as you give feedback on suggestions.
@@ -244,6 +245,7 @@ export default async function ProfilePage({
         ) : (
           <LearningsList learnings={recentLearnings} />
         )}
+        </div>
         {/* No help text under the learnings on purpose. Like/dislike rows
             carry no Remove button (PM 2026-12-16: feedback is changed only
             from the curation page), so there is nothing here to explain. */}

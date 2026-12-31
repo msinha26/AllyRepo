@@ -27,7 +27,10 @@ export function LearningRow({
       <span style={{ minWidth: 0 }}>
         {statement}
         <span className="muted" style={{ display: "block", fontSize: 11 }}>
-          from your {source}{when ? ` · ${when}` : ""}
+          {/* PM 2026-12-31: a feedback row reads "Liked {place}" / "Disliked
+              {place}" on line 1 and just the date on line 2 - not "from your
+              feedback". */}
+          {source === "feedback" ? when : `from your ${source}${when ? ` · ${when}` : ""}`}
         </span>
       </span>
       {source !== "feedback" && (
