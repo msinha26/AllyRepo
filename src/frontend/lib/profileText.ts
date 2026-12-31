@@ -135,13 +135,13 @@ const NA_ONLY = /^(?:\s*(?:na|n\/?a|none|nothing|nothing yet)[\s.,]*)+$/i;
    structured field already states (see COVERED_BY below). */
 const GUIDED_SEEDS: Array<[string, RegExp, string]> = [
   ["moved_reason", /^I(?:'m moving| moved or will move) to (.+?) because\s*(?:\.\.\.\s*)?/i, "You're moving to $1 because "],
-  ["moved_with", /^Coming with me(?: \(the people accompanying me\))? are\s*(?:\.\.\.\s*)?/i, "You're coming with "],
+  ["moved_with", /^Coming with me(?:\s*\([^)]*\))? are\s*(?:\.\.\.\s*)?/i, "You're coming with "],
   ["native_place", /^I'm originally from \(my native place\)\s*(?:\.\.\.\s*)?/i, "You're originally from "],
   ["native_place_likes", /^What I like most about (?:my native place and )?(.+?) is\s*(?:\.\.\.\s*)?/i, "What you like most about your native place is "],
-  ["occupation", /^For work, I(?: \(professional, student, homemaker\)| am)\s*(?:\.\.\.\s*)?/i, "For work, you "],
-  ["languages", /^I speak(?: \(languages\))?\s*(?:\.\.\.\s*)?/i, "You speak "],
-  ["marital_status", /^I'm(?: \((?:single or married|single, in a relationship, engaged or married)\))?\s*(?:\.\.\.\s*)?/i, "You're "],
-  ["housing", /^Right now I live in(?: \(an area in .+?\))?\s*(?:\.\.\.\s*)?/i, "Right now you live in "],
+  ["occupation", /^For work, I(?:\s*\([^)]*\)| am)\s*(?:\.\.\.\s*)?/i, "For work, you "],
+  ["languages", /^I speak(?:\s*\([^)]*\))?\s*(?:\.\.\.\s*)?/i, "You speak "],
+  ["marital_status", /^I'm(?:\s*\([^)]*\))?\s*(?:\.\.\.\s*)?/i, "You're "],
+  ["housing", /^Right now I live in(?:\s*\([^)]*\))?\s*(?:\.\.\.\s*)?/i, "Right now you live in "],
   ["weekdays", /^On weekdays I normally\s*(?:\.\.\.\s*)?/i, "On weekdays you normally "],
   ["weekends", /^On weekends I like to\s*(?:\.\.\.\s*)?/i, "On weekends you like to "],
   ["free_time", /^A free evening for me is\s*(?:\.\.\.\s*)?/i, "A free evening for you is "],
@@ -150,7 +150,7 @@ const GUIDED_SEEDS: Array<[string, RegExp, string]> = [
   ["passion", /^In my free time I'm into\s*(?:\.\.\.\s*)?/i, "In your free time, you're into "],
   ["absolute_nos", /^What I really don't like is\s*(?:\.\.\.\s*)?/i, "What you really don't like is "],
   ["meeting_people", /^Personality[- ]wise, I am\s*(?:\.\.\.\s*)?/i, "Personality-wise, you're "],
-  ["open_to_meet", /^I'd be happy to meet(?: \(new people for company, like shopping or advice\))?\s*(?:\.\.\.\s*)?/i, "You'd be happy to meet "],
+  ["open_to_meet", /^I'd be happy to meet(?:\s*\([^)]*\))?\s*(?:\.\.\.\s*)?/i, "You'd be happy to meet "],
   ["hopes", /^What I'm hoping for from Ally is\s*(?:\.\.\.\s*)?/i, "What you're hoping for from Ally is "],
 ];
 
