@@ -796,35 +796,35 @@ export const ABOUT_YOU_CHIPS: {
   /* PM request 2026-12-03: the starter gained its person back
      ("Coffee or tea: I am a..."), the shape the answer wants. */
   { key: "food_drink", seed: "To drink, I'm more of a ", label: "Coffee or tea" },
-  { key: "meeting_people", label: "Meeting people", seed: "Personality wise, I am " },
+  { key: "meeting_people", label: "Meeting people", seed: "Personality-wise, I am " },
   { key: "hopes", label: "What I want here", seed: "What I'm hoping for from {app} is " },
   /* Who you are: the whole-person set (2026-12-03). Say it here and the
      AI review may pin the stored value and keep the question from being
      asked again; no deterministic read exists (PM rule 2026-12-04). */
-  { key: "languages", label: "Languages I speak", seed: "I speak (languages) " },
+  { key: "languages", label: "Languages I speak", seed: "I speak " },
   /* The bracket names the vocabulary, so a person typing freely reaches
      for a word the screen can actually store (PM 2026-12-21). */
   { key: "marital_status", label: "Relationship status",
-    seed: "I'm (single, in a relationship, engaged or married) " },
+    seed: "I'm " },
   /* One chip, not two (PM request 2026-12-03): "What I do" and "My work"
      looked the same to the person answering, because they are the same
      question to them. The chip takes "What I do: I work as a product
      manager" - one sentence covers the category AND the exact work -
      and "What I do: I am a homemaker" or "I am not working right now"
      covers the category alone. */
-  { key: "occupation", also: ["profession"], label: "What I do", seed: "For work, I (professional, student, homemaker) " },
+  { key: "occupation", also: ["profession"], label: "What I do", seed: "For work, I am " },
   /* PM request 2026-12-03: "Hobby is not prompted in the textbox" - the
      chip says hobbies but the starter only asked about passion. The
      starter now opens both halves of the label, and the passion read
      pins the clause that follows it. */
   { key: "passion", label: "Passion and hobbies", seed: "In my free time I'm into " },
-  { key: "moved_reason", label: "Why I moved", seed: "I moved or will move to {city} because " },
+  { key: "moved_reason", label: "Why I moved", seed: "I'm moving to {city} because " },
   /* PM report 2026-12-04: "Why is this question prompted? User already
      specified in a previous question that the user is moving because her
      husband shifted due to work." The same sentence answers WHO is
      coming, so the topic gets a chip and the AI review can read who is
      coming from it. The starter names no person on its own. */
-  { key: "moved_with", label: "Who's coming with me", seed: "Coming with me (the people accompanying me) are ", onlyWhen: isNew },
+  { key: "moved_with", label: "Who's coming with me", seed: "Coming with me are ", onlyWhen: isNew },
   { key: "absolute_nos", label: "What I dislike", seed: "What I really don't like is " },
   /* PM request 2026-12-03: the chip says "Gender" plainly now - the
      label names the thing, the question below still does the polite
@@ -835,7 +835,7 @@ export const ABOUT_YOU_CHIPS: {
      notice saying what it is for and that it reaches no one - which is
      exactly the context an open-ended "I'd describe myself as ..." in a
      paragraph about your weekends could never give it. */
-  { key: "open_to_meet", label: "Open to meeting", seed: "I'd be happy to meet (new people for company, like shopping or advice) " },
+  { key: "open_to_meet", label: "Open to meeting", seed: "I'd be happy to meet " },
   /* PM 2026-12-20: the "I'm originally from (my native place) ..." starter
      is GONE from this round - the native place is a wired question now,
      asked just after "Where did you move from?" and before this screen.
@@ -880,7 +880,7 @@ export const ABOUT_YOU_CHIPS: {
      planning the move has no present there to describe. */
   {
     key: "housing", also: ["where_you_live"], label: "My place",
-    seed: "Right now I live in (an area in {city}) ",
+    seed: "Right now I live in ",
     onlyWhen: (a) => !!a.arrived_on && a.arrived_on !== NOT_ARRIVED_YET,
   },
   /* Where the day happens - a different thing from where they live, and a

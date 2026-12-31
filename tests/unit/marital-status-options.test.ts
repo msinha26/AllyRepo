@@ -74,10 +74,10 @@ describe("the AI review can pin every one of them", () => {
 });
 
 describe("the starter asks in the same vocabulary the screen stores", () => {
-  test("the bracket names all four, so a typed answer lands on a chip", () => {
+  test("the starter is the plain sentence (PM 2027-01-01: brackets removed)", () => {
     const seed = ABOUT_YOU_CHIPS.find((c) => c.key === "marital_status")!.seed;
-    assert.equal(seed, "I'm (single, in a relationship, engaged or married) ");
-    assert.equal(aboutYouSeed(seed, {} as never), "I'm (single, in a relationship, engaged or married) ");
+    assert.equal(seed, "I'm ");
+    assert.equal(aboutYouSeed(seed, {} as never), "I'm ");
   });
 
   test("and the profile can still re-voice a line typed against it", () => {
