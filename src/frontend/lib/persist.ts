@@ -1696,6 +1696,40 @@ export async function persistSearchEvent(
   }]);
 }
 
+/** The search-scope write, STRICT: awaited by the action and retried, so
+ *  the "where" gesture is in the ledger before the response returns - a
+ *  lambda killed at the platform limit can no longer lose the pick and
+ *  leave the next render with no area (PM 2026-12-31: dropdown said Aat,
+ *  rails fetched nothing). search_events' only FK is users(id), which
+ *  persistSession has already written at sign-in, so a direct awaited
+ *  insert is safe outside the serialised mirror queue. */
+export async function persistSearchEventStrict(
+  userId: string, origin: string, areaId: string | null, landmark: string | null, at: string,
+  seq?: number | null, areaName?: string | null,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  const row: Record<string, unknown> = {
+    user_id: mirrorUuid(userId),
+    origin,
+    area_id: areaId,
+    area_name: areaName ?? null,
+    landmark,
+    seq: seq ?? null,
+    created_at: at,
+  };
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await sbInsert("search_events", [row]);
+      return;
+    } catch (e) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw lastError;
+}
+
 export interface DbSearchEvent {
   origin: string; areaId: string | null; areaName: string | null;
   landmark: string | null; seq: number | null;

@@ -43,7 +43,7 @@ describe("the name is stored beside the id", () => {
   });
 
   test("every writer in the store passes it", () => {
-    const calls = (STORE.match(/persist\.persistSearchEvent\(/g) ?? []).length;
+    const calls = (STORE.match(/persist\.persistSearchEventStrict\(/g) ?? []).length;
     const withName = (STORE.match(/me\.searchAreaName \?\? \(areaId \? areas\.areaById\(areaId\)\?\.name \?\? null : null\)/g) ?? []).length;
     assert.equal(withName, calls, `${calls} writers, ${withName} pass the name`);
   });

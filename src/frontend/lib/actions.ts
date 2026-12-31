@@ -559,7 +559,7 @@ export async function setSearchAreaAction(formData: FormData) {
   const areaId = String(formData.get("areaId") ?? "");
   const seqRaw = Number(formData.get("seq"));
   const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
-  store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId, seq);
+  await store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId, seq);
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
   revalidatePath("/home");
@@ -587,7 +587,9 @@ export async function setSearchAreaFromPositionAction(lat: number, lng: number, 
      with it, or the guard stops the stale tap stealing the ORIGIN while
      letting it steal the POINT, and the next rebuild searches from a place
      the person has already left. */
-  if (!store.setSearchFromPosition(areaId, seq)) return;
+  const pos = store.setSearchFromPosition(areaId, seq);
+  if (!pos.ok) return;
+  await pos.write;
   /* PM 2026-12-20: curation is built from the coordinates the browser gave,
      not from the centroid of the area they fall in. The point goes into the
      transient origin store - AFTER setSearchFromPosition, so it is filed
@@ -625,7 +627,7 @@ export async function setSearchLandmarkAction(formData: FormData) {
     /* Cleared the box: back to no origin at all, not to a stale area. */
     const seqRaw = Number(formData.get("seq"));
     const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
-    store.setSearchFromLandmark("", null, seq);
+    await store.setSearchFromLandmark("", null, seq);
     revalidatePath("/home");
     return;
   }
@@ -640,7 +642,7 @@ export async function setSearchLandmarkAction(formData: FormData) {
   } catch (e) {
     console.warn("landmark resolve failed:", e instanceof Error ? e.message : e);
   }
-  store.setSearchFromLandmark(text, areaId, seq);
+  await store.setSearchFromLandmark(text, areaId, seq);
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
   revalidatePath("/home");

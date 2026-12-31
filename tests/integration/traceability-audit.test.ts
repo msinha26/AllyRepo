@@ -51,9 +51,9 @@ describe("the persistence wiring for every link of the trace", () => {
   });
 
   test("every 'where' gesture - dropdown, landmark, position - is stored", () => {
-    const calls = STORE.match(/persist\.persistSearchEvent\(/g) ?? [];
+    const calls = STORE.match(/persist\.persistSearchEventStrict\(/g) ?? [];
     assert.equal(calls.length, 3, "setSearchArea, setSearchFromLandmark, setSearchFromPosition all persist");
-    assert.match(PERSIST, /export async function persistSearchEvent\(/);
+    assert.match(PERSIST, /export async function persistSearchEventStrict\(/);
     assert.match(PERSIST, /sbInsert\("search_events"/);
   });
 

@@ -3457,7 +3457,7 @@ function applySearchSeq(me: ReturnType<typeof currentUser>, seq?: number): boole
   return true;
 }
 
-export function setSearchFromLandmark(text: string, areaId: string | null, seq?: number): void {
+export function setSearchFromLandmark(text: string, areaId: string | null, seq?: number): Promise<void> | undefined {
   const me = currentUser();
   const t = text.trim().slice(0, SEARCH_LANDMARK_MAX);
   /* PM report 2026-12-16: an EMPTY clear arriving while the origin is a
@@ -3495,12 +3495,13 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   /* Constitutional audit 2026-12-16: the "where" gesture is stored in the
      database with its date-time. */
-  persist.mirror(() => persist.persistSearchEvent(
+  /* PM 2026-12-31: the gesture is written STRICTLY and the action awaits
+     it, so the pick is in the ledger before the response - a lambda
+     killed at the platform limit can no longer lose it. Returned so the
+     caller can await. */
+  return persist.persistSearchEventStrict(
     me.id, me.searchOrigin ?? "cleared", areaId, me.searchLandmark, nowIso(), me.searchSeq,
-    /* PM 2026-12-31: the NAME too. A cold lambda hydrates before the area
-       catalogue is loaded, so resolving it from the id there gives null -
-       and the dropdown fell back to the city's first area on reload. */
-    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null));
   refreshForYou();
 }
 
@@ -3513,9 +3514,9 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
  *  that the guard stopped the stale gesture from stealing the ORIGIN while
  *  letting it steal the POINT, so the next rebuild searched from a place
  *  the person had already left. */
-export function setSearchFromPosition(areaId: string | null, seq?: number): boolean {
+export function setSearchFromPosition(areaId: string | null, seq?: number): { ok: boolean; write?: Promise<void> } {
   const me = currentUser();
-  if (!applySearchSeq(me, seq)) return false;
+  if (!applySearchSeq(me, seq)) return { ok: false };
   forgetHeldOriginPoints();
   me.searchLandmark = null;
   me.searchOrigin = areaId ? "position" : null;
@@ -3523,11 +3524,11 @@ export function setSearchFromPosition(areaId: string | null, seq?: number): bool
   /* The NAME beside the id, so a dead id heals after a restart
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
-  persist.mirror(() => persist.persistSearchEvent(
+  const write = persist.persistSearchEventStrict(
     me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq,
-    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null));
   refreshForYou();
-  return true;
+  return { ok: true, write };
 }
 
 /** What the AREA DROPDOWN shows. Empty unless the person actually picked
@@ -3620,7 +3621,7 @@ export function searchOrigin(): "area" | "landmark" | "position" | null {
 }
 
 /** null means "use my home area". */
-export function setSearchArea(areaId: string | null, seq?: number): void {
+export function setSearchArea(areaId: string | null, seq?: number): Promise<void> | undefined {
   /* A landmark belongs to the area it was typed for. Keeping it across a
      change would caption the new area with the old one's landmark.
      PM 2026-12-14: picking from the dropdown is one of the three ways to
@@ -3635,13 +3636,14 @@ export function setSearchArea(areaId: string | null, seq?: number): void {
   /* The NAME beside the id, so a dead id heals after a restart
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
-  persist.mirror(() => persist.persistSearchEvent(
+  const write = persist.persistSearchEventStrict(
     me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq,
-    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null));
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
      in (PRD 8.1). */
   refreshForYou();
+  return write;
 }
 
 /** The feedback ledger, for tests: every like and dislike with the
