@@ -48,7 +48,7 @@ describe("un-bookmarking removes the PLACE, not one card's pick id", () => {
 
   test("they are read BEFORE recordFeedback clears the snapshots", () => {
     const i = ACTIONS.indexOf("const unsaveIds = action === \"unsave\"");
-    const j = ACTIONS.indexOf("store.recordFeedback(pickId, action, reason, postedPlaceIdEarly || null);");
+    const j = ACTIONS.indexOf("store.recordFeedback(pickId, action, reason, postedPlaceIdEarly || null, postedNameEarly || null);");
     assert.ok(i !== -1 && j !== -1 && i < j, "afterwards there is nothing left to read");
   });
 
