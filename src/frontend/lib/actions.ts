@@ -693,7 +693,11 @@ export async function feedbackAction(formData: FormData) {
      saved_picks - the place stayed on the Bookmarks screen and came back
      on the next hydration. */
   const unsaveIds = action === "unsave" ? store.savedPickIdsForPlace(pickId) : [pickId];
-  store.recordFeedback(pickId, action, reason);
+  /* PM 2026-12-31: the card posts its own placeId - read it BEFORE
+     recordFeedback so the feedback row carries the place even on a cold
+     lambda (where the pick row is not in memory). */
+  const postedPlaceIdEarly = String(formData.get("pickPlaceId") ?? "").trim();
+  store.recordFeedback(pickId, action, reason, postedPlaceIdEarly || null);
   /* The mirror is fire-and-forget and a lambda can freeze the moment the
      response is sent, losing the queued writes - so a bookmark/like pressed
      on a cold lambda never reached saved_picks/pick_feedback. Wait for the
@@ -748,7 +752,13 @@ export async function feedbackAction(formData: FormData) {
             travelTimeS: pk?.travelTimeS ?? null, travelMode: pk?.travelMode ?? null,
           });
         } else {
-          /* Every row the place is bookmarked under, not just this card's. */
+          /* Every row the place is bookmarked under, not just this card's.
+             PM 2026-12-31: delete by PLACE when the card posted its
+             placeId - older curation rows carry different pick ids and
+             in-memory lookups miss them on another lambda. The per-id loop
+             stays as the fallback for rows without a place_id. */
+          const placeId = pk?.placeId ?? postedPlaceId ?? null;
+          if (placeId) await persist.deleteSavedPickRowsByPlaceStrict(me.id, placeId);
           for (const id of unsaveIds) await deleteSavedPickRowStrict(me.id, id);
         }
         done = true;

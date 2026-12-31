@@ -4539,7 +4539,7 @@ export function savedPickIdsForPlace(pickId: string): string[] {
   return [...ids];
 }
 
-export function recordFeedback(pickId: string, action: string, reason: string | null): void {
+export function recordFeedback(pickId: string, action: string, reason: string | null, postedPlaceId?: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   /* TOGGLE-OFF (PM 2026-12-16): pressing an already-pressed thumb clears
      that answer, exactly like the bookmark's unsave. Matched by place too,
@@ -4584,6 +4584,11 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   const rowPlaceId = pk?.placeId
     ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
     ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+    /* PM 2026-12-31: the card posts its own placeId - on a cold lambda the
+       pick row is not in memory, and without this the unsave feedback row
+       carried no place, so isSavedPlace() never matched and the curation
+       icon stayed filled. */
+    ?? (postedPlaceId || null)
     ?? null;
   db().feedback.unshift({ pickId, placeId: rowPlaceId, action, reason, at });
   mirrorFeedbackRow(pickId, pk, rowPlaceId, action, reason, at);
@@ -4607,7 +4612,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     if (pk) pk.saved = false;
     /* PM 2026-12-17: un-bookmarking from the curation list after a rebuild
        (old pick id) must still find the PLACE - via the snapshot ledger. */
-    const placeId = pk?.placeId ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId ?? null;
+    const placeId = pk?.placeId ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId ?? (postedPlaceId || null) ?? null;
     /* PM 2026-12-29: and EVERY pick id the place is bookmarked under, not
        just the card in front of the person. Vishal Boot House had been
        bookmarked from an earlier curation, so its saved row carried a

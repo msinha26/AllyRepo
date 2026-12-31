@@ -1448,6 +1448,28 @@ export async function deleteSavedPickRowStrict(userId: string, pickId: string): 
   );
 }
 
+/** PM 2026-12-31: unsave deletes EVERY saved_picks row for the PLACE, not
+ *  just the card's pick id. A place bookmarked from an earlier curation has
+ *  a different pick_id row, and deleting only the visible card's left the
+ *  older row - so the Bookmarks screen kept showing the place after an
+ *  unsave from the curation. place_id is the app key (text), not a uuid. */
+export async function deleteSavedPickRowsByPlaceStrict(userId: string, placeId: string): Promise<void> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await sbDeleteStrict(
+        "saved_picks",
+        `user_id=eq.${mirrorUuid(userId)}&place_id=eq.${encodeURIComponent(placeId)}`,
+      );
+      return;
+    } catch (e) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw lastError;
+}
+
 /** Removing a bookmark deletes ONLY that (user, pick) row - every other
  *  bookmark of the same person stays (2026-12-15). */
 /** The bookmark's own note ("why I saved this"), onto the saved_picks row
