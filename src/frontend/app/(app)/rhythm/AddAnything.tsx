@@ -36,7 +36,7 @@ export function AddAnything({ existing, busy }: {
         type="button"
         className="btn2"
         onClick={() => setOpen(true)}
-        style={{ alignSelf: "flex-start", minHeight: 44 }}
+        style={{ alignSelf: "flex-start", minHeight: 44, background: "var(--ink)", color: "var(--surface)", borderColor: "var(--ink)" }}
       >
         {label}
       </button>
