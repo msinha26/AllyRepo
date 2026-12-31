@@ -1078,9 +1078,9 @@ export async function hydrateUserContent(userId: string): Promise<void> {
   if (privateAttrs && !d.privateAttributes.some((p) => p.userId === userId)) {
     d.privateAttributes.push({
       userId,
-      gender: (privateAttrs.gender ?? "undisclosed") as PrivateAttributes[number]["gender"],
-      ageBand: privateAttrs.ageBand as PrivateAttributes[number]["ageBand"],
-      maritalStatus: (privateAttrs.maritalStatus ?? "undisclosed") as PrivateAttributes[number]["maritalStatus"],
+      gender: (privateAttrs.gender ?? "undisclosed") as PrivateAttributes["gender"],
+      ageBand: privateAttrs.ageBand as PrivateAttributes["ageBand"],
+      maritalStatus: (privateAttrs.maritalStatus ?? "undisclosed") as NonNullable<PrivateAttributes["maritalStatus"]>,
     });
   }
   if (checkinsRow && !d.checkins.some((c) => c.userId === userId)) {
