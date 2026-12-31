@@ -840,7 +840,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    thing in it. */
 .state-head {
   display: flex;
-  align-items: flex-start;
+  /* PM 2026-12-31: center, not flex-start - the text sits at the icon's
+     vertical middle instead of riding above it. */
+  align-items: center;
   gap: 14px;
   min-width: 0;
 }
