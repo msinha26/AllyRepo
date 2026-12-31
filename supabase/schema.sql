@@ -674,6 +674,21 @@ create table if not exists kyc_uploads (
 );
 alter table kyc_uploads enable row level security;
 
+-- Private attributes (gender, age band, marital status). Constitution rule 3:
+-- they are never in a general table and never selected into a response about
+-- anyone; this dedicated table is written by the service key at onboarding
+-- confirm and read only by hydration for the same user.
+-- PM 2026-12-31: the table did not exist, so these lived only in the lambda
+-- that ran the confirm and the Profile screen showed "not set" everywhere else.
+create table if not exists private_attributes (
+  user_id uuid primary key references users(id),
+  gender text,
+  age_band text,
+  marital_status text,
+  updated_at timestamptz not null default now()
+);
+alter table private_attributes enable row level security;
+
 -- City area lists fetched live (geocode + Overpass/Google), one row per
 -- area per city. Written by the service key from /api/areas the first
 -- time a lambda succeeds, read first by every later request, so a

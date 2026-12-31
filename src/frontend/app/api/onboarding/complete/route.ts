@@ -81,6 +81,22 @@ export async function POST(request: NextRequest) {
     summary.slice(0, MAX_SUMMARY),
     typeof summaryPublic === "string" ? summaryPublic.slice(0, MAX_SUMMARY) : undefined,
   );
+  /* PM 2026-12-31: the private attributes row (gender, age band, marital
+     status) is written STRICTLY and awaited here, so the age group survives
+     even if this lambda is killed right after - rule 3 keeps these keys
+     out of onboarding_answers, so this table is the only place they live. */
+  {
+    const { privateAttributesOf } = await import("@/lib/store");
+    const { persistPrivateAttributesStrict } = await import("@/lib/persist");
+    const priv = privateAttributesOf(currentUser().id);
+    if (priv) {
+      await persistPrivateAttributesStrict(priv.userId, {
+        gender: priv.gender,
+        ageBand: priv.ageBand,
+        maritalStatus: priv.maritalStatus ?? null,
+      });
+    }
+  }
   /* An area the person TYPED, that neither source had (PM 2026-12-08:
      "Kalyanpur ... doesnt get stored"). applyOnboardingAnswers resolves
      home_area by name and silently drops an unknown one, and being

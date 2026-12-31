@@ -420,7 +420,7 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, basics, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, basics, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback, privateAttrs] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -579,6 +579,10 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     /* PM 2026-12-27: and the LIKES AND DISLIKES, which were written since
        2026-12-16 and never once read back - see the replay below. */
     fetchStrict3("pick_feedback", [] as Awaited<ReturnType<typeof persist.fetchPickFeedbackStrict>>, () => persist.fetchPickFeedbackStrict(userId)),
+    /* PM 2026-12-31: the private attributes too - they were in-memory only,
+       so a cold lambda showed "not set" for age group (and gender, marital
+       status) even though the questions were answered. */
+    fetchStrict3("private_attributes", null as Awaited<ReturnType<typeof persist.fetchPrivateAttributes>>, () => persist.fetchPrivateAttributes(userId)),
   ]);
   /* PM 2026-12-30: the arrival date, back from the users row. In-process
      wins, like the city below it: a value this process already has is the
@@ -1066,6 +1070,18 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     d.likedPickIds = merged.likedPickIds;
     d.likedSnapshots = merged.likedSnapshots as typeof d.likedSnapshots;
     d.feedback = merged.feedback as typeof d.feedback;
+  }
+  /* PM 2026-12-31: the private attributes hydrate from their own table -
+     rule 3 keeps them out of onboarding_answers, and before this they were
+     never persisted at all, so any lambda but the one that ran the confirm
+     showed "not set". In-process wins, like everything else here. */
+  if (privateAttrs && !d.privateAttributes.some((p) => p.userId === userId)) {
+    d.privateAttributes.push({
+      userId,
+      gender: (privateAttrs.gender ?? "undisclosed") as PrivateAttributes[number]["gender"],
+      ageBand: privateAttrs.ageBand as PrivateAttributes[number]["ageBand"],
+      maritalStatus: (privateAttrs.maritalStatus ?? "undisclosed") as PrivateAttributes[number]["maritalStatus"],
+    });
   }
   if (checkinsRow && !d.checkins.some((c) => c.userId === userId)) {
     d.checkins.push({
@@ -4413,6 +4429,10 @@ function dropItemStatusLearning(placeId: string | null): void {
   const uid = actingUserId();
   db().learnings = db().learnings.filter((l) =>
     !(l.userId === uid && l.source === "feedback" && l.itemStatus && l.placeId === placeId));
+  /* PM 2026-12-31: delete the row from the database as well - the table is
+     upsert-only, so an in-memory drop alone let hydration bring the
+     "Disliked X" entry back on the next cold lambda. */
+  persist.mirror(() => persist.deleteItemStatusLearningByPlaceStrict(uid, placeId));
 }
 
 /** One row in the feedback ledger, mirrored.
@@ -4550,7 +4570,10 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
        still match the place-keyed row. */
     const removed = db().feedback.filter((f) =>
       f.action === "like" && (f.pickId === pickId || f.placeId === pk?.placeId));
-    const placeId = pk?.placeId ?? removed[0]?.placeId ?? null;
+    /* PM 2026-12-31: fall back to the card's posted placeId too, so the
+       toggle-off still clears the learning on a rebuilt list / cold
+       lambda, where no row resolves the place. */
+    const placeId = pk?.placeId ?? removed[0]?.placeId ?? (postedPlaceId || null) ?? null;
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "like" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     db().likedPickIds = db().likedPickIds.filter((x) => x !== pickId);
@@ -4571,7 +4594,10 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   if (action === "not_for_me" && isDisliked(pickId)) {
     const removed = db().feedback.filter((f) =>
       f.action === "not_for_me" && (f.pickId === pickId || f.placeId === pk?.placeId));
-    const placeId = pk?.placeId ?? removed[0]?.placeId ?? null;
+    /* PM 2026-12-31: fall back to the card's posted placeId too, so the
+       toggle-off still clears the learning on a rebuilt list / cold
+       lambda, where no row resolves the place. */
+    const placeId = pk?.placeId ?? removed[0]?.placeId ?? (postedPlaceId || null) ?? null;
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "not_for_me" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     dropItemStatusLearning(placeId);
@@ -7284,6 +7310,10 @@ export function impactView(helperId = actingUserId()) {
 
 /* ------------------------------------------------------------------- me ----- */
 
+export function privateAttributesOf(userId: string): PrivateAttributes | null {
+  return db().privateAttributes.find((x) => x.userId === userId) ?? null;
+}
+
 export function meView() {
   const me = currentUser();
   const p = profile();
@@ -7885,6 +7915,20 @@ export function applyOnboardingAnswers(
       db().privateAttributes.push(priv);
     }
     priv.gender = answers.gender === "Woman" ? "woman" : answers.gender === "Man" ? "man" : "other";
+  }
+  /* PM 2026-12-31: persist the private row - rule 3 keeps these keys out of
+     onboarding_answers, and until today they were written nowhere, so any
+     lambda but the one that ran this showed "not set". The complete route
+     also awaits the strict write below. */
+  {
+    const priv = db().privateAttributes.find((x) => x.userId === p.userId);
+    if (priv) {
+      persist.mirror(() => persist.persistPrivateAttributesStrict(priv.userId, {
+        gender: priv.gender,
+        ageBand: priv.ageBand,
+        maritalStatus: priv.maritalStatus ?? null,
+      }));
+    }
   }
   /* HAVING A PLACE IS AN ANSWER, not only a ticked step.
      Found 2026-12-14 in the end-to-end sweep: profile().hasPlace was
