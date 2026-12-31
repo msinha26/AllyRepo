@@ -29,6 +29,7 @@ import { describe, test } from "node:test";
 
 const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
 const ACTIONS = readFileSync(new URL("../../src/frontend/lib/actions.ts", import.meta.url), "utf8");
+const PERSIST = readFileSync(new URL("../../src/frontend/lib/persist.ts", import.meta.url), "utf8");
 
 describe("un-bookmarking removes the PLACE, not one card's pick id", () => {
   test("every pick id the place is bookmarked under is collected", () => {
