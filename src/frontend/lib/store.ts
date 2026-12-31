@@ -629,7 +629,15 @@ export async function hydrateUserContent(userId: string): Promise<void> {
   const persistedSeq = latestSearch?.seq ?? 0;
   const inMemorySeq = meScope?.searchSeq ?? 0;
   const scopeBlank = !meScope?.searchAreaId && !meScope?.searchLandmark;
-  if (meScope && latestSearch && (scopeBlank || persistedSeq > inMemorySeq)) {
+  /* PM 2026-12-31: a NEWER persisted event with NO area must not wipe a
+     real area on a cold instance - that is how the dropdown flipped to
+     the city's first area on browser reload and on tab return (each
+     re-render may hit a different lambda, and the latest row was a
+     null-area event with a fresh seq). Only a deliberate "cleared"
+     (dropdown set back to "Choose an area") may null the area on
+     restore; anything else area-less keeps the in-memory area. */
+  const mayRestore = latestSearch.areaId != null || latestSearch.origin === "cleared" || scopeBlank;
+  if (meScope && latestSearch && (scopeBlank || persistedSeq > inMemorySeq) && mayRestore) {
     meScope.searchOrigin = latestSearch.origin === "cleared" ? null
       : (latestSearch.origin as User["searchOrigin"]);
     meScope.searchAreaId = latestSearch.areaId;

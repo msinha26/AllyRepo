@@ -220,7 +220,7 @@ export default async function ProfilePage({
         {/* A hard filter on suggestions, never a ranking penalty (R-13). */}
         <Row label="Never suggest" value={m.absoluteNos.join(", ") || "nothing set"} />
         <span className="muted" style={{ fontSize: 12 }}>
-          Your likes shape what Curated for you suggests. Your dislikes never reach a screen.
+          Your likes shape what 'Curated for you' shows on Home. Your dislikes are never shown - they only keep things off your screen.
         </span>
       </div>
 
