@@ -73,7 +73,7 @@ export default async function ReportsPage({
       </div>
 
       {/* ═══════════ 1. helping others, and its impact ═══════════ */}
-      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "8px 0 -8px" }}>
+      <p className="label" style={{ letterSpacing: "0.06em", fontSize: 11, margin: "8px 0 -8px" }}>
         Helping others
       </p>
 
@@ -113,7 +113,7 @@ export default async function ReportsPage({
       </div>
 
       {/* ═══════════ 2. settle-in progress ═══════════ */}
-      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
+      <p className="label" style={{ letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
         Settle-in progress
       </p>
 
@@ -177,7 +177,7 @@ export default async function ReportsPage({
           belongs here in graphical form: the week at a glance (which days
           have slots, which are done) plus the charts of how the rhythm is
           standing. The Rhythm tab keeps its own inline copy. */}
-      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
+      <p className="label" style={{ letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
         Weekly rhythm
       </p>
       {/* PM 2026-12-24: ONLY the week-strip card (RhythmProgress - the
