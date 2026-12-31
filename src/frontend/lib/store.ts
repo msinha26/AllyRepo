@@ -4685,7 +4685,17 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
      the SAME item only. Other items' feedback is never touched, so liking
      item 1 then item 3 keeps both (and the dislike on item 2). */
   if (action === "like" || action === "not_for_me") {
-    const placeId = pk?.placeId ?? null;
+    /* PM 2026-12-31: resolve the place even when the pick row is not in
+       memory (rebuilt list, other lambda) - snapshots, feedback history
+       and the card's own posted placeId - otherwise a dislike on a liked
+       item leaves the like standing and the thumb snaps back on the next
+       render. */
+    const placeId = pk?.placeId
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().feedback.find((f) => f.pickId === pickId && f.placeId)?.placeId
+      ?? (postedPlaceId || null)
+      ?? null;
     const other = action === "like" ? "not_for_me" : "like";
     db().feedback = db().feedback.filter((f) =>
       !(f.action === other &&
