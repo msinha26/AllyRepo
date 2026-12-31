@@ -38,21 +38,24 @@ describe("every starter is a sentence a person could finish out loud", () => {
     assert.equal(seed("meeting_people"), "Personality-wise, I am ");
   });
 
-  test("the starters changed on 2027-01-01 carry no bracketed hint any more", () => {
-    /* PM 2027-01-01: the clunky parentheticals are gone from the starters
-       themselves; the OLD bracketed forms stay matched in profileText.ts so
-       stored answers still re-voice. */
+  test("a bracketed hint says what answers are expected, where the sentence alone would not", () => {
+    /* PM 2027-01-01: the hints STAY - they tell the user what answers are
+       sought. The occupation hint also names entrepreneur, artist and
+       social service now. */
     for (const key of ["languages", "marital_status", "occupation",
-                       "open_to_meet", "moved_with", "housing", "moved_reason"])
-      assert.doesNotMatch(ABOUT_YOU_CHIPS.find((c) => c.key === key)!.seed, /\(/,
-        `${key} starter is the plain sentence now`);
+                       "open_to_meet", "moved_with", "housing"])
+      assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === key)!.seed, /\(/,
+        `${key} needs its hint - the sentence alone does not say what to answer`);
+    assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === "occupation")!.seed,
+      /entrepreneur, artist, social service/i,
+      "the occupation hint names the newer ways a person earns or serves");
   });
 });
 
 describe("the live values, and the order they are offered in", () => {
   test("the city is the person's own, and the app is named", () => {
-    assert.equal(aboutYouSeed("I'm moving to {city} because ", WITH_CITY),
-      "I'm moving to Kohima because ");
+    assert.equal(aboutYouSeed("I moved or will move to {city} because ", WITH_CITY),
+      "I moved or will move to Kohima because ");
     assert.equal(aboutYouSeed("What I'm hoping for from {app} is ", WITH_CITY),
       "What I'm hoping for from Ally is ");
   });
