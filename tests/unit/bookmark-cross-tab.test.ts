@@ -171,7 +171,7 @@ describe("PM 2026-12-26: search scope hydrates so the home curation does not cha
     assert.match(STORE, /if \(meScope && latestSearch && \(scopeBlank \|\| persistedSeq > inMemorySeq\) && mayRestore\) \{/);
     /* PM 2026-12-31: a newer persisted row with NO area must not wipe a
        real area on a cold instance - only a deliberate "cleared" may. */
-    assert.match(STORE, /const mayRestore = latestSearch\.areaId != null \|\| latestSearch\.origin === "cleared" \|\| scopeBlank;/);
+    assert.match(STORE, /const mayRestore = latestSearch\?\.areaId != null \|\| latestSearch\?\.origin === "cleared" \|\| scopeBlank;/);
     assert.match(STORE, /meScope\.searchSeq = latestSearch\.seq \?\? \(meScope\.searchSeq \?\? 0\);/);
   });
 });

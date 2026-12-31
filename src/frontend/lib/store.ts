@@ -636,7 +636,7 @@ export async function hydrateUserContent(userId: string): Promise<void> {
      null-area event with a fresh seq). Only a deliberate "cleared"
      (dropdown set back to "Choose an area") may null the area on
      restore; anything else area-less keeps the in-memory area. */
-  const mayRestore = latestSearch.areaId != null || latestSearch.origin === "cleared" || scopeBlank;
+  const mayRestore = latestSearch?.areaId != null || latestSearch?.origin === "cleared" || scopeBlank;
   if (meScope && latestSearch && (scopeBlank || persistedSeq > inMemorySeq) && mayRestore) {
     meScope.searchOrigin = latestSearch.origin === "cleared" ? null
       : (latestSearch.origin as User["searchOrigin"]);

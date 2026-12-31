@@ -34,7 +34,7 @@ describe("the last 'where' gesture survives a round trip to another page", () =>
     /* PM 2026-12-31: only a deliberate "cleared" (dropdown back to
        "Choose an area") may null the area; a stray null-area event with a
        fresh seq must not flip the dropdown to the city's first area. */
-    assert.match(SRC, /const mayRestore = latestSearch\.areaId != null \|\| latestSearch\.origin === "cleared" \|\| scopeBlank;/);
+    assert.match(SRC, /const mayRestore = latestSearch\?\.areaId != null \|\| latestSearch\?\.origin === "cleared" \|\| scopeBlank;/);
   });
 
   test("a warm instance that already holds the newest gesture is left alone", () => {
