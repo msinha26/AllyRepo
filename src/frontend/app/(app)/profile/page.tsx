@@ -267,7 +267,8 @@ export default async function ProfilePage({
       {/* Signing out is about the person's identity, so it lives on the
           Profile tab, beside the account itself - not among the controls. */}
       <form action="/logout" method="post">
-        <button type="submit" className="btn2" style={{ width: "100%" }}>Sign out</button>
+        {/* PM 2027-01-01: the sign-out button is black (ink) with white text. */}
+        <button type="submit" className="btn2" style={{ width: "100%", background: "var(--ink)", color: "var(--surface)", borderColor: "var(--ink)" }}>Sign out</button>
       </form>
 
       {/* PM 2026-12-30: the line pointing at Settings is REMOVED from under
