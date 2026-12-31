@@ -635,8 +635,21 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     meScope.searchAreaId = latestSearch.areaId;
     meScope.searchLandmark = latestSearch.landmark;
     meScope.searchSeq = latestSearch.seq ?? (meScope.searchSeq ?? 0);
+    /* PM 2026-12-31: THE STORED NAME FIRST. This resolved the name from
+       the id, and hydration runs inside requireUser() - BEFORE the page
+       awaits areas.getAreas(). On a cold lambda the catalogue is empty at
+       that moment, so the name came back null, healArea then had no name
+       to heal a drifted id by, and searchAreaId() fell through to
+       firstAreaId(): "before reload it was Aachhat, after page reload it
+       was Adarsh Nagar" - the city's first area alphabetically.
+       The name is stored beside the id now. The catalogue is still asked
+       when there is no stored name (rows written before this), and a name
+       already in memory is never replaced with nothing. */
     meScope.searchAreaName = latestSearch.areaId
-      ? areas.areaById(latestSearch.areaId)?.name ?? null
+      ? latestSearch.areaName
+        ?? areas.areaById(latestSearch.areaId)?.name
+        ?? meScope.searchAreaName
+        ?? null
       : null;
   }
   /* PM 2026-12-25 URGENT: merge the persisted raw answers into this
@@ -3475,7 +3488,11 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
   /* Constitutional audit 2026-12-16: the "where" gesture is stored in the
      database with its date-time. */
   persist.mirror(() => persist.persistSearchEvent(
-    me.id, me.searchOrigin ?? "cleared", areaId, me.searchLandmark, nowIso(), me.searchSeq));
+    me.id, me.searchOrigin ?? "cleared", areaId, me.searchLandmark, nowIso(), me.searchSeq,
+    /* PM 2026-12-31: the NAME too. A cold lambda hydrates before the area
+       catalogue is loaded, so resolving it from the id there gives null -
+       and the dropdown fell back to the city's first area on reload. */
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
   refreshForYou();
 }
 
@@ -3499,7 +3516,8 @@ export function setSearchFromPosition(areaId: string | null, seq?: number): bool
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   persist.mirror(() => persist.persistSearchEvent(
-    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq));
+    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq,
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
   refreshForYou();
   return true;
 }
@@ -3610,7 +3628,8 @@ export function setSearchArea(areaId: string | null, seq?: number): void {
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   persist.mirror(() => persist.persistSearchEvent(
-    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq));
+    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq,
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
      in (PRD 8.1). */

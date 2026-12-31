@@ -48,7 +48,7 @@ describe("the last 'where' gesture survives a round trip to another page", () =>
     const P = readFileSync(new URL("../../src/frontend/lib/persist.ts", import.meta.url), "utf8");
     const fn = P.slice(P.indexOf("export async function fetchLatestSearchEventStrict"));
     assert.match(fn.slice(0, 600), /order=created_at\.desc&limit=1/);
-    assert.match(fn.slice(0, 600), /select=origin,area_id,landmark,seq/,
+    assert.match(fn.slice(0, 600), /select=origin,area_id,area_name,landmark,seq/,
       "seq must be selected or recency cannot be compared");
   });
 });

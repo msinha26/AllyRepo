@@ -1332,6 +1332,7 @@ export async function fetchRequestsForUserStrict(userId: string): Promise<DbRequ
       kind: String(r.kind ?? "places"),
       questionText: String(r.question_text ?? ""),
       areaId: r.area_id == null ? null : String(r.area_id),
+    areaName: r.area_name == null ? null : String(r.area_name),
       areaIds: Array.isArray(areaIdsRaw) ? areaIdsRaw.map(String) : [],
       status: String(r.status ?? "routing"),
       createdAt: String(r.created_at ?? ""),
@@ -1675,13 +1676,20 @@ export async function fetchAccountByIdStrict(id: string): Promise<AccountRow | n
  *  trace reads "user logged in, then searched this area". */
 export async function persistSearchEvent(
   userId: string, origin: string, areaId: string | null, landmark: string | null, at: string,
+  /** PM 2026-12-31: the area's NAME, stored beside its id. A cold lambda
+   *  hydrates before areas.getAreas() has run, so resolving the name from
+   *  the id there yields null - and the dropdown fell back to the city's
+   *  alphabetically-first area after a browser reload. The name does not
+   *  move between fetches; the id does. */
   seq?: number | null,
+  areaName?: string | null,
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbInsert("search_events", [{
     user_id: mirrorUuid(userId),
     origin,
     area_id: areaId,
+    area_name: areaName ?? null,
     landmark,
     seq: seq ?? null,
     created_at: at,
@@ -1689,7 +1697,8 @@ export async function persistSearchEvent(
 }
 
 export interface DbSearchEvent {
-  origin: string; areaId: string | null; landmark: string | null; seq: number | null;
+  origin: string; areaId: string | null; areaName: string | null;
+  landmark: string | null; seq: number | null;
 }
 
 /** The person's LATEST "where" gesture, for cold-lambda hydration of the
@@ -1701,13 +1710,14 @@ export async function fetchLatestSearchEventStrict(userId: string): Promise<DbSe
   if (!supabaseOn()) return null;
   const rows = await sbSelectStrict(
     "search_events",
-    `select=origin,area_id,landmark,seq&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc&limit=1`,
+    `select=origin,area_id,area_name,landmark,seq&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc&limit=1`,
   );
   const r = rows[0];
   if (!r) return null;
   return {
     origin: String(r.origin ?? "cleared"),
     areaId: r.area_id == null ? null : String(r.area_id),
+    areaName: r.area_name == null ? null : String(r.area_name),
     landmark: r.landmark == null ? null : String(r.landmark),
     seq: r.seq == null ? null : Number(r.seq),
   };

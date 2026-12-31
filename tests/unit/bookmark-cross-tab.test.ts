@@ -149,10 +149,14 @@ describe("PM 2026-12-26: search scope hydrates so the home curation does not cha
       "and existing databases are widened, not just new ones");
     assert.ok(!/seq integer/.test(SCHEMA), "the int4 declaration must be gone");
     assert.match(PERSIST, /export async function fetchLatestSearchEventStrict\(userId: string\)/);
-    assert.match(PERSIST, /select=origin,area_id,landmark,seq&user_id=eq\./);
+    assert.match(PERSIST, /select=origin,area_id,area_name,landmark,seq&user_id=eq\./);
     assert.match(PERSIST, /seq: seq \?\? null,/);
     const STORE = read("src/frontend/lib/store.ts");
-    assert.equal((STORE.match(/nowIso\(\), me\.searchSeq\)\)\;/g) ?? []).length, 3);
+    /* All three writers still pass the seq - and since 2026-12-31 the
+       area NAME after it, so a cold lambda does not have to resolve the
+       name from a catalogue it has not loaded yet. */
+    assert.equal((STORE.match(/nowIso\(\), me\.searchSeq,/g) ?? []).length, 3);
+    assert.equal((STORE.match(/me\.searchAreaName \?\? \(areaId \? areas\.areaById\(areaId\)\?\.name \?\? null : null\)/g) ?? []).length, 3);
   });
   test("hydrateUserContent restores origin/area/landmark/seq when the in-memory scope is empty", () => {
     const STORE = read("src/frontend/lib/store.ts");

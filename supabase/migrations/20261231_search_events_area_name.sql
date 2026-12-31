@@ -1,0 +1,19 @@
+-- PM 2026-12-31: "WHEN USER RELOADS THE PAGE VIA BROWSER, THE SELECTED
+-- DROPDOWN VALUE CHANGES. BEFORE RELOAD, IT WAS AACHAT, AFTER PAGE RELOAD
+-- VIA BROWSER, IT WAS ADARSH NAGAR."
+--
+-- Adarsh Nagar is the city's FIRST area alphabetically - firstAreaId(),
+-- the end of searchAreaId()'s fallback chain.
+--
+-- search_events stored the area's ID and not its name, so a cold lambda
+-- had to resolve the name through areas.areaById() during hydration - and
+-- hydration runs inside requireUser(), BEFORE the page awaits
+-- areas.getAreas(). The catalogue is empty at that moment, the name
+-- resolved to null, and healArea then had no name to heal a drifted id
+-- by, so the chain fell through to the alphabetically-first area.
+--
+-- The NAME is what the person chose and it does not move between fetches
+-- (the reasoning already recorded for searchScopeKey on 2026-12-27). It
+-- is stored beside the id now, so it survives both the catalogue's timing
+-- and the id-scheme drift.
+alter table if exists search_events add column if not exists area_name text;
