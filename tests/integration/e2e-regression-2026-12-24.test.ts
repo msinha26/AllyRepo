@@ -52,6 +52,7 @@ async function signUpAndOnboard(): Promise<string> {
   if (!r.account.confirmedAt) auth.confirmAccountById(r.account.id);
   auth.startSession(r.account.id);
   store.setActingUser(r.account.userId);
+  store.seedPlanStepsForTests();
 
   await store.establishCity("Bengaluru");
   await areas.getAreas();

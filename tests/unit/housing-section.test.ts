@@ -20,6 +20,7 @@ beforeEach(() => {
   const r = auth.createAccount({ email: `hs-${Math.random().toString(36).slice(2, 8)}@example.in`, password: "ally-demo-password", via: "email" });
   auth.confirmAccount(r.token);
   store.setActingUser(r.account.userId);
+  store.seedPlanStepsForTests();
 });
 
 describe("the housing section shows only while no place is found", () => {

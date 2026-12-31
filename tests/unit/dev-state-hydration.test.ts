@@ -35,6 +35,7 @@ function asNewcomer(): string {
   const r = auth.createAccount({ email: `hyd-${Math.random().toString(36).slice(2, 8)}@example.in`, password: "ally-demo-password", via: "email" });
   auth.confirmAccount(r.token);
   store.setActingUser(r.account.userId);
+  store.seedPlanStepsForTests();
   return r.account.userId;
 }
 

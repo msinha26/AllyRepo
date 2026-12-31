@@ -21,6 +21,7 @@ describe("having a place is an ANSWER, not only a ticked step", () => {
     const r = auth.createAccount({ email: "plan@example.in", password: "ally-demo-password", via: "email" });
     auth.confirmAccount(r.token);
     store.setActingUser(r.account.userId);
+    store.seedPlanStepsForTests();
   });
 
   const stepCount = () => store.planView().groups.flatMap((g) => g.steps).length;

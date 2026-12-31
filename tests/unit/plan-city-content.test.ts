@@ -40,6 +40,7 @@ function asNewcomer(city?: string): string {
   const r = auth.createAccount({ email: `plan-city-${Math.random().toString(36).slice(2, 8)}@example.in`, password: "ally-demo-password", via: "email" });
   auth.confirmAccount(r.token);
   store.setActingUser(r.account.userId);
+  store.seedPlanStepsForTests();
   if (city) store.applyOnboardingAnswers({ city }, "");
   return r.account.userId;
 }

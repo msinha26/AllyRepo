@@ -15,7 +15,7 @@ import {
   endSession, hashPassword, sessionAccount, startSession, verifyPassword,
 } from "../../src/frontend/lib/auth.ts";
 import {
-  connections, db, meView, outbox, planView, resetStore, setActingUser, settingsAlerts,
+  connections, db, meView, outbox, planView, resetStore, seedPlanStepsForTests, setActingUser, settingsAlerts,
 } from "../../src/frontend/lib/store.ts";
 import { DEMO_PASSWORD } from "../../src/frontend/lib/seed.ts";
 
@@ -156,6 +156,7 @@ describe("a new account is a usable account (review C2)", () => {
     const r = createAccount({ email: "fresh@example.in", password: GOOD, via: "email" });
     assert.ok("account" in r);
     setActingUser(r.account.userId);
+    seedPlanStepsForTests();
     // Every tab calls these. Before this fix they returned undefined and the
     // whole app server-errored for anyone who was not the seeded demo user.
     assert.ok(db().profiles.some((p) => p.userId === r.account.userId));
@@ -170,6 +171,7 @@ describe("a new account is a usable account (review C2)", () => {
     const r = createAccount({ email: "reachable@example.in", password: GOOD, via: "email" });
     assert.ok("account" in r);
     setActingUser(r.account.userId);
+    seedPlanStepsForTests();
     assert.equal(connections().email.connected, true);
     assert.equal(connections().email.address, "reachable@example.in");
   });
@@ -178,6 +180,7 @@ describe("a new account is a usable account (review C2)", () => {
     const r = createAccount({ email: "ownplan@example.in", password: GOOD, via: "email" });
     assert.ok("account" in r);
     setActingUser(r.account.userId);
+    seedPlanStepsForTests();
     assert.equal(planView().progress.done, 0);
     assert.ok(planView().progress.total > 0);
   });

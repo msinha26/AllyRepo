@@ -2004,17 +2004,24 @@ export function provisionUser(userId: string, email: string): void {
     });
   }
 
-  if (!d.planSteps.some((s) => s.userId === userId)) {
-    /* Their own copy of the checked-content plan, all of it still to do.
-       The template is the checked content itself: the seeded newcomer whose
-       plan marked the way is gone, but a real newcomer still gets a plan. */
-    seed.contentItems.forEach((ci, i) => {
-      d.planSteps.push({
-        id: `ps-${userId}-${i + 1}`, userId, contentItemId: ci.id,
-        group: ci.group, position: i, status: "todo", reorderNote: null,
-      });
+  /* PM 2026-12-31: NO SEEDED PLAN. The settle-in plan is the person's own:
+     nothing is created until they add a step (or the profile flow builds
+     one). Before this, every account got a 13-item template at creation,
+     shown as "0 of 13 done" with no profile behind it. plan_steps still
+     hydrates, so the person's OWN steps survive every lambda. */
+}
+
+/** Tests only. PM 2026-12-31: production seeds NO plan (ensureUser no longer
+ *  creates steps); tests that exercise plan UI call this to get the template. */
+export function seedPlanStepsForTests(): void {
+  const userId = actingUserId();
+  if (!userId || db().planSteps.some((s) => s.userId === userId)) return;
+  seed.contentItems.forEach((ci, i) => {
+    db().planSteps.push({
+      id: `ps-${userId}-${i + 1}`, userId, contentItemId: ci.id,
+      group: ci.group, position: i, status: "todo", reorderNote: null,
     });
-  }
+  });
 }
 
 export function lanternsOf(uid: string): number {

@@ -35,6 +35,7 @@ beforeEach(() => {
   me = auth.createAccount({ email: "you@example.in", password: "ally-demo-password", via: "email" });
   auth.confirmAccount(me.token);
   store.setActingUser(me.account.userId);
+  store.seedPlanStepsForTests();
 });
 
 const allSteps = () => store.planView().groups.flatMap((g) => g.steps);
