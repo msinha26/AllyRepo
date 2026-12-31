@@ -94,10 +94,7 @@ export default async function ChatsPage() {
            button moves BELOW the "You haven't asked anything yet"
            container - not in the header, not duplicated under it. */
         <>
-          <Empty
-            title="You haven't asked anything yet"
-            body="Ask locals a question, or chat with Ally from Home - the question and every reply, from locals or from Ally, live here."
-          />
+          <Empty title="You haven't asked anything yet" />
           <Link
             href="/chats/new"
             className="btn"

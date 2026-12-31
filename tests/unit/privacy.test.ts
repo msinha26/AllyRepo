@@ -67,13 +67,23 @@ describe("rule 3: a general table never receives them", () => {
     );
   });
 
-  /* The schema has no private_attributes table, so there is nowhere these
-     two legitimately belong in the mirror yet. Until there is, the only
-     correct behaviour is to not write them at all. */
+  /* PM 2026-12-31: the dedicated private_attributes table now exists (with
+     RLS) so the answers survive any lambda - but rule 3 still means NO
+     general column anywhere, and the table is never selected into a
+     response about anyone. */
   test("the schema still has no general column for either", () => {
     const sql = readFileSync(resolve(FRONTEND, "..", "..", "supabase", "schema.sql"), "utf8");
     const profiles = /create table if not exists profiles \(([\s\S]*?)\n\);/.exec(sql)![1];
     assert.doesNotMatch(profiles, /\bgender\b/);
     assert.doesNotMatch(profiles, /\bage_band\b/);
+  });
+
+  test("the dedicated private_attributes table exists, RLS on, never read into responses", () => {
+    const sql = readFileSync(resolve(FRONTEND, "..", "..", "supabase", "schema.sql"), "utf8");
+    assert.match(sql, /create table if not exists private_attributes \(/);
+    assert.match(sql, /alter table private_attributes enable row level security;/);
+    const persist = readFileSync(resolve(FRONTEND, "lib", "persist.ts"), "utf8");
+    /* Only the self-row is ever selected - keyed by the user's own id. */
+    assert.match(persist, /fetchPrivateAttributes[\s\S]*?user_id=eq\.\$\{mirrorUuid\(userId\)\}/);
   });
 });

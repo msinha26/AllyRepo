@@ -26,8 +26,15 @@ describe("the last 'where' gesture survives a round trip to another page", () =>
   test("hydration adopts the persisted scope when it is NEWER, not only when memory is blank", () => {
     assert.match(SRC, /const persistedSeq = latestSearch\?\.seq \?\? 0;/);
     assert.match(SRC, /const inMemorySeq = meScope\?\.searchSeq \?\? 0;/);
-    assert.match(SRC, /\(scopeBlank \|\| persistedSeq > inMemorySeq\)/,
+    assert.match(SRC, /\(scopeBlank \|\| persistedSeq > inMemorySeq\) && mayRestore\)/,
       "a newer persisted row must win over a stale warm instance");
+  });
+
+  test("a newer area-less row does not downgrade a real area on restore", () => {
+    /* PM 2026-12-31: only a deliberate "cleared" (dropdown back to
+       "Choose an area") may null the area; a stray null-area event with a
+       fresh seq must not flip the dropdown to the city's first area. */
+    assert.match(SRC, /const mayRestore = latestSearch\?\.areaId != null \|\| latestSearch\?\.origin === "cleared" \|\| scopeBlank;/);
   });
 
   test("a warm instance that already holds the newest gesture is left alone", () => {

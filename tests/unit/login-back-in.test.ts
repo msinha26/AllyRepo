@@ -325,7 +325,9 @@ describe("PM 2026-12-24: the My Queries header says locals AND Ally conversation
   test("subtitle and empty state both name locals' replies and the Ally chat", () => {
     const P = F("app", "(app)", "chats", "page.tsx");
     assert.match(P, /Ask your questions to locals here - their replies appear with them\. Your chat\s*\n?\s*conversation with Ally is shown here too\./);
-    assert.match(P, /Ask locals a question, or chat with Ally from Home - the question and every reply, from locals or from Ally, live here\./);
+    /* PM 2026-12-31: the empty-state body sentence is removed - the title alone. */
+    assert.ok(!P.includes("Ask locals a question, or chat with Ally from Home"),
+      "the empty-state body sentence is gone");
   });
 });
 

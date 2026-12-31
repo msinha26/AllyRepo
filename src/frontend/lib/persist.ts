@@ -1448,6 +1448,28 @@ export async function deleteSavedPickRowStrict(userId: string, pickId: string): 
   );
 }
 
+/** PM 2026-12-31: unsave deletes EVERY saved_picks row for the PLACE, not
+ *  just the card's pick id. A place bookmarked from an earlier curation has
+ *  a different pick_id row, and deleting only the visible card's left the
+ *  older row - so the Bookmarks screen kept showing the place after an
+ *  unsave from the curation. place_id is the app key (text), not a uuid. */
+export async function deleteSavedPickRowsByPlaceStrict(userId: string, placeId: string): Promise<void> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await sbDeleteStrict(
+        "saved_picks",
+        `user_id=eq.${mirrorUuid(userId)}&place_id=eq.${encodeURIComponent(placeId)}`,
+      );
+      return;
+    } catch (e) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw lastError;
+}
+
 /** Removing a bookmark deletes ONLY that (user, pick) row - every other
  *  bookmark of the same person stays (2026-12-15). */
 /** The bookmark's own note ("why I saved this"), onto the saved_picks row
@@ -1694,6 +1716,114 @@ export async function persistSearchEvent(
     seq: seq ?? null,
     created_at: at,
   }]);
+}
+
+/** The search-scope write, STRICT: awaited by the action and retried, so
+ *  the "where" gesture is in the ledger before the response returns - a
+ *  lambda killed at the platform limit can no longer lose the pick and
+ *  leave the next render with no area (PM 2026-12-31: dropdown said Aat,
+ *  rails fetched nothing). search_events' only FK is users(id), which
+ *  persistSession has already written at sign-in, so a direct awaited
+ *  insert is safe outside the serialised mirror queue. */
+export async function persistSearchEventStrict(
+  userId: string, origin: string, areaId: string | null, landmark: string | null, at: string,
+  seq?: number | null, areaName?: string | null,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  const row: Record<string, unknown> = {
+    user_id: mirrorUuid(userId),
+    origin,
+    area_id: areaId,
+    area_name: areaName ?? null,
+    landmark,
+    seq: seq ?? null,
+    created_at: at,
+  };
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await sbInsert("search_events", [row]);
+      return;
+    } catch (e) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw lastError;
+}
+
+/* ------------------------------------------------------- private attributes --
+ * gender / age_band / marital_status are private answer keys: rule 3 keeps
+ * them OUT of onboarding_answers, and until 2026-12-31 they were written
+ * nowhere else, so they lived only in the lambda that ran the confirm - every
+ * other lambda showed "not set". They live in their own table now, written
+ * strictly at confirm and read only by hydration for the same user. */
+export interface PrivateAttributesRow {
+  gender: string | null;
+  ageBand: string | null;
+  maritalStatus: string | null;
+}
+
+export async function persistPrivateAttributesStrict(
+  userId: string,
+  row: PrivateAttributesRow,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  const dbRow: Record<string, unknown> = {
+    user_id: mirrorUuid(userId),
+    gender: row.gender,
+    age_band: row.ageBand,
+    marital_status: row.maritalStatus,
+    updated_at: nowIso(),
+  };
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await sbUpsertStrict("private_attributes", [dbRow], "user_id");
+      return;
+    } catch (e) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw lastError;
+}
+
+/** PM 2026-12-31: un-liking / un-disliking removes the item's learning ROW
+ *  from the database too, not just from memory - the learnings table is
+ *  append-only by upsert, so without this the "Disliked X" row hydrated
+ *  back on every cold lambda and stayed in "What Ally has learned". */
+export async function deleteItemStatusLearningByPlaceStrict(userId: string, placeId: string): Promise<void> {
+  if (!supabaseOn()) return;
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await sbDeleteStrict(
+        "learnings",
+        `user_id=eq.${mirrorUuid(userId)}&place_id=eq.${encodeURIComponent(placeId)}&item_status=not.is.null`,
+      );
+      return;
+    } catch (e) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw lastError;
+}
+
+export async function fetchPrivateAttributes(userId: string): Promise<PrivateAttributesRow | null> {
+  if (!supabaseOn()) return null;
+  const rows = await sbSelectStrict(
+    "private_attributes",
+    `select=gender,age_band,marital_status&user_id=eq.${mirrorUuid(userId)}&limit=1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    gender: r.gender == null ? null : String(r.gender),
+    ageBand: r.age_band == null ? null : String(r.age_band),
+    maritalStatus: r.marital_status == null ? null : String(r.marital_status),
+  };
 }
 
 export interface DbSearchEvent {

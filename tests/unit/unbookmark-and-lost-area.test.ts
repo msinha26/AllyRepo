@@ -29,6 +29,7 @@ import { describe, test } from "node:test";
 
 const STORE = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
 const ACTIONS = readFileSync(new URL("../../src/frontend/lib/actions.ts", import.meta.url), "utf8");
+const PERSIST = readFileSync(new URL("../../src/frontend/lib/persist.ts", import.meta.url), "utf8");
 
 describe("un-bookmarking removes the PLACE, not one card's pick id", () => {
   test("every pick id the place is bookmarked under is collected", () => {
@@ -38,11 +39,16 @@ describe("un-bookmarking removes the PLACE, not one card's pick id", () => {
 
   test("the database delete covers all of them", () => {
     assert.match(ACTIONS, /for \(const id of unsaveIds\) await deleteSavedPickRowStrict\(me\.id, id\);/);
+    /* PM 2026-12-31: unsave also deletes every saved_picks row for the
+       PLACE, so an older curation's row cannot keep it on the Bookmarks
+       screen. */
+    assert.match(ACTIONS, /if \(placeId\) await persist\.deleteSavedPickRowsByPlaceStrict\(me\.id, placeId\);/);
+    assert.match(PERSIST, /export async function deleteSavedPickRowsByPlaceStrict\(/);
   });
 
   test("they are read BEFORE recordFeedback clears the snapshots", () => {
     const i = ACTIONS.indexOf("const unsaveIds = action === \"unsave\"");
-    const j = ACTIONS.indexOf("store.recordFeedback(pickId, action, reason);");
+    const j = ACTIONS.indexOf("store.recordFeedback(pickId, action, reason, postedPlaceIdEarly || null, postedNameEarly || null);");
     assert.ok(i !== -1 && j !== -1 && i < j, "afterwards there is nothing left to read");
   });
 

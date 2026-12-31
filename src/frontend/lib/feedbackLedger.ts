@@ -82,6 +82,13 @@ export function replayPickFeedback(rows: readonly LedgerRow[], state: LedgerStat
       const i = likedPickIds.indexOf(r.pickId);
       if (i !== -1) likedPickIds.splice(i, 1);
       if (r.placeId) likedSnapshots = likedSnapshots.filter((s) => s.placeId !== r.placeId);
+    } else if (r.action === "not_for_me") {
+      /* PM 2026-12-31: a dislike switches a like OFF. The in-memory path
+         already does this; the replay must too, or hydration resurrects
+         the like the person just replaced and the thumb snaps back. */
+      const i = likedPickIds.indexOf(r.pickId);
+      if (i !== -1) likedPickIds.splice(i, 1);
+      if (r.placeId) likedSnapshots = likedSnapshots.filter((s) => s.placeId !== r.placeId);
     }
     if (LEDGER_ACTIONS.has(r.action)) {
       const already = feedback.some((x) =>

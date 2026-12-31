@@ -559,7 +559,7 @@ export async function setSearchAreaAction(formData: FormData) {
   const areaId = String(formData.get("areaId") ?? "");
   const seqRaw = Number(formData.get("seq"));
   const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
-  store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId, seq);
+  await store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId, seq);
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
   revalidatePath("/home");
@@ -587,7 +587,9 @@ export async function setSearchAreaFromPositionAction(lat: number, lng: number, 
      with it, or the guard stops the stale tap stealing the ORIGIN while
      letting it steal the POINT, and the next rebuild searches from a place
      the person has already left. */
-  if (!store.setSearchFromPosition(areaId, seq)) return;
+  const pos = store.setSearchFromPosition(areaId, seq);
+  if (!pos.ok) return;
+  await pos.write;
   /* PM 2026-12-20: curation is built from the coordinates the browser gave,
      not from the centroid of the area they fall in. The point goes into the
      transient origin store - AFTER setSearchFromPosition, so it is filed
@@ -625,7 +627,7 @@ export async function setSearchLandmarkAction(formData: FormData) {
     /* Cleared the box: back to no origin at all, not to a stale area. */
     const seqRaw = Number(formData.get("seq"));
     const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
-    store.setSearchFromLandmark("", null, seq);
+    await store.setSearchFromLandmark("", null, seq);
     revalidatePath("/home");
     return;
   }
@@ -640,7 +642,7 @@ export async function setSearchLandmarkAction(formData: FormData) {
   } catch (e) {
     console.warn("landmark resolve failed:", e instanceof Error ? e.message : e);
   }
-  store.setSearchFromLandmark(text, areaId, seq);
+  await store.setSearchFromLandmark(text, areaId, seq);
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
   revalidatePath("/home");
@@ -691,7 +693,12 @@ export async function feedbackAction(formData: FormData) {
      saved_picks - the place stayed on the Bookmarks screen and came back
      on the next hydration. */
   const unsaveIds = action === "unsave" ? store.savedPickIdsForPlace(pickId) : [pickId];
-  store.recordFeedback(pickId, action, reason);
+  /* PM 2026-12-31: the card posts its own placeId - read it BEFORE
+     recordFeedback so the feedback row carries the place even on a cold
+     lambda (where the pick row is not in memory). */
+  const postedPlaceIdEarly = String(formData.get("pickPlaceId") ?? "").trim();
+  const postedNameEarly = String(formData.get("pickName") ?? "").trim();
+  store.recordFeedback(pickId, action, reason, postedPlaceIdEarly || null, postedNameEarly || null);
   /* The mirror is fire-and-forget and a lambda can freeze the moment the
      response is sent, losing the queued writes - so a bookmark/like pressed
      on a cold lambda never reached saved_picks/pick_feedback. Wait for the
@@ -746,7 +753,13 @@ export async function feedbackAction(formData: FormData) {
             travelTimeS: pk?.travelTimeS ?? null, travelMode: pk?.travelMode ?? null,
           });
         } else {
-          /* Every row the place is bookmarked under, not just this card's. */
+          /* Every row the place is bookmarked under, not just this card's.
+             PM 2026-12-31: delete by PLACE when the card posted its
+             placeId - older curation rows carry different pick ids and
+             in-memory lookups miss them on another lambda. The per-id loop
+             stays as the fallback for rows without a place_id. */
+          const placeId = pk?.placeId ?? postedPlaceId ?? null;
+          if (placeId) await persist.deleteSavedPickRowsByPlaceStrict(me.id, placeId);
           for (const id of unsaveIds) await deleteSavedPickRowStrict(me.id, id);
         }
         done = true;

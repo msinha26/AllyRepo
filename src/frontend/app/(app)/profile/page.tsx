@@ -58,7 +58,19 @@ export default async function ProfilePage({
      line with no timestamp predates the stamping and is kept - its age is
      unknown, not old. */
   const cutoff14d = Date.now() - 14 * 86_400_000;
-  const recentLearnings = m.learnings.filter((l) => !l.at || new Date(l.at).getTime() >= cutoff14d);
+  /* PM 2026-12-31: one row per item, LATEST status only - a place liked
+     earlier and disliked now shows the dislike, not both. The ledger is
+     append-only, so across lambdas both rows can be present; newest wins. */
+  const recentSeen = new Set<string>();
+  const recentLearnings = m.learnings
+    .filter((l) => !l.at || new Date(l.at).getTime() >= cutoff14d)
+    .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
+    .filter((l) => {
+      if (!(l.source === "feedback" && l.itemStatus && l.placeId)) return true;
+      if (recentSeen.has(l.placeId)) return false;
+      recentSeen.add(l.placeId);
+      return true;
+    });
 
   /* The move date is a fact the User already carries. Shown as the month it
      happened, because "November 2026" is what a person says, not a date. */
@@ -141,6 +153,7 @@ export default async function ProfilePage({
           <strong className="h2">Summary at a glance</strong>
           <Link href="/profile/edit" className="btn2 btn-slim-dark" style={{ minWidth: 100 }}>Edit</Link>
         </div>
+        <div className="card-inset">
         {/* The profession question is free text and can be skipped while the
             occupation question ("professional / student / homemaker") is
             still answered - showing "not set yet" then is a lie about an
@@ -166,6 +179,7 @@ export default async function ProfilePage({
         <Row label="Weekends" value={p.weekends ?? "not set yet"} />
         <Row label="Passion and hobbies" value={p.passion ?? "not set yet"} />
         <Row label="Goals and aspirations" value={p.goals ?? "not set yet"} />
+        </div>
         <span className="muted" style={{ fontSize: 12 }}>
           Anything not set yet, Ally asks for in onboarding or a check-in - it is never guessed.
         </span>
@@ -174,6 +188,7 @@ export default async function ProfilePage({
       {/* ---------- basics ---------- */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <strong className="h2">Basics</strong>
+        <div className="card-inset">
         <Row label="Usual spend" value={m.basics.budgetMinor !== null ? `₹${(m.basics.budgetMinor / 100).toFixed(0)}` : "not set"} />
         <Row label="Your area" value={m.basics.areaName ?? "not sure yet"} />
         {/* PM 2026-12-08, verbatim: "Value for Office or value for
@@ -205,6 +220,7 @@ export default async function ProfilePage({
         <Row label="Single or married" value={MARITAL[m.privateAttributes.maritalStatus ?? "undisclosed"]} />
         <Row label="Gender" value={GENDER[m.privateAttributes.gender]} />
         <Row label="Age group" value={m.privateAttributes.ageBand ? AGE[m.privateAttributes.ageBand] : "not set"} />
+        </div>
       </div>
 
       {/* ---------- likes and dislikes ---------- */}
@@ -216,13 +232,16 @@ export default async function ProfilePage({
           <strong className="h2">Likes and dislikes</strong>
           <Link href="/profile/edit/likes" className="btn2 btn-slim-dark" style={{ minWidth: 100 }}>Edit</Link>
         </div>
+        <div className="card-inset">
         <Row label="Likes" value={m.interests.join(", ") || "not set yet"} />
         {/* A hard filter on suggestions, never a ranking penalty (R-13). */}
         <Row label="Never suggest" value={m.absoluteNos.join(", ") || "nothing set"} />
+        </div>
         <span className="muted" style={{ fontSize: 12 }}>
-          Your likes shape what Curated for you suggests. Your dislikes never reach a screen.
+          Your likes shape what 'Curated for you' shows on Home. Your dislikes are never shown - they only keep things off your screen.
         </span>
       </div>
+
 
       {/* ---------- what Ally has learned ----------
           PM 2026-12-16: this screen shows the LAST 14 DAYS of feedback only,
@@ -230,6 +249,7 @@ export default async function ProfilePage({
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <strong className="h2">What Ally has learned</strong>
         <span className="muted" style={{ fontSize: 12 }}>Your feedback from the last 14 days.</span>
+        <div className="card-inset">
         {recentLearnings.length === 0 ? (
           <span className="muted" style={{ fontSize: 14 }}>
             Nothing yet. This fills up as you give feedback on suggestions.
@@ -237,6 +257,7 @@ export default async function ProfilePage({
         ) : (
           <LearningsList learnings={recentLearnings} />
         )}
+        </div>
         {/* No help text under the learnings on purpose. Like/dislike rows
             carry no Remove button (PM 2026-12-16: feedback is changed only
             from the curation page), so there is nothing here to explain. */}

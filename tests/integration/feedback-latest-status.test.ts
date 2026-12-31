@@ -99,8 +99,8 @@ describe("no Remove on like/dislike rows (PM 2026-12-16)", () => {
   test("a feedback-sourced learning row renders no Remove form", () => {
     assert.match(CONTROLS, /\{source !== "feedback" && \(/,
       "the Remove form renders only for non-feedback learnings");
-    assert.match(CONTROLS, /from your \{source\}\{when \? ` · \$\{when\}` : ""\}/,
-      "the row shows the date and time of the latest answer");
+    assert.match(CONTROLS, /\{source === "feedback" \? when : `from your \$\{source\}\$\{when \? ` · \$\{when\}` : ""\}\}/,
+      "a feedback row shows just the date on line 2 (PM 2026-12-31); other rows keep 'from your {source}'");
   });
 });
 

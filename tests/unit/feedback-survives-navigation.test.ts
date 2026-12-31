@@ -81,6 +81,12 @@ describe("taking an answer back is its own row, and the LAST row wins", () => {
     assert.ok(isLiked(s, SAYAJI, `place-${SAYAJI}`));
   });
 
+  test("PM 2026-12-31: like, then not_for_me -> NOT liked (the thumb must not snap back)", () => {
+    const s = replayPickFeedback([row(SAYAJI, "like"), row(SAYAJI, "not_for_me")], EMPTY());
+    assert.ok(!isLiked(s, SAYAJI, `place-${SAYAJI}`));
+    assert.ok(isDisliked(s, SAYAJI, `place-${SAYAJI}`));
+  });
+
   test("THE HOLE THIS CLOSES: dislike, undislike -> NOT disliked", () => {
     /* isDisliked was a bare .some(action === "not_for_me"), which was safe
        only while nothing replayed history - recording a like deletes the

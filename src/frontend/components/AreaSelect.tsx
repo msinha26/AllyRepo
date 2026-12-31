@@ -536,6 +536,13 @@ export function AreaSelect({
                 suppressLandmarkBlur.current = false;
                 return;
               }
+              /* PM 2026-12-31: switching tabs blurs the page, and a blur
+                 from a hidden tab must never mint a fresh seq and submit -
+                 that stray submit wrote a newer null-area search event and
+                 the next render restored it, flipping the dropdown to the
+                 city's first area. The text stays; Enter or a real blur
+                 submits it. */
+              if (typeof document !== "undefined" && document.hidden) return;
               setProblem(null);
               if (e.target.value !== (landmark ?? "")) {
                 if (landmarkSeqRef.current) landmarkSeqRef.current.value = String(nextSeq());

@@ -420,7 +420,7 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, basics, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, basics, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback, privateAttrs] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -579,6 +579,10 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     /* PM 2026-12-27: and the LIKES AND DISLIKES, which were written since
        2026-12-16 and never once read back - see the replay below. */
     fetchStrict3("pick_feedback", [] as Awaited<ReturnType<typeof persist.fetchPickFeedbackStrict>>, () => persist.fetchPickFeedbackStrict(userId)),
+    /* PM 2026-12-31: the private attributes too - they were in-memory only,
+       so a cold lambda showed "not set" for age group (and gender, marital
+       status) even though the questions were answered. */
+    fetchStrict3("private_attributes", null as Awaited<ReturnType<typeof persist.fetchPrivateAttributes>>, () => persist.fetchPrivateAttributes(userId)),
   ]);
   /* PM 2026-12-30: the arrival date, back from the users row. In-process
      wins, like the city below it: a value this process already has is the
@@ -629,7 +633,15 @@ export async function hydrateUserContent(userId: string): Promise<void> {
   const persistedSeq = latestSearch?.seq ?? 0;
   const inMemorySeq = meScope?.searchSeq ?? 0;
   const scopeBlank = !meScope?.searchAreaId && !meScope?.searchLandmark;
-  if (meScope && latestSearch && (scopeBlank || persistedSeq > inMemorySeq)) {
+  /* PM 2026-12-31: a NEWER persisted event with NO area must not wipe a
+     real area on a cold instance - that is how the dropdown flipped to
+     the city's first area on browser reload and on tab return (each
+     re-render may hit a different lambda, and the latest row was a
+     null-area event with a fresh seq). Only a deliberate "cleared"
+     (dropdown set back to "Choose an area") may null the area on
+     restore; anything else area-less keeps the in-memory area. */
+  const mayRestore = latestSearch?.areaId != null || latestSearch?.origin === "cleared" || scopeBlank;
+  if (meScope && latestSearch && (scopeBlank || persistedSeq > inMemorySeq) && mayRestore) {
     meScope.searchOrigin = latestSearch.origin === "cleared" ? null
       : (latestSearch.origin as User["searchOrigin"]);
     meScope.searchAreaId = latestSearch.areaId;
@@ -1058,6 +1070,18 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     d.likedPickIds = merged.likedPickIds;
     d.likedSnapshots = merged.likedSnapshots as typeof d.likedSnapshots;
     d.feedback = merged.feedback as typeof d.feedback;
+  }
+  /* PM 2026-12-31: the private attributes hydrate from their own table -
+     rule 3 keeps them out of onboarding_answers, and before this they were
+     never persisted at all, so any lambda but the one that ran the confirm
+     showed "not set". In-process wins, like everything else here. */
+  if (privateAttrs && !d.privateAttributes.some((p) => p.userId === userId)) {
+    d.privateAttributes.push({
+      userId,
+      gender: (privateAttrs.gender ?? "undisclosed") as PrivateAttributes["gender"],
+      ageBand: privateAttrs.ageBand as PrivateAttributes["ageBand"],
+      maritalStatus: (privateAttrs.maritalStatus ?? "undisclosed") as NonNullable<PrivateAttributes["maritalStatus"]>,
+    });
   }
   if (checkinsRow && !d.checkins.some((c) => c.userId === userId)) {
     d.checkins.push({
@@ -3449,7 +3473,7 @@ function applySearchSeq(me: ReturnType<typeof currentUser>, seq?: number): boole
   return true;
 }
 
-export function setSearchFromLandmark(text: string, areaId: string | null, seq?: number): void {
+export function setSearchFromLandmark(text: string, areaId: string | null, seq?: number): Promise<void> | undefined {
   const me = currentUser();
   const t = text.trim().slice(0, SEARCH_LANDMARK_MAX);
   /* PM report 2026-12-16: an EMPTY clear arriving while the origin is a
@@ -3487,12 +3511,13 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   /* Constitutional audit 2026-12-16: the "where" gesture is stored in the
      database with its date-time. */
-  persist.mirror(() => persist.persistSearchEvent(
+  /* PM 2026-12-31: the gesture is written STRICTLY and the action awaits
+     it, so the pick is in the ledger before the response - a lambda
+     killed at the platform limit can no longer lose it. Returned so the
+     caller can await. */
+  return persist.persistSearchEventStrict(
     me.id, me.searchOrigin ?? "cleared", areaId, me.searchLandmark, nowIso(), me.searchSeq,
-    /* PM 2026-12-31: the NAME too. A cold lambda hydrates before the area
-       catalogue is loaded, so resolving it from the id there gives null -
-       and the dropdown fell back to the city's first area on reload. */
-    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null));
   refreshForYou();
 }
 
@@ -3505,9 +3530,9 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
  *  that the guard stopped the stale gesture from stealing the ORIGIN while
  *  letting it steal the POINT, so the next rebuild searched from a place
  *  the person had already left. */
-export function setSearchFromPosition(areaId: string | null, seq?: number): boolean {
+export function setSearchFromPosition(areaId: string | null, seq?: number): { ok: boolean; write?: Promise<void> } {
   const me = currentUser();
-  if (!applySearchSeq(me, seq)) return false;
+  if (!applySearchSeq(me, seq)) return { ok: false };
   forgetHeldOriginPoints();
   me.searchLandmark = null;
   me.searchOrigin = areaId ? "position" : null;
@@ -3515,11 +3540,11 @@ export function setSearchFromPosition(areaId: string | null, seq?: number): bool
   /* The NAME beside the id, so a dead id heals after a restart
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
-  persist.mirror(() => persist.persistSearchEvent(
+  const write = persist.persistSearchEventStrict(
     me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq,
-    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null));
   refreshForYou();
-  return true;
+  return { ok: true, write };
 }
 
 /** What the AREA DROPDOWN shows. Empty unless the person actually picked
@@ -3612,7 +3637,7 @@ export function searchOrigin(): "area" | "landmark" | "position" | null {
 }
 
 /** null means "use my home area". */
-export function setSearchArea(areaId: string | null, seq?: number): void {
+export function setSearchArea(areaId: string | null, seq?: number): Promise<void> | undefined {
   /* A landmark belongs to the area it was typed for. Keeping it across a
      change would caption the new area with the old one's landmark.
      PM 2026-12-14: picking from the dropdown is one of the three ways to
@@ -3627,13 +3652,14 @@ export function setSearchArea(areaId: string | null, seq?: number): void {
   /* The NAME beside the id, so a dead id heals after a restart
      (PM 2026-12-20) - see types.ts. */
   me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
-  persist.mirror(() => persist.persistSearchEvent(
+  const write = persist.persistSearchEventStrict(
     me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso(), me.searchSeq,
-    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null)));
+    me.searchAreaName ?? (areaId ? areas.areaById(areaId)?.name ?? null : null));
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
      in (PRD 8.1). */
   refreshForYou();
+  return write;
 }
 
 /** The feedback ledger, for tests: every like and dislike with the
@@ -4403,6 +4429,10 @@ function dropItemStatusLearning(placeId: string | null): void {
   const uid = actingUserId();
   db().learnings = db().learnings.filter((l) =>
     !(l.userId === uid && l.source === "feedback" && l.itemStatus && l.placeId === placeId));
+  /* PM 2026-12-31: delete the row from the database as well - the table is
+     upsert-only, so an in-memory drop alone let hydration bring the
+     "Disliked X" entry back on the next cold lambda. */
+  persist.mirror(() => persist.deleteItemStatusLearningByPlaceStrict(uid, placeId));
 }
 
 /** One row in the feedback ledger, mirrored.
@@ -4529,7 +4559,7 @@ export function savedPickIdsForPlace(pickId: string): string[] {
   return [...ids];
 }
 
-export function recordFeedback(pickId: string, action: string, reason: string | null): void {
+export function recordFeedback(pickId: string, action: string, reason: string | null, postedPlaceId?: string | null, postedName?: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   /* TOGGLE-OFF (PM 2026-12-16): pressing an already-pressed thumb clears
      that answer, exactly like the bookmark's unsave. Matched by place too,
@@ -4540,7 +4570,10 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
        still match the place-keyed row. */
     const removed = db().feedback.filter((f) =>
       f.action === "like" && (f.pickId === pickId || f.placeId === pk?.placeId));
-    const placeId = pk?.placeId ?? removed[0]?.placeId ?? null;
+    /* PM 2026-12-31: fall back to the card's posted placeId too, so the
+       toggle-off still clears the learning on a rebuilt list / cold
+       lambda, where no row resolves the place. */
+    const placeId = pk?.placeId ?? removed[0]?.placeId ?? (postedPlaceId || null) ?? null;
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "like" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     db().likedPickIds = db().likedPickIds.filter((x) => x !== pickId);
@@ -4561,7 +4594,10 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   if (action === "not_for_me" && isDisliked(pickId)) {
     const removed = db().feedback.filter((f) =>
       f.action === "not_for_me" && (f.pickId === pickId || f.placeId === pk?.placeId));
-    const placeId = pk?.placeId ?? removed[0]?.placeId ?? null;
+    /* PM 2026-12-31: fall back to the card's posted placeId too, so the
+       toggle-off still clears the learning on a rebuilt list / cold
+       lambda, where no row resolves the place. */
+    const placeId = pk?.placeId ?? removed[0]?.placeId ?? (postedPlaceId || null) ?? null;
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "not_for_me" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     dropItemStatusLearning(placeId);
@@ -4574,6 +4610,11 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   const rowPlaceId = pk?.placeId
     ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
     ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+    /* PM 2026-12-31: the card posts its own placeId - on a cold lambda the
+       pick row is not in memory, and without this the unsave feedback row
+       carried no place, so isSavedPlace() never matched and the curation
+       icon stayed filled. */
+    ?? (postedPlaceId || null)
     ?? null;
   db().feedback.unshift({ pickId, placeId: rowPlaceId, action, reason, at });
   mirrorFeedbackRow(pickId, pk, rowPlaceId, action, reason, at);
@@ -4597,7 +4638,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     if (pk) pk.saved = false;
     /* PM 2026-12-17: un-bookmarking from the curation list after a rebuild
        (old pick id) must still find the PLACE - via the snapshot ledger. */
-    const placeId = pk?.placeId ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId ?? null;
+    const placeId = pk?.placeId ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId ?? (postedPlaceId || null) ?? null;
     /* PM 2026-12-29: and EVERY pick id the place is bookmarked under, not
        just the card in front of the person. Vishal Boot House had been
        bookmarked from an earlier curation, so its saved row carried a
@@ -4634,7 +4675,23 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       db().learnings.unshift(row);
       persist.mirror(() => persist.persistLearning(row));
     }
-    recordItemStatusLearning("dislike", pk?.placeId ?? null, pk?.name ?? null, at);
+  }
+  if (action === "not_for_me") {
+    /* PM 2026-12-31: the item-status learning is recorded for EVERY
+       dislike, with or without a reason - the reason only adds the
+       preference line above. And the place/name resolve through the
+       snapshots and the card's posted values, not just the in-memory pick
+       row, so a dislike on a rebuilt list or another lambda still
+       replaces the item's previous "Liked X" row instead of leaving it. */
+    const placeId = pk?.placeId
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? postedPlaceId ?? null;
+    const name = pk?.name
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? postedName ?? null;
+    recordItemStatusLearning("dislike", placeId, name, at);
   }
   if (action === "like") {
     /* THE LIKE IS KEPT WHETHER OR NOT THE PICK IS STILL THERE.
@@ -4658,10 +4715,18 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     }
     /* A like is a taste signal, so the next list is built with it. */
     refreshForYou();
-    /* The learning needs the place's NAME, which only the row carries. */
-    if (pk) {
-      recordItemStatusLearning("like", pk.placeId, pk.name, at);
-    }
+    /* The learning needs the place's name - from the row when it is in
+       memory, else from the snapshots or the card's posted values
+       (PM 2026-12-31: a like on another lambda must still be learned). */
+    const placeId = pk?.placeId
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? postedPlaceId ?? null;
+    const name = pk?.name
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? postedName ?? null;
+    recordItemStatusLearning("like", placeId, name, at);
   }
 
   /* ONE ITEM, ONE ANSWER. PM report 2026-12-15: "user cannot like and
@@ -4670,7 +4735,17 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
      the SAME item only. Other items' feedback is never touched, so liking
      item 1 then item 3 keeps both (and the dislike on item 2). */
   if (action === "like" || action === "not_for_me") {
-    const placeId = pk?.placeId ?? null;
+    /* PM 2026-12-31: resolve the place even when the pick row is not in
+       memory (rebuilt list, other lambda) - snapshots, feedback history
+       and the card's own posted placeId - otherwise a dislike on a liked
+       item leaves the like standing and the thumb snaps back on the next
+       render. */
+    const placeId = pk?.placeId
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().feedback.find((f) => f.pickId === pickId && f.placeId)?.placeId
+      ?? (postedPlaceId || null)
+      ?? null;
     const other = action === "like" ? "not_for_me" : "like";
     db().feedback = db().feedback.filter((f) =>
       !(f.action === other &&
@@ -7235,6 +7310,10 @@ export function impactView(helperId = actingUserId()) {
 
 /* ------------------------------------------------------------------- me ----- */
 
+export function privateAttributesOf(userId: string): PrivateAttributes | null {
+  return db().privateAttributes.find((x) => x.userId === userId) ?? null;
+}
+
 export function meView() {
   const me = currentUser();
   const p = profile();
@@ -7836,6 +7915,20 @@ export function applyOnboardingAnswers(
       db().privateAttributes.push(priv);
     }
     priv.gender = answers.gender === "Woman" ? "woman" : answers.gender === "Man" ? "man" : "other";
+  }
+  /* PM 2026-12-31: persist the private row - rule 3 keeps these keys out of
+     onboarding_answers, and until today they were written nowhere, so any
+     lambda but the one that ran this showed "not set". The complete route
+     also awaits the strict write below. */
+  {
+    const priv = db().privateAttributes.find((x) => x.userId === p.userId);
+    if (priv) {
+      persist.mirror(() => persist.persistPrivateAttributesStrict(priv.userId, {
+        gender: priv.gender,
+        ageBand: priv.ageBand,
+        maritalStatus: priv.maritalStatus ?? null,
+      }));
+    }
   }
   /* HAVING A PLACE IS AN ANSWER, not only a ticked step.
      Found 2026-12-14 in the end-to-end sweep: profile().hasPlace was
