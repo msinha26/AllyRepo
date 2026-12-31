@@ -187,9 +187,9 @@ describe("an ADD button after the last item of every category (PM 2026-12-17)", 
     assert.match(SECTION, /onSubmit=\{\(\) => \{/);
     assert.match(SECTION, /setAttribute\("data-filter", "all"\)/);
     assert.match(SECTION, /CustomEvent\("ally:plan-filter", \{ detail: "all" \}\)/);
-    /* The "+" is its own aria-hidden span since 2026-12-21, so the
-       label reads "ADD" to a screen reader and "+ ADD" on screen. */
-    assert.match(SECTION, /<span aria-hidden="true">\+<\/span> ADD/);
+    /* The "+" is its own aria-hidden span since 2026-12-21; the visible
+       label is sentence case "Add" since 2027-01-01 (was "ADD"). */
+    assert.match(SECTION, /<span aria-hidden="true">\+<\/span> Add/);
     assert.match(SECTION, /aria-label=\{`Add a task to \$\{label\}`\}/);
   });
 

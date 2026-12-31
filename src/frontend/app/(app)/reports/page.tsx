@@ -22,7 +22,7 @@ import { ensureCheckinEmails, ensureRhythmFollowupEmails, ensureSatisfactionEmai
 import { cityById } from "@/lib/cities";
 import { LanternIcon } from "@/components/Lantern";
 import { RhythmCharts } from "@/components/RhythmCharts";
-import { SettledCard, NpsCard } from "../me/progress/SurveyCards";
+import { NpsCard } from "../me/progress/SurveyCards";
 
 export const dynamic = "force-dynamic";
 
@@ -153,22 +153,10 @@ export default async function ReportsPage({
       </div>
 
       {/* PM 2026-12-24: the "How settled do you feel?" explainer card is
-          REMOVED from Reports - not useful there. Checkpoint cards still
-          render when they exist. */}
-      {v.checkpoints.map((c) => (
-        <div key={c.dayIndex} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <p className="label">Day {c.dayIndex}</p>
-          {c.parts.map((p) => (
-            <SettledCard
-              key={p.part}
-              part={p.part}
-              question={p.question}
-              dayIndex={c.dayIndex}
-              score={p.score}
-            />
-          ))}
-        </div>
-      ))}
+          REMOVED from Reports - not useful there.
+          PM 2027-01-01: the day-30/60/90 checkpoint cards (the 1-5
+          "Was it easy to find places..." ratings) are REMOVED too -
+          the section is gone from this screen. */}
 
       {v.npsDue && <NpsCard />}
 
