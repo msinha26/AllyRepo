@@ -697,7 +697,8 @@ export async function feedbackAction(formData: FormData) {
      recordFeedback so the feedback row carries the place even on a cold
      lambda (where the pick row is not in memory). */
   const postedPlaceIdEarly = String(formData.get("pickPlaceId") ?? "").trim();
-  store.recordFeedback(pickId, action, reason, postedPlaceIdEarly || null);
+  const postedNameEarly = String(formData.get("pickName") ?? "").trim();
+  store.recordFeedback(pickId, action, reason, postedPlaceIdEarly || null, postedNameEarly || null);
   /* The mirror is fire-and-forget and a lambda can freeze the moment the
      response is sent, losing the queued writes - so a bookmark/like pressed
      on a cold lambda never reached saved_picks/pick_feedback. Wait for the

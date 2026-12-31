@@ -58,7 +58,19 @@ export default async function ProfilePage({
      line with no timestamp predates the stamping and is kept - its age is
      unknown, not old. */
   const cutoff14d = Date.now() - 14 * 86_400_000;
-  const recentLearnings = m.learnings.filter((l) => !l.at || new Date(l.at).getTime() >= cutoff14d);
+  /* PM 2026-12-31: one row per item, LATEST status only - a place liked
+     earlier and disliked now shows the dislike, not both. The ledger is
+     append-only, so across lambdas both rows can be present; newest wins. */
+  const recentSeen = new Set<string>();
+  const recentLearnings = m.learnings
+    .filter((l) => !l.at || new Date(l.at).getTime() >= cutoff14d)
+    .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
+    .filter((l) => {
+      if (!(l.source === "feedback" && l.itemStatus && l.placeId)) return true;
+      if (recentSeen.has(l.placeId)) return false;
+      recentSeen.add(l.placeId);
+      return true;
+    });
 
   /* The move date is a fact the User already carries. Shown as the month it
      happened, because "November 2026" is what a person says, not a date. */

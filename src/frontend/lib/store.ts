@@ -4539,7 +4539,7 @@ export function savedPickIdsForPlace(pickId: string): string[] {
   return [...ids];
 }
 
-export function recordFeedback(pickId: string, action: string, reason: string | null, postedPlaceId?: string | null): void {
+export function recordFeedback(pickId: string, action: string, reason: string | null, postedPlaceId?: string | null, postedName?: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   /* TOGGLE-OFF (PM 2026-12-16): pressing an already-pressed thumb clears
      that answer, exactly like the bookmark's unsave. Matched by place too,
@@ -4649,7 +4649,23 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       db().learnings.unshift(row);
       persist.mirror(() => persist.persistLearning(row));
     }
-    recordItemStatusLearning("dislike", pk?.placeId ?? null, pk?.name ?? null, at);
+  }
+  if (action === "not_for_me") {
+    /* PM 2026-12-31: the item-status learning is recorded for EVERY
+       dislike, with or without a reason - the reason only adds the
+       preference line above. And the place/name resolve through the
+       snapshots and the card's posted values, not just the in-memory pick
+       row, so a dislike on a rebuilt list or another lambda still
+       replaces the item's previous "Liked X" row instead of leaving it. */
+    const placeId = pk?.placeId
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? postedPlaceId ?? null;
+    const name = pk?.name
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? postedName ?? null;
+    recordItemStatusLearning("dislike", placeId, name, at);
   }
   if (action === "like") {
     /* THE LIKE IS KEPT WHETHER OR NOT THE PICK IS STILL THERE.
@@ -4673,10 +4689,18 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     }
     /* A like is a taste signal, so the next list is built with it. */
     refreshForYou();
-    /* The learning needs the place's NAME, which only the row carries. */
-    if (pk) {
-      recordItemStatusLearning("like", pk.placeId, pk.name, at);
-    }
+    /* The learning needs the place's name - from the row when it is in
+       memory, else from the snapshots or the card's posted values
+       (PM 2026-12-31: a like on another lambda must still be learned). */
+    const placeId = pk?.placeId
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? postedPlaceId ?? null;
+    const name = pk?.name
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? postedName ?? null;
+    recordItemStatusLearning("like", placeId, name, at);
   }
 
   /* ONE ITEM, ONE ANSWER. PM report 2026-12-15: "user cannot like and
