@@ -251,6 +251,19 @@ a:hover { color: #3a3a40; }
   box-shadow: var(--shadow);
 }
 
+/* The inner border inside a .card, matching the control border ("How Ally
+   sees you" uses the textarea for this): the header row and any muted note
+   stay in the card, the content rows sit in the inset. PM 2026-12-31. */
+.card-inset {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .flat { box-shadow: none; background: var(--surface); }
 
 /* A card that is itself a link earns a hover state; a static one must not
