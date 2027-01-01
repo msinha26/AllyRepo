@@ -5389,8 +5389,7 @@ export function registerEventPicks(
     categories: ["event"],
     reviewSummary: null,
     whyItFits: [],
-    };
-  });
+  }));
   const existing = db().requests.find((r) => r.id === id);
   if (existing) existing.picks = picks;
   else {
