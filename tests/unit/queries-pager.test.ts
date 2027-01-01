@@ -36,32 +36,35 @@ const LIST = readFileSync(
 const CODE = LIST.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 describe("#1 the pager fits a phone", () => {
-  test("a short list shows every page, with no gaps to read past", () => {
+  test("a short list shows every page, three at most", () => {
     assert.deepEqual(pageWindow(1, 1), [1]);
-    assert.deepEqual(pageWindow(3, 7), [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(pageWindow(3, 7), [3, 4, 5]);
+    assert.deepEqual(pageWindow(1, 3), [1, 2, 3]);
   });
 
-  test("a long one windows to the neighbours, keeping the first and last", () => {
-    assert.deepEqual(pageWindow(6, 12), [1, "gap", 5, 6, 7, "gap", 12]);
+  test("a long one slides: right arrow takes 1 2 3 to 2 3 4 to 3 4 5", () => {
+    assert.deepEqual(pageWindow(1, 12), [1, 2, 3]);
+    assert.deepEqual(pageWindow(2, 12), [2, 3, 4]);
+    assert.deepEqual(pageWindow(3, 12), [3, 4, 5]);
+    assert.deepEqual(pageWindow(6, 12), [6, 7, 8]);
   });
 
-  test("no window has more than seven chips, at any page of any length", () => {
-    for (const total of [8, 12, 50, 500]) {
+  test("no window has more than three chips, at any page of any length", () => {
+    for (const total of [4, 8, 12, 50, 500]) {
       for (let c = 1; c <= total; c++) {
-        assert.ok(pageWindow(c, total).length <= 7,
+        assert.ok(pageWindow(c, total).length <= 3,
           `page ${c} of ${total} rendered ${pageWindow(c, total).length} chips`);
       }
     }
   });
 
-  test("the ends do not grow a gap that hides nothing", () => {
-    assert.deepEqual(pageWindow(1, 12), [1, 2, "gap", 12]);
-    assert.deepEqual(pageWindow(12, 12), [1, "gap", 11, 12]);
-    assert.deepEqual(pageWindow(3, 12), [1, 2, 3, 4, "gap", 12], "page 3 touches the start");
+  test("the ends clamp instead of shrinking: last page shows the last three", () => {
+    assert.deepEqual(pageWindow(12, 12), [10, 11, 12]);
+    assert.deepEqual(pageWindow(11, 12), [10, 11, 12]);
   });
 
   test("the current page is always in its own window", () => {
-    for (const total of [9, 40]) {
+    for (const total of [4, 9, 40]) {
       for (let c = 1; c <= total; c++) {
         assert.ok(pageWindow(c, total).includes(c), `page ${c} of ${total} was not in its window`);
       }

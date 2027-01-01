@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { pageWindow } from "@/lib/pager";
 import { LearningRow } from "../me/Controls";
 
 /* The "What Ally has learned" list, paginated: PM 2026-12-16 - "Allow
@@ -41,7 +42,7 @@ export function LearningsList({ learnings }: { learnings: LearningItem[] }) {
           >
             ‹
           </button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+          {pageWindow(current, totalPages).map((n) => (
             <button
               key={n}
               type="button"
