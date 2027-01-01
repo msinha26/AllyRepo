@@ -39,16 +39,20 @@ describe("every starter is a sentence a person could finish out loud", () => {
   });
 
   test("a bracketed hint says what answers are expected, where the sentence alone would not", () => {
-    /* PM 2027-01-01: the hints STAY - they tell the user what answers are
-       sought. The occupation hint also names entrepreneur, artist and
-       social service now. */
-    for (const key of ["languages", "marital_status", "occupation",
-                       "open_to_meet", "moved_with", "housing"])
+    /* PM 2027-01-01: hints stay where the sentence alone would not say what
+       to answer (languages, housing, who's coming). The occupation,
+       relationship and meeting starters now name their options in plain
+       words instead of a bracket. */
+    for (const key of ["languages", "housing", "moved_with"])
       assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === key)!.seed, /\(/,
         `${key} needs its hint - the sentence alone does not say what to answer`);
     assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === "occupation")!.seed,
-      /entrepreneur, artist, social service/i,
-      "the occupation hint names the newer ways a person earns or serves");
+      /I am a professional, student, homemaker, entrepreneur, artist, social service etc /i,
+      "the occupation starter names the ways a person works, incl. entrepreneur/artist/social service");
+    assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === "open_to_meet")!.seed,
+      /I'd be happy to meet locals for company, activities such as coffee, shopping etc/i);
+    assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === "marital_status")!.seed,
+      /I'm single, in a relationship, engaged or married /i);
   });
 });
 

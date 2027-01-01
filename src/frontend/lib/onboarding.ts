@@ -805,14 +805,14 @@ export const ABOUT_YOU_CHIPS: {
   /* The bracket names the vocabulary, so a person typing freely reaches
      for a word the screen can actually store (PM 2026-12-21). */
   { key: "marital_status", label: "Relationship status",
-    seed: "I'm (single, in a relationship, engaged or married) " },
+    seed: "I'm single, in a relationship, engaged or married " },
   /* One chip, not two (PM request 2026-12-03): "What I do" and "My work"
      looked the same to the person answering, because they are the same
      question to them. The chip takes "What I do: I work as a product
      manager" - one sentence covers the category AND the exact work -
      and "What I do: I am a homemaker" or "I am not working right now"
      covers the category alone. */
-  { key: "occupation", also: ["profession"], label: "What I do", seed: "For work, I (professional, student, homemaker, entrepreneur, artist, social service) " },
+  { key: "occupation", also: ["profession"], label: "What I do", seed: "For work, I am a professional, student, homemaker, entrepreneur, artist, social service etc " },
   /* PM request 2026-12-03: "Hobby is not prompted in the textbox" - the
      chip says hobbies but the starter only asked about passion. The
      starter now opens both halves of the label, and the passion read
@@ -835,7 +835,7 @@ export const ABOUT_YOU_CHIPS: {
      notice saying what it is for and that it reaches no one - which is
      exactly the context an open-ended "I'd describe myself as ..." in a
      paragraph about your weekends could never give it. */
-  { key: "open_to_meet", label: "Open to meeting", seed: "I'd be happy to meet (new people for company, like shopping or advice) " },
+  { key: "open_to_meet", label: "Open to meeting", seed: "I'd be happy to meet locals for company, activities such as coffee, shopping etc or simply connect with them for advice " },
   /* PM 2026-12-20: the "I'm originally from (my native place) ..." starter
      is GONE from this round - the native place is a wired question now,
      asked just after "Where did you move from?" and before this screen.
