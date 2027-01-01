@@ -3619,7 +3619,15 @@ function statedLikes(): string[] {
 /** The interest tags the review read from what she said she likes. */
 function interestTags(): string[] {
   const raw = onboardingAnswersOf(actingUserId())?.interest_places?.value ?? "";
-  return raw.split(" | ").map((t) => t.trim()).filter(Boolean);
+  let tags = raw.split(" | ").map((t) => t.trim()).filter(Boolean);
+  /* PM 2027-01-01: read-time guard for profiles stored before the fix - a
+     dislike of screen-watching vetoes the films tag, so a cinema is never
+     recommended off it. */
+  const nos = (profile().absoluteNos ?? []).join(" ").toLowerCase();
+  if (/binge|netflix|ott|\bscreen\b|series|\btv\b|television/.test(nos)) {
+    tags = tags.filter((t) => t !== "films");
+  }
+  return tags;
 }
 
 /** The household tags the review read from their own words. */
@@ -5341,11 +5349,55 @@ export const EVENTS_LOOKAHEAD_DAYS = 30;
  *  So the rail is registered the way the other two are. One request, real
  *  picks, and an event is then the same kind of thing as every other card
  *  rather than a lookalike that falls apart the moment it is saved. */
+/** PM 2027-01-01: measure each event's VENUE against the same origin the
+ *  place rails use. Events arrive as a name only; the venue is looked up in
+ *  the places index (searchNearby results carry distanceM from the centre)
+ *  and matched by name. A venue not found keeps 0 - never invented. */
+export async function withEventDistances(
+  events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>,
+): Promise<Map<string, { distanceM: number; travelTimeS: number | null }>> {
+  const out = new Map<string, { distanceM: number; travelTimeS: number | null }>();
+  const withVenue = events.filter((e) => e.placeName?.trim());
+  if (!withVenue.length) return out;
+  const area = areas.areaById(searchAreaId());
+  const origin = (await searchOriginPoint()) ?? area?.centroid ?? null;
+  if (!origin) return out;
+  let places: Array<{ displayName: string; distanceM: number }> = [];
+  try {
+    const res = await placesClient().searchNearby({
+      centre: origin, radiusM: 20_000, includedTypes: [], maxResultCount: 20,
+    });
+    places = (res.places ?? []).map((p) => ({ displayName: p.displayName ?? "", distanceM: p.distanceM }));
+  } catch {
+    return out; /* a maps outage must never blank the events rail (PRD 10.6) */
+  }
+  for (const e of withVenue) {
+    const want = e.placeName.trim().toLowerCase();
+    const hit = places.find((p) => {
+      const have = p.displayName.toLowerCase();
+      return have.includes(want) || (have.length > 3 && want.includes(have));
+    });
+    if (hit && Number.isFinite(hit.distanceM)) {
+      /* ~5 km/h on foot; marked estimated, never presented as routed. */
+      const walkS = Math.max(60, Math.round(hit.distanceM / 83) * 60);
+      out.set(eventKey(e), { distanceM: Math.round(hit.distanceM), travelTimeS: walkS });
+    }
+  }
+  return out;
+}
+
 export function registerEventPicks(
   events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>,
+  /* PM 2027-01-01: the venue's real distance from the search origin, when
+     the venue was found in the places index - events arrive as a name
+     only, so without this the pick carried distanceM 0 and a bookmarked
+     event showed "0 m / 0 min" on the Bookmarks screen. */
+  distances?: ReadonlyMap<string, { distanceM: number; travelTimeS: number | null }>,
 ): Pick[] {
   const id = `r-events:${searchScopeKey()}`;
-  const picks: Pick[] = events.map((e, i) => ({
+  const picks: Pick[] = events.map((e, i) => {
+    const d = distances?.get(eventKey(e));
+    return {
     id: eventKey(e),
     rank: i,
     name: e.title,
@@ -5354,10 +5406,10 @@ export function registerEventPicks(
        feedback ledger all match on. Stable across re-ranks by design. */
     placeId: eventKey(e),
     eventId: eventKey(e),
-    distanceM: 0,
-    travelTimeS: null,
-    travelMode: null,
-    travelTimeEstimated: false,
+    distanceM: d?.distanceM ?? 0,
+    travelTimeS: d?.travelTimeS ?? null,
+    travelMode: d ? "walk" : null,
+    travelTimeEstimated: !!d,
     reason: e.placeName ? `Happening at ${e.placeName}` : "Happening near you",
     startsAt: e.startsAt,
     source: {
@@ -5375,7 +5427,8 @@ export function registerEventPicks(
     categories: ["event"],
     reviewSummary: null,
     whyItFits: [],
-  }));
+    };
+  });
   const existing = db().requests.find((r) => r.id === id);
   if (existing) existing.picks = picks;
   else {
