@@ -1,0 +1,4 @@
+{
+  "_comment": "Mail timing configuration. Edit and redeploy to change. rhythmReminderMinutes: how long before a rhythm slot starts the reminder email goes out to the registered email.",
+  "rhythmReminderMinutes": 30
+}

@@ -8,9 +8,32 @@
  * body of this function is the whole change.
  */
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { db, dayCount, currentUser, rhythm, rhythmDays, requestById, userById } from "./store.ts";
 
 export const SATISFACTION_DAYS = [30, 60, 90] as const;
+
+/* ------------------------------------------------------- mail config ------
+ * Timing lives in a FILE, not a const, so it can be changed without
+ * touching code: src/frontend/config/mail.json. A missing, unreadable or
+ * invalid file falls back to the defaults - a broken config must never
+ * silence the reminders. */
+interface MailConfig { rhythmReminderMinutes: number }
+
+function loadMailConfig(): MailConfig {
+  const fallback: MailConfig = { rhythmReminderMinutes: 30 };
+  try {
+    const path = fileURLToPath(new URL("../config/mail.json", import.meta.url));
+    const raw = JSON.parse(readFileSync(path, "utf8")) as Partial<MailConfig>;
+    const mins = Number(raw.rhythmReminderMinutes);
+    return { rhythmReminderMinutes: Number.isFinite(mins) && mins > 0 ? mins : fallback.rhythmReminderMinutes };
+  } catch {
+    return fallback;
+  }
+}
+
+const MAIL_CONFIG = loadMailConfig();
 
 /** The satisfaction check-in emails, sent at day 30, 60 and 90 after arrival.
  *  Idempotent: for every checkpoint day the person has reached, if they have
@@ -137,10 +160,9 @@ export function ensureCheckinEmails(): void {
 
 /* ------------------------------------------------- rhythm start reminders -- */
 
-/** PM 2026-12-23: a reminder email goes out 30 minutes before a rhythm
- *  slot starts. Subject "Your Rhythm"; the body names the rhythm and says
- *  it is about to start at its time. */
-export const RHYTHM_REMINDER_MINUTES = 30;
+/** PM 2026-12-23: a reminder email goes out this many minutes before a
+ *  rhythm slot starts (configured in config/mail.json, default 30). */
+export const RHYTHM_REMINDER_MINUTES = MAIL_CONFIG.rhythmReminderMinutes;
 
 export function sendRhythmReminderEmail(to: string, slotId: string, title: string, startTime: string, dateKey: string): void {
   db().outbox.push({
