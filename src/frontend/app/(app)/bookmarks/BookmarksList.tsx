@@ -6,6 +6,7 @@
    already sorted that way from bookmarkRows/savedPicks. */
 
 import { useEffect, useState } from "react";
+import { pageWindow } from "@/lib/pager";
 import Link from "next/link";
 import { feedbackAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
@@ -157,7 +158,7 @@ export function BookmarksList({ items }: { items: BookmarkItem[] }) {
           >
             ‹
           </button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+          {pageWindow(current, totalPages).map((n) => (
             <button
               key={n}
               type="button"

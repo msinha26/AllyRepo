@@ -21,6 +21,7 @@
  */
 
 import Link from "next/link";
+import { pageWindow } from "@/lib/pager";
 import { useEffect, useState } from "react";
 
 export const AREAS_PAGE = 5;
@@ -133,7 +134,7 @@ export function HousingAreas({
               >
                 ‹
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+              {pageWindow(current, totalPages).map((n) => (
                 <button
                   key={n}
                   type="button"

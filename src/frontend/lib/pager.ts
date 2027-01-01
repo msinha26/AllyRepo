@@ -9,27 +9,17 @@
 export const QUESTIONS_PAGE = 10;
 
 /**
- * The page numbers to render: `‹ 1 … 4 5 6 … 12 ›`.
+ * The page numbers to render: a sliding window of at most THREE chips -
+ * `‹ 1 2 3 ›`, and the right arrow slides it to `2 3 4`, then `3 4 5`.
  *
- * PM 2026-12-30: every page used to get a button of its own. Ten of them -
- * 100 queries - already overflow a 375px phone at 32px a chip plus 6px
- * gaps, and this is a mobile-first app, so the row stopped being a pager
- * long before the number of pages got silly.
- *
- * The current page's neighbours, always the first and the last, and never
- * more than seven chips (~250px). A "gap" is a rendered ellipsis, never a
- * button: there is no single page it would go to.
+ * PM 2027-01-01: every list used to render a button per page - 30 pages
+ * meant 30 chips on one row, which is not how pagers behave. The window
+ * leads with the current page (clamped so the first page shows 1 2 3 and
+ * the last shows total-2 total-1 total), so the arrows always reveal the
+ * next three in that direction.
  */
-export function pageWindow(current: number, total: number): (number | "gap")[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const out: (number | "gap")[] = [1];
-  const lo = Math.max(2, current - 1);
-  const hi = Math.min(total - 1, current + 1);
-  /* Only when it actually hides something: a gap standing in for one page
-     is longer than the page it replaced. */
-  if (lo > 2) out.push("gap");
-  for (let n = lo; n <= hi; n++) out.push(n);
-  if (hi < total - 1) out.push("gap");
-  out.push(total);
-  return out;
+export function pageWindow(current: number, total: number): number[] {
+  if (total <= 3) return Array.from({ length: total }, (_, i) => i + 1);
+  const lo = Math.min(Math.max(current, 1), total - 2);
+  return [lo, lo + 1, lo + 2];
 }

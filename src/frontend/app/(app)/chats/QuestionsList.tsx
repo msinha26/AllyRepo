@@ -261,14 +261,7 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
           >
             ‹
           </button>
-          {pageWindow(current, totalPages).map((n, i) => (
-            n === "gap" ? (
-              /* A gap is not a button: there is no single page it would go
-                 to, and a disabled chip reads as one that failed. */
-              <span key={`gap-${i}`} aria-hidden="true" className="muted" style={{ fontSize: 13, padding: "0 2px" }}>
-                …
-              </span>
-            ) : (
+          {pageWindow(current, totalPages).map((n) => (
             <button
               key={n}
               type="button"
@@ -284,7 +277,6 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
             >
               {n}
             </button>
-            )
           ))}
           <button
             type="button"
