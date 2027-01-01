@@ -189,7 +189,9 @@ export const HOUSEHOLD_EXPLORE: Record<string, string[]> = {
  */
 export const INTEREST_CATEGORIES: Record<string, string[]> = {
   art: ["art", "cultural centre"],
-  crafts: ["art", "store"],
+  /* PM 2027-01-01: same as cooking - "store" dropped so a medical store
+     does not match a crafts interest. */
+  crafts: ["art"],
   dance: ["dance", "cultural centre"],
   music: ["music", "cultural centre"],
   films: ["cinema"],
@@ -206,7 +208,12 @@ export const INTEREST_CATEGORIES: Record<string, string[]> = {
   /* "I like coffee", "I like green tea": somewhere to drink it and
      somewhere to buy it. */
   coffee_tea: ["cafe", "tea house", "grocery"],
-  cooking: ["grocery", "store"],
+  /* PM 2027-01-01: "store" removed - the generic store bucket holds medical
+     stores too, and interest matches win over the essential phrases, so a
+     pharmacy was being justified with "you cook". Cooking matches the food
+     categories only; a medical store now falls through to its own true
+     reason (WHY_BY_TYPE/WHY_ESSENTIAL). */
+  cooking: ["grocery"],
 };
 
 /* WHY THIS WAS RECOMMENDED, in the person's own terms.
