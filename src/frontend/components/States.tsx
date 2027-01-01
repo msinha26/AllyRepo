@@ -13,6 +13,7 @@
    =========================================================================== */
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Spot } from "./Spot";
 
 export function Working({ label }: { label: string }) {
@@ -30,7 +31,9 @@ export function Working({ label }: { label: string }) {
 export function Empty({
   title, body, action,
 }: {
-  title: string;
+  /* ReactNode so one screen can un-bold its title (PM 2027-01-01: the
+     Queries empty state reads plain, not shouted). */
+  title: ReactNode;
   body?: string;
   /** Optional: an empty state whose next step is already ON the screen
       should not send the person away from it (PM 2026-12-07, on the

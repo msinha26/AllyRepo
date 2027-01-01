@@ -94,7 +94,7 @@ export default async function ChatsPage() {
            button moves BELOW the "You haven't asked anything yet"
            container - not in the header, not duplicated under it. */
         <>
-          <Empty title="You haven't asked anything yet" />
+          <Empty title={<span className="h2" style={{ fontWeight: 400 }}>You haven't asked anything yet</span>} />
           <Link
             href="/chats/new"
             className="btn"
