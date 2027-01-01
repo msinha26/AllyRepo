@@ -126,3 +126,11 @@ describe("Ally still copies no listing (PRD 6.4)", () => {
     assert.match(HOME, /reason=\{p\.reason\}/);
   });
 });
+
+describe("PM 2027-01-01: an event carries its venue's REAL distance", () => {
+  test("registerEventPicks takes the measured distances; no hardcoded 0", () => {
+    assert.match(STORE, /distances\?\.get\(eventKey\(e\)\)/, "the measured distance is read per event");
+    assert.match(STORE, /distanceM: d\?\.distanceM \?\? 0/, "fallback only when the venue was not found");
+    assert.match(STORE, /export async function withEventDistances/, "venues are measured against the search origin");
+  });
+});
