@@ -81,6 +81,15 @@ describe("bookmark note, date, and delete-resets-icon", () => {
     assert.ok(store.savedPicks().some((p) => p.id === "ev-abc123"),
       "the event is on the Bookmarks screen immediately, not on the second visit");
   });
+
+  test("PM 2027-01-01: a bookmarked EVENT is never appended to a curation rail (withSavedPicks skips ev- ids)", () => {
+    store.recordFeedback("ev-xyz789", "save", null, "ev-xyz789", "Garba night");
+    const rail = store.withSavedPicks([]);
+    assert.ok(!rail.some((p) => p.id === "ev-xyz789" || /^ev-/i.test(p.id)),
+      "events keep to their own rail and the Bookmarks screen, not the non-essentials scroll");
+    assert.ok(store.savedPicks().some((p) => p.id === "ev-xyz789"),
+      "but it IS bookmarked");
+  });
 });
 
 describe("the bookmark card layout", () => {

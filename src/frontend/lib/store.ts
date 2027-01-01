@@ -4839,6 +4839,12 @@ export function withSavedPicks(rail: Pick[], alsoShown?: ReadonlySet<string>): P
   const extra: Pick[] = [];
   for (const s2 of db().savedSnapshots) {
     if (!s2.placeId || !isSavedPlace(s2.placeId) || inRail.has(s2.placeId)) continue;
+    /* PM 2027-01-01: an EVENT is not a curation item. Its pick id is ev-...,
+       and appending it here put a bookmarked event into the non-essentials
+       horizontal scroll (and it showed up in the curation rail generally).
+       Events have their OWN rail (eventsForHome) and the Bookmarks screen -
+       never the curation rails. */
+    if (/^ev-/i.test(s2.pickId)) continue;
     extra.push({
       id: s2.pickId, rank: rail.length + extra.length + 1, name: s2.name, placeId: s2.placeId,
       eventId: null, distanceM: s2.distanceM ?? 0, travelTimeS: s2.travelTimeS ?? null,
