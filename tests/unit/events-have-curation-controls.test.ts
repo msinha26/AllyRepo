@@ -127,10 +127,10 @@ describe("Ally still copies no listing (PRD 6.4)", () => {
   });
 });
 
-describe("PM 2027-01-01: an event carries its venue's REAL distance", () => {
-  test("registerEventPicks takes the measured distances; no hardcoded 0", () => {
-    assert.match(STORE, /distances\?\.get\(eventKey\(e\)\)/, "the measured distance is read per event");
-    assert.match(STORE, /distanceM: d\?\.distanceM \?\? 0/, "fallback only when the venue was not found");
-    assert.match(STORE, /export async function withEventDistances/, "venues are measured against the search origin");
+describe("PM 2027-01-01: an event shows NO distance - the venue's is not reliably measurable", () => {
+  test("event picks carry distanceM 0 and the bookmark screen hides the line for ev- rows", () => {
+    assert.ok(!/withEventDistances/.test(STORE), "no best-effort venue distance guessing");
+    const BM = readFileSync(new URL("../../src/frontend/app/(app)/bookmarks/BookmarksList.tsx", import.meta.url), "utf8");
+    assert.match(BM, /!\/\^ev-\/i\.test\(item\.pickId\) &&/, "ev- bookmark rows render no distance line");
   });
 });

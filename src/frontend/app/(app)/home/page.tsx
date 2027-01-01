@@ -32,7 +32,7 @@ import { cookies } from "next/headers";
 import {
   chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces, withSavedPicks,
   onboardingAnswersOf,
-  anchorAreaId, eventsForHome, isHomeListRequest, isSavedPick, lastGoodHomeEvents, meView, registerEventPicks, withEventDistances, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
+  anchorAreaId, eventsForHome, isHomeListRequest, isSavedPick, lastGoodHomeEvents, meView, registerEventPicks, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId, EVENTS_LOOKAHEAD_DAYS } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -225,7 +225,7 @@ export default async function HomePage({
   /* Registered as a real request with real picks, so a bookmark, a like or
      an un-bookmark finds a row to read the name and details from - see
      registerEventPicks. */
-  const eventPicks = registerEventPicks(events, await withEventDistances(events));
+  const eventPicks = registerEventPicks(events);
   const eventsWhere = me.searchLandmark
     ?? areas.areaById(searchAreaId())?.name
     ?? cityName

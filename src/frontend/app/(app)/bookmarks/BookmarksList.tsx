@@ -103,10 +103,15 @@ function BookmarkCard({ item }: { item: BookmarkItem }) {
             </span>
           )}
           <div style={{ borderTop: "1px solid var(--border)" }} />
+          {/* PM 2027-01-01: an event's venue distance is not reliably
+              measurable (the event carries a venue NAME only), so ev- rows
+              show no distance line at all instead of a misleading "0 m". */}
+          {!/^ev-/i.test(item.pickId) && (
           <span className="meta" style={{ display: "block", fontSize: 12 }}>
             {formatDistance(pick.distanceM)}
             {pick.travelTimeS ? ` · ${formatTravel(pick.travelTimeS, pick.travelMode, pick.travelTimeEstimated)}` : ""}
           </span>
+          )}
           <span className="row" style={{ gap: 8, alignItems: "baseline" }}>
             {pick.source && <SourceLink source={pick.source} />}
             <span className="muted" style={{ fontSize: 12 }}>
