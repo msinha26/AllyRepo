@@ -67,6 +67,20 @@ describe("bookmark note, date, and delete-resets-icon", () => {
     assert.ok(!store.isSavedPick(pick.id));
     assert.ok(!store.savedPicks().some((p) => p.placeId === pick.placeId), "gone from the bookmarks list");
   });
+
+  test("PM 2027-01-01: a bookmark whose snapshot has NO placeId (an event on another lambda) still shows on the FIRST visit", () => {
+    /* the save row and snapshot as a cold lambda hydrates them: pick id
+       only, placeId null */
+    store.recordFeedback("ev-abc123", "save", null, null, "Garba night at Town Hall");
+    const d = store.db();
+    d.savedSnapshots = d.savedSnapshots.map((s) =>
+      s.pickId === "ev-abc123" ? { ...s, placeId: null } : s);
+    d.feedback = d.feedback.map((f) =>
+      f.pickId === "ev-abc123" ? { ...f, placeId: null } : f);
+    assert.ok(store.isSavedPick("ev-abc123"), "pick-id match works without a placeId");
+    assert.ok(store.savedPicks().some((p) => p.id === "ev-abc123"),
+      "the event is on the Bookmarks screen immediately, not on the second visit");
+  });
 });
 
 describe("the bookmark card layout", () => {
