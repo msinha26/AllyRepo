@@ -3773,10 +3773,13 @@ export function isDisliked(pickId: string): boolean {
 export function isSavedPick(pickId: string): boolean {
   if (db().savedPickIds.includes(pickId)) return true;
   const pk = pickRow(pickId);
-  if (!pk || pk.placeId == null) return false;
+  /* PM 2027-01-01: match the ledger by PICK ID even when the pick has no
+     placeId - an EVENT has none, and the old `placeId == null -> false`
+     early-return is why a bookmarked event vanished from the Bookmarks
+     screen until a second visit. */
   const latest = db().feedback.find((f) =>
     (f.action === "save" || f.action === "unsave") &&
-    (f.pickId === pickId || f.placeId === pk.placeId));
+    (f.pickId === pickId || (pk?.placeId != null && f.placeId === pk.placeId)));
   return latest?.action === "save";
 }
 
@@ -4793,10 +4796,14 @@ export function savedPicks(): Pick[] {
      the live lists - a like/dislike rebuild drops and renumbers them. The
      savedSnapshots ledger carries the bookmark; live rows are preferred
      when the place is still curated. Latest bookmark first. */
-  const live = db().requests.flatMap((r) => r.picks).filter((p) => p.placeId && isSavedPick(p.id));
-  const livePlaces = new Set(live.map((p) => p.placeId));
+  const live = db().requests.flatMap((r) => r.picks).filter((p) => isSavedPick(p.id));
+  const livePlaces = new Set(live.map((p) => p.placeId).filter((x): x is string => !!x));
   const snaps = db().savedSnapshots
-    .filter((s2) => s2.placeId && isSavedPlace(s2.placeId) && !livePlaces.has(s2.placeId))
+    /* PM 2027-01-01: an EVENT snapshot has placeId null - match it by its
+       pick id, or the bookmark never reaches this screen on the first visit. */
+    .filter((s2) => s2.placeId
+      ? (isSavedPlace(s2.placeId) && !livePlaces.has(s2.placeId))
+      : isSavedPick(s2.pickId))
     .map((s2, i): Pick => ({
       id: s2.pickId, rank: i + 1, name: s2.name, placeId: s2.placeId, eventId: null,
       /* PM 2026-12-27: the bookmark snapshot's own distance/travel, captured
