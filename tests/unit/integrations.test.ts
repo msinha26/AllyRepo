@@ -11,6 +11,7 @@
 import { test, describe } from "node:test";
 import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   CURATION_APIS, eventFromSearchResult, integrationModes, matchAreaName,
@@ -395,5 +396,19 @@ describe("a web search result is not an event (verified against live Brave)", ()
   test("an event already past is dropped", () => {
     const past = new Date(Date.now() - 5 * 86_400_000).toISOString();
     assert.equal(eventFromSearchResult({ title: "X", url: "https://x.test", event: { startsAt: past, placeName: "Y" } }), null);
+  });
+});
+
+describe("PM 2027-01-02: pick categories/summary survive persistence (cold-lambda cards)", () => {
+  test("picks rows carry categories + review_summary, and hydration reads them back", () => {
+    const P = readFileSync(new URL("../../src/frontend/lib/persist.ts", import.meta.url), "utf8");
+    const S = readFileSync(new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
+    const SCH = readFileSync(new URL("../../supabase/schema.sql", import.meta.url), "utf8");
+    assert.match(SCH, /picks add column if not exists categories jsonb/, "schema has picks.categories");
+    assert.match(SCH, /picks add column if not exists review_summary/, "schema has picks.review_summary");
+    assert.match(P, /categories: Array\.isArray\(pick\.categories\)/, "upsert writes categories");
+    assert.match(P, /categories,review_summary`/, "fetch selects them");
+    assert.ok(!/categories: \[\], whyItFits: \[\], reviewSummary: null,/.test(S), "hydration no longer hardcodes empty categories");
+    assert.match(S, /categories: p\.categories \?\? \[\]/, "hydration reads persisted categories");
   });
 });

@@ -817,7 +817,11 @@ export async function hydrateUserContent(userId: string): Promise<void> {
         travelTimeS: p.travelTimeS ?? null,
         travelMode: (p.travelMode ?? null) as Pick["travelMode"],
         reason: p.reason, saved: d.savedPickIds.includes(p.id), unbacked: false,
-        safetyFlag: null, categories: [], whyItFits: [], reviewSummary: null,
+        safetyFlag: null,
+        /* PM 2027-01-02: hydrate the pick's own types/summary (persisted since
+           now) - hydration used to hardcode []/null, so every cold-lambda
+           card fell through usefulFor() to "Somewhere to check out". */
+        categories: p.categories ?? [], whyItFits: [], reviewSummary: p.reviewSummary ?? null,
         travelTimeEstimated: false, startsAt: null,
         /* PM 2026-12-26: a legacy pick row (written before picks.source
            existed) must not show the EMPTY "Curation" stub - the popup lost
