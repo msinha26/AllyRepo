@@ -1525,7 +1525,7 @@ export function noFixedPlace(a: Answers): boolean {
          so promptFor is total, like every other promptFor. */
       return "Where is your office or college? Its name or address";
     },
-    help: "Ally keeps the areas near it in mind when suggesting where to live and what's nearby.",
+    help: "Ally keeps the areas near it in mind when suggesting where to live and what's nearby. Please enter the full, accurate address including the PIN code, so Ally can locate it correctly.",
     type: "long",
   },
   {
@@ -1662,8 +1662,7 @@ export function noFixedPlace(a: Answers): boolean {
   {
     key: "stay_length", group: "situation",
     prompt: "Is your stay in the city long term or short term?",
-    help: "A short stay changes the plan: no house hunt, and Ally concentrates on what's near where you're staying.",
-    type: "choice", options: ["Long term", "Short term, under four months", "Not sure yet"],
+    type: "choice", options: ["Long term", "Short term, under 6 months", "Not sure yet"],
   },
 
   {

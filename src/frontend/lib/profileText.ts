@@ -63,7 +63,7 @@ const WITH_LINE_PLANNED: Record<string, string> = {
 
 const STAY_LINE: Record<string, string> = {
   "Long term": "Your stay here is long term.",
-  "Short term, under four months": "You're here short term, under four months.",
+  "Short term, under 6 months": "You're here short term, under 6 months.",
   "Not sure yet": "You're not sure yet how long you'll stay.",
 };
 
@@ -689,6 +689,9 @@ function buildParagraphs(a: Record<string, string>): string[] {
     if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
     if (a.moved_reason?.startsWith("Something else - ") && a.moved_reason.length > "Something else - ".length)
       move.push(sentence(a.moved_reason.slice("Something else - ".length)));
+    /* How long they're staying is theirs to have read back too, whoever
+       they are - a settled local on a short assignment is still short term. */
+    if (a.stay_length && STAY_LINE[a.stay_length]) move.push(STAY_LINE[a.stay_length]);
   }
   paragraphs.push(move);
 
