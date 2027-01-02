@@ -52,7 +52,7 @@ import type {
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 import * as planContent from "./planContent.ts";
-import { IS_NEW_NO } from "./onboarding.ts";
+import { IS_NEW_NO, stayLengthCode } from "./onboarding.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
 import { asksAboutFit, asksForMoreWithoutSaying, clarifyFollowUp, clarifyTheUnit, limitWithoutAUnit, vetChatbotQuestion } from "./chatbot.ts";
 import { smallTalkReply } from "./smallTalk.ts";
@@ -953,6 +953,12 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     p.summaryUpdatedAt = profileRow.updatedAt;
     p.profession = profileRow.profession ?? undefined;
     p.movedFrom = profileRow.movedFrom ?? undefined;
+    /* stay_length was written on every confirm but never read back, so a
+       cold lambda saw stayLength: null and the short-stay housing rules
+       compared against nothing. Normalised to the coded value; an absent
+       column never clobbers a value set in this process. */
+    const hydratedStay = stayLengthCode(profileRow.stayLength);
+    if (hydratedStay) p.stayLength = hydratedStay;
     p.nativePlace = profileRow.nativePlace ?? undefined;
     p.weekends = profileRow.weekends ?? undefined;
     p.passion = profileRow.passion ?? undefined;
@@ -8045,6 +8051,7 @@ export function applyOnboardingAnswers(
      answer is the source; ticking the step still sets it for anyone who
      found a place later. */
   if (answers.has_place) p.hasPlace = /^yes/i.test(answers.has_place);
+  if (answers.stay_length) p.stayLength = stayLengthCode(answers.stay_length);
 
   /* Home area: by NAME, against the city's own list, exactly like the
      edit form. The first of several planned areas; a name outside the
