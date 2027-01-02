@@ -16,6 +16,7 @@
    injects the model call in tests). */
 
 import { composeSystemPrompt, CHATBOT_ANSWER_PROMPT } from "./prompts/compose.ts";
+import { plainDash } from "./format.ts";
 import { asksAboutThePerson } from "./chatbot.ts";
 import { resultsBlock, searchForCityQuestion, type WebResult } from "./webSearch.ts";
 
@@ -41,7 +42,7 @@ export function setCityAnswerFetcherForTests(f: FetchFn | null): void {
 
 function cleanStr(v: unknown, cap: number): string | null {
   if (typeof v !== "string") return null;
-  const s = v.trim();
+  const s = plainDash(v.trim());
   if (!s) return null;
   return s.slice(0, cap);
 }

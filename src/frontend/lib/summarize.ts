@@ -26,6 +26,7 @@
    - no emojis, no markdown, no headings, no bullet lists */
 
 import { bannedWordCheck } from "./rules.ts";
+import { plainDash } from "./format.ts";
 import { EATING_PREFERENCES } from "./onboarding.ts";
 import { buildParagraphs, buildPublic, toYouWords } from "./profileText.ts";
 
@@ -229,8 +230,8 @@ export function sanitizeSummaries(
 ): Summaries | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  const priv = typeof r.summary_private === "string" ? sentenceRows(r.summary_private.trim()) : "";
-  const pub = typeof r.summary_public === "string" ? r.summary_public.trim() : "";
+  const priv = typeof r.summary_private === "string" ? sentenceRows(plainDash(r.summary_private.trim())) : "";
+  const pub = typeof r.summary_public === "string" ? plainDash(r.summary_public.trim()) : "";
   if (!priv || !pub) return null;
   if (priv.length > MAX_PRIVATE || pub.length > MAX_PUBLIC) return null;
 

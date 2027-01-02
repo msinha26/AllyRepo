@@ -1,6 +1,13 @@
 /* Pure formatting helpers. In their own module, not in a "use client" file,
    so Server Components can call them too. */
 
+/** PM 2027-01-02: the voice rule says Ally never writes an em/en dash, but a
+ *  model can still emit one - so model-generated text is normalized at the
+ *  boundary: em dash and en dash become a plain hyphen. */
+export function plainDash(s: string): string {
+  return s.replace(/[\u2014\u2013]/g, "-");
+}
+
 export function formatDistance(m: number): string {
   return m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
 }
