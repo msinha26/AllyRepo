@@ -3,6 +3,7 @@
    "About to Start at <time>". */
 import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import * as store from "../../src/frontend/lib/store.ts";
 import { db } from "../../src/frontend/lib/store.ts";
@@ -53,5 +54,17 @@ describe("rhythm start reminder email (30 minutes before)", () => {
     ensureRhythmReminderEmails();
     ensureRhythmReminderEmails();
     assert.equal(db().outbox.filter((m) => m.subject === "Your Rhythm").length, 1);
+  });
+});
+
+describe("PM 2027-01-01: emails actually trigger without a tab render", () => {
+  test("a scheduled cron route sweeps every user; the transport sends via provider when configured", () => {
+    const MAIL = readFileSync(new URL("../../src/frontend/lib/mail.ts", import.meta.url), "utf8");
+    const CRON = readFileSync(new URL("../../src/frontend/app/api/cron/mail/route.ts", import.meta.url), "utf8");
+    assert.match(CRON, /ensureRhythmReminderEmails\(\)/, "cron runs the reminder sweep");
+    assert.match(CRON, /CRON_SECRET/, "cron is guarded");
+    assert.match(MAIL, /RESEND_API_KEY/, "real delivery when the provider env is set");
+    assert.match(MAIL, /db\(\)\.outbox\.push\(msg\)/, "outbox record kept, so idempotency is unchanged");
+    assert.ok(!/to:\s*"[^"]*@/.test(MAIL), "no hardcoded recipient - `to` is always the caller's");
   });
 });

@@ -35,6 +35,39 @@ function loadMailConfig(): MailConfig {
 
 const MAIL_CONFIG = loadMailConfig();
 
+/* ------------------------------------------------------- delivery -------
+ * PM 2027-01-01: every sender records to the in-process outbox FIRST (the
+ * idempotency checks below read it, and /dev/mail renders it), and when a
+ * provider is configured the same message is ALSO sent for real. Without
+ * RESEND_API_KEY/MAIL_FROM the outbox remains the whole transport, so dev
+ * and every existing behaviour are unchanged. The recipient is always the
+ * caller's `to` - never a constant here. */
+interface OutboxMsg { id: string; to: string; subject: string; body: string; link?: string; sentAt?: string }
+
+async function deliver(msg: OutboxMsg): Promise<void> {
+  const key = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.MAIL_FROM?.trim();
+  if (!key || !from) return;
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from, to: msg.to, subject: msg.subject,
+        html: `<p>${msg.body.replace(/</g, "&lt;")}</p>${msg.link ? `<p><a href="${msg.link}">Open in Ally</a></p>` : ""}`,
+      }),
+    });
+  } catch {
+    /* a provider outage must not break the caller - the outbox record
+       above is already written (PRD 10.6). */
+  }
+}
+
+function enqueue(msg: OutboxMsg): void {
+  db().outbox.push(msg);
+  void deliver(msg);
+}
+
 /** The satisfaction check-in emails, sent at day 30, 60 and 90 after arrival.
  *  Idempotent: for every checkpoint day the person has reached, if they have
  *  not rated that day yet and no email for it is already in the outbox, one
@@ -74,7 +107,7 @@ function dateKey(d: Date): string {
  *  person made it. The link opens the in-app answer page; the answer is
  *  stored as the day's mark and drives the rhythm report. */
 export function sendRhythmFollowupEmail(to: string, title: string, date: string, link: string): void {
-  db().outbox.push({
+  enqueue({
     id: `mail-${db().outbox.length + 1}`,
     to,
     subject: `Did you make it? ${title} (${date})`,
@@ -124,7 +157,7 @@ export function ensureRhythmFollowupEmails(): void {
  *  exact time the person configured on the settings screen
  *  (checkins.preferredTime, "HH:MM"), once per day. */
 export function sendCheckinEmail(to: string, dateKey: string): void {
-  db().outbox.push({
+  enqueue({
     id: `mail-${db().outbox.length + 1}`,
     to,
     subject: "Ally check-in",
@@ -165,7 +198,7 @@ export function ensureCheckinEmails(): void {
 export const RHYTHM_REMINDER_MINUTES = MAIL_CONFIG.rhythmReminderMinutes;
 
 export function sendRhythmReminderEmail(to: string, slotId: string, title: string, startTime: string, dateKey: string): void {
-  db().outbox.push({
+  enqueue({
     id: `mail-${db().outbox.length + 1}`,
     to,
     subject: "Your Rhythm",
@@ -208,7 +241,7 @@ export function ensureRhythmReminderEmails(): void {
 /** The email a notified local gets: Ally's one-line AI summary of what the
  *  newcomer is looking for, and the link to reply from. */
 export function sendLocalQuestionEmail(to: string, summary: string, question: string, link: string): void {
-  db().outbox.push({
+  enqueue({
     id: `mail-${db().outbox.length + 1}`,
     to,
     subject: "A newcomer near you asked something",
@@ -240,7 +273,7 @@ export function emailNotifiedLocals(requestId: string): void {
 }
 
 export function sendConfirmationEmail(to: string, link: string): void {
-  db().outbox.push({
+  enqueue({
     id: `mail-${db().outbox.length + 1}`,
     to,
     subject: "Confirm your email for Ally",
@@ -263,7 +296,7 @@ export function sendSatisfactionEmail(to: string, dayIndex: 30 | 60 | 90, link: 
   const rhythmPart = rhythmNotes.length > 0
     ? "\n\nAnd about your rhythm lately: " + rhythmNotes.join(" ") + "\n"
     : "";
-  db().outbox.push({
+  enqueue({
     id: `mail-${db().outbox.length + 1}`,
     to,
     subject: `How is Ally working for you? (day ${dayIndex})`,
