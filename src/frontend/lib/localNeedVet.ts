@@ -21,7 +21,7 @@
    tells a person their real need is not real.
    --------------------------------------------------------------------------- */
 
-import { LOCAL_NEED_PROMPT, composeSystemPrompt } from "./prompts/compose.ts";
+import { LOCAL_NEED_PROMPT, HOUSING_ASK_PROMPT, composeSystemPrompt } from "./prompts/compose.ts";
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 8_000;
@@ -30,6 +30,12 @@ let PROMPT: string | null = null;
 function prompt(): string {
   if (PROMPT === null) PROMPT = composeSystemPrompt(LOCAL_NEED_PROMPT);
   return PROMPT;
+}
+
+let HOUSING_PROMPT: string | null = null;
+function housingPrompt(): string {
+  if (HOUSING_PROMPT === null) HOUSING_PROMPT = composeSystemPrompt(HOUSING_ASK_PROMPT);
+  return HOUSING_PROMPT;
 }
 
 let fetcherForTests: typeof fetch | null = null;
@@ -100,6 +106,79 @@ export async function vetLocalNeedWithAI(text: string): Promise<LocalNeedVerdict
       ok: false, read: true, reason: "public",
       message: String(parsed.message ?? "") ||
         "This one can be answered right away in the Home chat - try asking Ally there. Locals are for things that aren't published online.",
+    };
+  } catch {
+    return { ok: true, read: false };
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   PM 2027-01-02: vetHousingAskWithAI - the gate for the housing box ("Find a
+   home" corner, /ask?mode=housing). Same call shape as vetLocalNeedWithAI,
+   but the prompt's third question is "does this pertain to HOUSING" - the
+   generic gate only decides local-vs-public, so a people question like
+   "can you find good people here?" was accepted as a housing ask.
+   --------------------------------------------------------------------------- */
+export type HousingAskVerdict =
+  | { ok: true; read: true; reason: "housing" }
+  | { ok: true; read: false }
+  | { ok: false; read: true; reason: "not_housing" | "dating" | "inappropriate" | "garbage"; message: string };
+
+export async function vetHousingAskWithAI(text: string): Promise<HousingAskVerdict> {
+  const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
+  if (!apiKey || !text.trim()) return { ok: true, read: false };
+  try {
+    const doFetch = fetcherForTests ?? fetch;
+    const res = await doFetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 120,
+        temperature: 0,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: housingPrompt() },
+          { role: "user", content: text.slice(0, 400) },
+        ],
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) return { ok: true, read: false };
+    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const raw = (data.choices?.[0]?.message?.content ?? "").trim();
+    const parsed = JSON.parse(raw) as { ok?: boolean; reason?: string; message?: string; category?: string };
+    if (parsed.ok === true) return { ok: true, read: true, reason: "housing" };
+    if (parsed.reason === "inappropriate") {
+      const allowed = ["violence", "sexual content", "dating", "danger", "crime",
+                       "fraud", "profanity", "abuse", "hate", "terror", "threat",
+                       "blackmail", "vulgar"];
+      const named = String(parsed.category ?? "").trim().toLowerCase();
+      const category = allowed.includes(named) ? named : "this";
+      return {
+        ok: false, read: true, reason: "inappropriate",
+        message: `I am sorry, I cannot answer questions about ${category}. Please ask something else.`,
+      };
+    }
+    if (parsed.reason === "garbage") {
+      return {
+        ok: false, read: true, reason: "garbage",
+        message: "Sorry, I could not understand what you typed. Please re-type your question again.",
+      };
+    }
+    if (parsed.reason === "dating") {
+      return {
+        ok: false, read: true, reason: "dating",
+        message: "Ally is not a dating platform - please use a dating app for that.",
+      };
+    }
+    return {
+      ok: false, read: true, reason: "not_housing",
+      message: String(parsed.message ?? "") ||
+        "This box is for housing questions - finding a flat, PG, roommate, landlord or area to stay in. For people, use Find Company; for city facts, ask Ally in the Home chat.",
     };
   } catch {
     return { ok: true, read: false };

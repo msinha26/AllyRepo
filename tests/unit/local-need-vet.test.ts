@@ -46,7 +46,7 @@ describe("vetLocalNeedWithAI verdict shapes", () => {
 describe("askAction gates general asks with safety + AI local-need", () => {
   test("offline safety first, then AI local-need for non-housing/non-company asks", () => {
     const iSafety = ACTIONS.indexOf("const safetyAsk = rules.vetAddition(questionText);");
-    const iAi = ACTIONS.indexOf("const localVet = await localNeedVet.vetLocalNeedWithAI(questionText);");
+    const iAi = ACTIONS.indexOf("await localNeedVet.vetLocalNeedWithAI(questionText);");
     const iCreate = ACTIONS.indexOf("store.createRequest({");
     assert.ok(iSafety !== -1 && iAi !== -1 && iCreate !== -1, "all three present in askAction");
     assert.ok(iSafety < iAi && iAi < iCreate, "safety -> AI local-need -> createRequest, in order");
@@ -94,5 +94,39 @@ describe("PM 2026-12-26: garbage in the ask-locals box gets the re-type message"
       assert.doesNotMatch(v.message, /profanity|Home chat/i);
     }
     setLocalNeedFetcherForTests(null);
+  });
+});
+
+describe("PM 2027-01-02: the housing box gets a housing-relevance gate, not local-vs-public", () => {
+  const HPROMPT = read("lib/prompts/housing-ask.v1.md");
+
+  test("housing-ask.v1 is the live prompt", () => {
+    assert.match(COMPOSE, /HOUSING_ASK_PROMPT = "housing-ask\.v1\.md"/);
+  });
+
+  test("the reported question is refused as not_housing in the prompt's own examples", () => {
+    assert.match(HPROMPT, /Can you find good people here\?" ->\s*\n?\s*\{"ok": false, "reason": "not_housing"\}/);
+    assert.match(HPROMPT, /DOES IT PERTAIN TO HOUSING\?/);
+    assert.match(HPROMPT, /PG near my office with rent under 15000\?" ->\s*\n?\s*\{"ok": true, "reason": "housing"\}/);
+  });
+
+  test("vetHousingAskWithAI maps the verdicts, fails open when unread", () => {
+    assert.match(VET, /export async function vetHousingAskWithAI/);
+    assert.match(VET, /reason: "not_housing" \| "dating" \| "inappropriate" \| "garbage"/);
+    assert.match(VET, /if \(parsed\.ok === true\) return \{ ok: true, read: true, reason: "housing" \};/);
+    assert.match(VET, /catch \{\s*\n\s*return \{ ok: true, read: false \};/, "model unreachable -> fail open");
+  });
+
+  test("askAction routes mode=housing to the housing vet, others to local-need", () => {
+    assert.match(ACTIONS, /kindOverride === "housing"\s*\n?\s*\? await localNeedVet\.vetHousingAskWithAI\(questionText\)\s*\n?\s*: await localNeedVet\.vetLocalNeedWithAI\(questionText\)/);
+    const iHousing = ACTIONS.indexOf('vetHousingAskWithAI(questionText)');
+    const iCreate = ACTIONS.indexOf("store.createRequest({");
+    assert.ok(iHousing !== -1 && iHousing < iCreate, "the housing gate runs before the request is created");
+    assert.match(ACTIONS, /error=\$\{localVet\.reason\}&why=[^&]*&q=/, "refusals carry the reason, message and typed question back");
+  });
+
+  test("the /ask banner shows any error's why and the box keeps the question", () => {
+    assert.match(ASKPAGE, /\{error && \(/);
+    assert.match(ASKPAGE, /defaultValue=\{q \? decodeURIComponent\(q\) : ""\}/);
   });
 });

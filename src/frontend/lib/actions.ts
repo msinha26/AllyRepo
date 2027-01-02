@@ -278,7 +278,14 @@ export async function askAction(formData: FormData) {
     }
   }
   {
-    const localVet = await localNeedVet.vetLocalNeedWithAI(questionText);
+    /* PM 2027-01-02: a HOUSING-box question is vetted for housing-relevance,
+       not local-vs-public - "can you find good people here?" is a local
+       question but not a housing one, and must not reach locals as housing.
+       The housing vet's verdicts are never "public", so the refuse branch
+       below refuses every !ok for kindOverride === "housing" as before. */
+    const localVet = kindOverride === "housing"
+      ? await localNeedVet.vetHousingAskWithAI(questionText)
+      : await localNeedVet.vetLocalNeedWithAI(questionText);
     if (!localVet.ok) {
       const refuse = !kindOverride || localVet.reason !== "public";
       if (refuse) {
