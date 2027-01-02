@@ -109,7 +109,10 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
 /* v19 (PM 2027-01-02): carries the shared {{_features.md}} block, so the
    chatbot can answer "what can Ally do" from Ally's actual feature list,
    alongside the chat history, asker profile and dated search results. */
-export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v19.md";
+/* v20 (PM 2027-01-02): instructs the model to weigh the last 5 exchanges of
+   the session before answering, so short follow-ups ("what tools are
+   used?") resolve against the prior turn instead of being searched as new. */
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v20.md";
 /* THE CONVERSATIONAL TURNS. PM 2026-12-30: "Route every question in the
    chatbot to the model." A greeting, an acknowledgement, a subject change
    with no subject, and unreadable input were each answered by a fixed
