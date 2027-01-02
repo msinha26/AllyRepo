@@ -178,12 +178,17 @@ function Row({
           </button>
         </form>
       ) : keyName === "googleCalendar" ? (
-        <form action={connectChannelAction}>
-          <input type="hidden" name="key" value={keyName} />
-          <button type="submit" className="st-btn">
-            Connect Google Calendar
-          </button>
-        </form>
+        /* PM 2027-01-02: the Calendar connect stays disabled until Google
+           verification completes; hovering it says exactly that. */
+        <button
+          type="button"
+          className="st-btn"
+          disabled
+          aria-disabled="true"
+          title="Pending Google verification"
+        >
+          Connect Google Calendar
+        </button>
       ) : !open ? (
         <button type="button" className="st-btn st-btn-dark" onClick={() => setOpen(true)}>
           Connect {meta.name}
