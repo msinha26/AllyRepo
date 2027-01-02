@@ -70,6 +70,11 @@ export const PICKS_WRITER_PROMPT = "picks-writer.v5.md";
    v1.md's own header already said v2). */
 export const COMPANY_NEED_PROMPT = "company-need.v7.md";
 export const LOCAL_NEED_PROMPT = "local-need.v3.md";
+/* PM 2027-01-02: the housing box ("Find a home" corner) gets its own gate -
+   safety + garbage first, then DOES THE QUESTION PERTAIN TO HOUSING. The
+   generic local-need gate only judges local-vs-public, so "can you find
+   good people here?" sailed through it into a housing ask. */
+export const HOUSING_ASK_PROMPT = "housing-ask.v1.md";
 /* The curation-item "Ask the locals" box gate (PM 2026-12-26): safety +
    relevance to the selected place. v1 is its first version. */
 export const PLACE_ASK_PROMPT = "place-ask.v2.md";
