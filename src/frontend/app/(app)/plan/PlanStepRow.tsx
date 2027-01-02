@@ -132,11 +132,11 @@ export function PlanStepRow({ step, sections = [] }: { step: Step; sections?: Ar
      or into another). The row's drop stops propagation so the section's
      append-at-end handler does not also fire. */
   async function dropOnRow(e: React.DragEvent) {
-    if (!e.dataTransfer.types.includes("text/plan-step")) return;
+    if (!(e.dataTransfer.types.includes("text/plain") || e.dataTransfer.types.includes("text/plan-step"))) return;
     e.preventDefault();
     e.stopPropagation();
     setOver(false);
-    const stepId = e.dataTransfer.getData("text/plan-step") || e.dataTransfer.getData("text/plain");
+    const stepId = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text/plan-step");
     if (!stepId || stepId === step.id) return;
     const fd = new FormData();
     fd.set("stepId", stepId);
@@ -174,7 +174,7 @@ export function PlanStepRow({ step, sections = [] }: { step: Step; sections?: Ar
          outline (a cancelled drag never fires onDrop, so reset here too). */
       onDragEnd={() => { disarmDrag(); setOver(false); setTimeout(() => { draggedRef.current = false; }, 0); }}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("text/plan-step")) {
+        if ((e.dataTransfer.types.includes("text/plain") || e.dataTransfer.types.includes("text/plan-step"))) {
           e.preventDefault();
           e.stopPropagation();
           e.dataTransfer.dropEffect = "move";
