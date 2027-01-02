@@ -69,6 +69,11 @@ export function PlanSection({
       }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
       onDrop={drop}
+      /* PM 2027-01-02: a drag that ends on a child row (its drop stops
+         propagation) or is cancelled never fires this section's onDrop, so
+         `over` stayed true and the dotted outline never cleared. Reset on
+         drag end as well. */
+      onDragEnd={() => setOver(false)}
     >
       {/* The section's own head: the label in small caps (PM 2026-12-21). */}
       <div className="pl-section-head">
