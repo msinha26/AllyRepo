@@ -25,6 +25,7 @@
  */
 
 import { composeSystemPrompt, CHATBOT_SMALLTALK_PROMPT } from "./prompts/compose.ts";
+import { plainDash } from "./format.ts";
 
 /* THE SAME MODEL THE CITY ANSWER USES, chosen the same way.
  *
@@ -190,6 +191,9 @@ export function cleanReply(raw: string): string | null {
      that happens to quote something at its end. */
   if (/^["'“‘]/.test(t) && /["'”’]$/.test(t)) t = t.slice(1, -1).trim();
   t = t.replace(/\s+/g, " ").trim();
+  /* PM 2027-01-02: voice rule enforced in code too - no em/en dash reaches
+     the screen from a chatbot reply. */
+  t = plainDash(t);
   if (t.length === 0 || t.length > 400) return null;
   return t;
 }
