@@ -230,6 +230,9 @@ export function AreaSelect({
       after a landmark, the area the landmark landed in). Used as the
       {area name} in the loading card. */
   curationAreaName = "",
+  /** Which control set the origin: "area" | "landmark" | "position" | null.
+      The caption under the controls names the ACTUAL measurement point. */
+  originMode = null,
 }: {
   areas: Array<{ id: string; name: string }>;
   current: string;
@@ -242,6 +245,7 @@ export function AreaSelect({
   curationAreaName?: string;
   /** The active city, so an empty area list can be named, not hidden. */
   cityName?: string;
+  originMode?: "area" | "landmark" | "position" | null;
 }) {
   const areaFormRef = useRef<HTMLFormElement>(null);
   const landmarkRef = useRef<HTMLInputElement>(null);
@@ -612,7 +616,14 @@ export function AreaSelect({
         </span>
       ) : landmark ? (
         <span className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
-          Near {landmark}. Distances are measured from the centre of the area.
+          {/* PM 2027-01-02: the caption names the point distances are ACTUALLY
+              measured from. With a landmark that is the landmark itself, not
+              the centre of the area it sits in. */}
+          From {landmark} — distances are measured from this landmark.
+        </span>
+      ) : originMode === "position" ? (
+        <span className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
+          From your current location — distances are measured from where you are.
         </span>
       ) : null}
     </span>
