@@ -826,3 +826,15 @@ describe("PM 2027-01-02: landmarks resolve via Places text search, so spellings 
     assert.match(body, /reverseToArea\(pt\)/, "the Places point resolves the area");
   });
 });
+
+describe("PM 2027-01-02: a flaky landmark re-resolve keeps the last resolved area", () => {
+  test("setSearchLandmarkAction falls back to the stored area when resolve fails on the same landmark", () => {
+    const A = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
+    const fn = A.slice(A.indexOf("setSearchLandmarkAction"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /if \(!areaId\) \{[\s\S]*?cur\.searchAreaId/,
+      "a failed re-resolve of the SAME landmark keeps the stored area instead of nulling it");
+    assert.match(body, /cur\.searchLandmark[\s\S]*?=== text\.trim\(\)\.toLowerCase\(\)/,
+      "only when the text is the already-stored landmark - a new gibberish one still gets null");
+  });
+});
