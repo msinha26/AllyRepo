@@ -11,6 +11,12 @@
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
+# PM 2027-01-01: run the transactional-email sweeper every 10 minutes so
+# rhythm reminders / check-ins / satisfaction emails fire without anyone
+# opening a tab. Guarded by the CRON_SECRET env var in the route.
+[functions."api/cron/mail"]
+  schedule = "*/10 * * * *"
+
 [build.environment]
   NODE_VERSION = "22"
   # NEXT_PUBLIC_ vars are shipped to the browser BY DESIGN - that is what
