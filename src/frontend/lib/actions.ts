@@ -195,6 +195,18 @@ function pickedBack(areaIds: string[], areaId: string | undefined): string {
   return all.length > 0 ? `picked=${encodeURIComponent(all.join(","))}&` : "";
 }
 
+/* PM 2027-01-02: a refusal must land back on the SAME shape of form. An ask
+   made from an area row (/ask?mode=housing&area=...) posts a hidden areaId
+   + areaOnly=1, and the page renders NO dropdown for it - but the old
+   redirect carried only `picked`, not `area`, so the re-rendered page fell
+   into the free-ask branch and showed the multi-select dropdown. Carry
+   `area` too, and send `picked` only when the dropdown was really there. */
+function areaBack(areaIds: string[], areaId: string | undefined, areaOnly: boolean): string {
+  let out = areaId ? `area=${encodeURIComponent(areaId)}&` : "";
+  if (!areaOnly) out += pickedBack(areaIds, areaId);
+  return out;
+}
+
 export async function askAction(formData: FormData) {
   await requireUser();
   const questionText = String(formData.get("question") ?? "").trim();
@@ -245,7 +257,10 @@ export async function askAction(formData: FormData) {
      is the one net that may never fail open. */
   const safetyAsk = rules.vetAddition(questionText);
   if (safetyAsk.ok === false && (safetyAsk.reason === "harm" || safetyAsk.reason === "details")) {
-    redirect(`/ask?error=inappropriate&why=${encodeURIComponent(safetyAsk.message)}&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+    redirect(`/ask?error=inappropriate&why=${encodeURIComponent(safetyAsk.message)}&q=${encodeURIComponent(questionText.slice(0, 400))}`
+      + (modeRaw ? `&mode=${encodeURIComponent(modeRaw)}` : "")
+      + (areaId ? `&area=${encodeURIComponent(areaId)}` : "")
+      + (areaOnly ? "" : (pickedBack(areaIds, areaId) ? `&${pickedBack(areaIds, areaId).replace(/&$/, "")}` : "")));
   }
 
   /* PM 2026-12-24: for a GENERAL ask (not housing, not company - those have
@@ -272,7 +287,7 @@ export async function askAction(formData: FormData) {
     const sysPrivacy = checkPatterns(questionText);
     if (sysPrivacy) {
       redirect(`/ask?${modeRaw ? `mode=${encodeURIComponent(modeRaw)}&` : ""}`
-        + pickedBack(areaIds, areaId)
+        + areaBack(areaIds, areaId, areaOnly)
         + `error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "ask_locals_housing")!)}`
         + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
     }
@@ -289,13 +304,12 @@ export async function askAction(formData: FormData) {
     if (!localVet.ok) {
       const refuse = !kindOverride || localVet.reason !== "public";
       if (refuse) {
-        const back = modeRaw
-          ? `&mode=${encodeURIComponent(modeRaw)}`
-            + (place ? `&place=${encodeURIComponent(place)}` : "")
-          : "";
+        const back = (modeRaw ? `&mode=${encodeURIComponent(modeRaw)}` : "")
+          + (place ? `&place=${encodeURIComponent(place)}` : "")
+          + (areaId ? `&area=${encodeURIComponent(areaId)}` : "")
+          + (areaOnly ? "" : (pickedBack(areaIds, areaId) ? `&${pickedBack(areaIds, areaId).replace(/&$/, "")}` : ""));
         redirect(`/ask?error=${localVet.reason}&why=${encodeURIComponent(localVet.message)}`
-          + `&q=${encodeURIComponent(questionText.slice(0, 400))}${back}`
-          + (pickedBack(areaIds, areaId) ? `&${pickedBack(areaIds, areaId).replace(/&$/, "")}` : ""));
+          + `&q=${encodeURIComponent(questionText.slice(0, 400))}${back}`);
       }
     }
   }
@@ -352,7 +366,7 @@ export async function askAction(formData: FormData) {
     console.warn(`ask: ${msg}`);
     if (/no area chosen/i.test(msg)) redirect("/ask?noarea=1");
     redirect(`/ask?${modeRaw ? `mode=${encodeURIComponent(modeRaw)}&` : ""}`
-      + pickedBack(areaIds, areaId)
+      + areaBack(areaIds, areaId, areaOnly)
       + (place ? `place=${encodeURIComponent(place)}&` : "")
       + `error=failed&why=${encodeURIComponent("Ally could not send that just now. Please try again.")}`
       + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
