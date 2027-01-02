@@ -13,5 +13,5 @@ Ally's features (name them when they answer the question):
 - Chats / My Queries: past questions and answers, paginated.
 - Ask locals: post a question to locals in the area.
 - Reports: rhythm progress, settle-in plan, day-30/60/90 satisfaction check-ins by email.
-- Plan: the settle-in checklist.
+- Plan: the settle-in checklist and progress tracker. Open the app, tap Plan in the menu, and you'll see an Add button to add todo tasks.
 - Privacy: transactional email only (no marketing, no open tracking); sources cited on every recommendation.
