@@ -26,7 +26,7 @@ import { MicButton } from "@/components/MicButton";
 import {
   guidedAnsweredCount,
   GROUP_LABEL, MOVE_FROM_STATES, MOVE_FROM_STATES_ONLY, MOVE_FROM_UNION_TERRITORIES,
-  MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
+  MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed, seedOf,
   applicableFor, citiesInState, cityOfPlace, pinnedMandatory, questionByKey, samePlaceCity, screenFlow, storedAsOption,
   type Answers, type Question,
   askForMorePrompt, ALREADY_SAVED_NOTE,
@@ -708,7 +708,7 @@ export default function OnboardingFlow({ userId, googleName = "" }: { userId: st
      Everything after it is the person's, to write, edit or delete
      freely - as is any line past the last one revealed. */
   const guidedPrefixes = useCallback(
-    () => starters.slice(0, revealed).map((c, i) => guidedLine(i, c.seed)),
+    () => starters.slice(0, revealed).map((c, i) => guidedLine(i, seedOf(c, answers))),
     [starters, revealed, guidedLine],
   );
 
@@ -1053,7 +1053,7 @@ export default function OnboardingFlow({ userId, googleName = "" }: { userId: st
     if (firstTyped.current) return;
     firstTyped.current = true;
     setRevealed(1);
-    void typeStarter(guidedLine(0, starters[0]!.seed));
+    void typeStarter(guidedLine(0, seedOf(starters[0]!, answers)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guided, starters.length]);
 
@@ -1069,7 +1069,7 @@ export default function OnboardingFlow({ userId, googleName = "" }: { userId: st
         return;
       }
       const quietFor = Date.now() - lastInputAt.current;
-      const seed = guidedLine(revealed - 1, starters[revealed - 1]!.seed).trim();
+      const seed = guidedLine(revealed - 1, seedOf(starters[revealed - 1]!, answers)).trim();
       const written = draft.trimEnd();
       const answered = written.length > 0 && !written.endsWith(seed);
 
@@ -1080,7 +1080,7 @@ export default function OnboardingFlow({ userId, googleName = "" }: { userId: st
 
       if (quietFor < SETTLE_MS) return;
       setRevealed((n) => n + 1);
-      void typeStarter(guidedLine(revealed, starters[revealed]!.seed));
+      void typeStarter(guidedLine(revealed, seedOf(starters[revealed]!, answers)));
     }, 400);
     return () => clearInterval(tick);
     // eslint-disable-next-line react-hooks/exhaustive-deps

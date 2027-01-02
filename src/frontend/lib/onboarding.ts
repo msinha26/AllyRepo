@@ -780,8 +780,13 @@ export const samePlaceCity = (a: string | undefined, b: string | undefined): boo
     ("PLS KEEP THEM UNIQUE. REMOVE DUPLICATION"), several: `also` names the
     extra topics its answer covers, so one sentence answers every question
     that used to have its own near-identical chip. */
+/** A starter may depend on earlier answers (e.g. moved_reason reads is_new). */
+export type ChipSeed = string | ((a: Answers) => string);
+export function seedOf(c: { seed: ChipSeed }, a: Answers): string {
+  return typeof c.seed === "function" ? c.seed(a) : c.seed;
+}
 export const ABOUT_YOU_CHIPS: {
-  key: string; label: string; seed: string; also?: string[];
+  key: string; label: string; seed: ChipSeed; also?: string[];
   /** When set, the chip appears only for answers this returns true for.
    *  A chip that asks about the present is dishonest for someone still
    *  planning the move, so it can hide itself. */
@@ -818,7 +823,12 @@ export const ABOUT_YOU_CHIPS: {
      starter now opens both halves of the label, and the passion read
      pins the clause that follows it. */
   { key: "passion", label: "Passion and hobbies", seed: "In my free time I'm into " },
-  { key: "moved_reason", label: "Why I moved", seed: "I moved or will move to {city} because " },
+  /* PM 2027-01-02: someone who has LIVED here a while still moved here once -
+     "I moved to {city} because ..." (present-perfect reads wrong for them);
+     a newcomer gets "I moved or will move to {city} because ". Both keep
+     "because", which the profileText regex requires. */
+  { key: "moved_reason", label: "Why I moved",
+    seed: (a) => isNew(a) ? "I moved or will move to {city} because " : "I moved to {city} because " },
   /* PM report 2026-12-04: "Why is this question prompted? User already
      specified in a previous question that the user is moving because her
      husband shifted due to work." The same sentence answers WHO is
@@ -899,7 +909,7 @@ export const ABOUT_YOU_CHIPS: {
     a native place was stored as "Patna About a place: I have moved to
     Mum" - 80 characters of two answers). */
 export const ABOUT_YOU_SEEDS: string[] = [
-  ...ABOUT_YOU_CHIPS.map((c) => c.seed),
+  ...ABOUT_YOU_CHIPS.map((c) => (typeof c.seed === "function" ? [c.seed({} as never), "I moved to {city} because "] : [c.seed])).flat(),
   /* The starters renamed since 2026-12-03, oldest text still stored. */
   "About a place: ", "I'm staying in ", "About my place: I'm staying in ",
   "My day is usually in ",

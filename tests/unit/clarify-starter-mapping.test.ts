@@ -39,14 +39,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { aboutYouChipsInOrder, questionByKey } from "../../src/frontend/lib/onboarding.ts";
+import { aboutYouChipsInOrder, questionByKey, seedOf } from "../../src/frontend/lib/onboarding.ts";
 
 const ROUTE = readFileSync(
   join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "clarify", "route.ts"), "utf8");
 
 describe("the collision that caused it is real, and still there in the wording", () => {
   test("both starters say 'free'", () => {
-    const seed = (k: string) => aboutYouChipsInOrder().find((c) => c.key === k)!.seed;
+    const seed = (k: string) => seedOf(aboutYouChipsInOrder().find((c) => c.key === k)!, {} as never);
     assert.match(seed("free_time"), /free evening/i);
     assert.match(seed("passion"), /free time/i);
   });
@@ -59,7 +59,7 @@ describe("the collision that caused it is real, and still there in the wording",
 
 describe("the app's own table is sent with the blob", () => {
   test("it is generated from ABOUT_YOU_CHIPS, so it cannot drift from the screen", () => {
-    assert.match(ROUTE, /aboutYouChipsInOrder\(\)\s*\n?\s*\.map\(\(c\) => `  "\$\{c\.seed\.trim\(\)\}\.\.\." -> \$\{c\.key\}`\)/);
+    assert.match(ROUTE, /aboutYouChipsInOrder\(\)\s*\n?\s*\.map\(\(c\) => `  "\$\{seedOf\(c, answers\)\.trim\(\)\}\.\.\." -> \$\{c\.key\}`\)/);
   });
 
   test("and only for the guided question - no other answer has starters", () => {
@@ -68,7 +68,7 @@ describe("the app's own table is sent with the blob", () => {
 
   test("every guided starter has a field, so the table is complete", () => {
     for (const c of aboutYouChipsInOrder()) {
-      assert.ok(c.key && c.seed.trim() !== "", `${c.key} has no starter`);
+      assert.ok(c.key && seedOf(c, {} as never).trim() !== "", `${c.key} has no starter`);
       /* Each one is a real question key, or a field the profile stores. */
       /* Two starters fill a PROFILE FIELD rather than a wired question
          (native_place_likes and housing have no screen of their own). */
