@@ -162,7 +162,7 @@ export function PlanStepRow({ step, sections = [] }: { step: Step; sections?: Ar
         /* The open card keeps the same quiet hairline as every other card -
            the dark focus border lives on the title input, as in the
            reference. */
-        ...(over ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : {}),
+        ...(over ? { outline: "2px dashed var(--border)", outlineOffset: 2 } : {}),
       }}
       onDragStart={(e) => {
         draggedRef.current = true;

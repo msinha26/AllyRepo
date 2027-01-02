@@ -84,7 +84,7 @@ export function PlanSection({
       id={`pl-sec-${group}`}
       className="section"
       style={over
-        ? { outline: "2px dashed var(--accent)", outlineOffset: 4, borderRadius: 12 }
+        ? { outline: "2px dashed var(--border)", outlineOffset: 4, borderRadius: 12 }
         : undefined}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("text/plan-step")) {
