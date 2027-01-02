@@ -63,7 +63,7 @@ export function PlanSection({
   async function drop(e: DragEvent) {
     e.preventDefault();
     setOver(false);
-    const stepId = e.dataTransfer.getData("text/plan-step") || e.dataTransfer.getData("text/plain");
+    const stepId = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text/plan-step");
     /* Dropping onto the item's own section changes nothing. */
     if (!stepId || steps.some((s) => s.id === stepId)) return;
     const fd = new FormData();
@@ -87,7 +87,7 @@ export function PlanSection({
         ? { outline: "2px dashed var(--border)", outlineOffset: 4, borderRadius: 12 }
         : undefined}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("text/plan-step")) {
+        if ((e.dataTransfer.types.includes("text/plain") || e.dataTransfer.types.includes("text/plan-step"))) {
           e.preventDefault();
           e.dataTransfer.dropEffect = "move";
           setOver(true);
