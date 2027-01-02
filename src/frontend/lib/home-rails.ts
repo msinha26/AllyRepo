@@ -207,8 +207,10 @@ export const CATEGORIES_PER_GROUP = 1;
  *  cannot refill the whole rail on its own. */
 export const PER_GROUP_RESULTS = 8;
 
-/** A list this short is fetched in one call - see categoryGroups. */
-export const SINGLE_CALL_MAX = 4;
+/** A list this short is fetched in one call - see categoryGroups.
+ *  PM 2027-01-02: 4 -> 5 when "event venue" (banquet/event halls) joined
+ *  the explore rail; five kinds still fit one call. */
+export const SINGLE_CALL_MAX = 5;
 
 /**
  * The categories a rail asked for, split into the calls that will fetch
