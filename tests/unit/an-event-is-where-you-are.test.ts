@@ -59,6 +59,12 @@ describe("an event where they actually are is kept", () => {
     assert.equal(isWhereTheyAre("Udaipur · Rajasthan", "Udaipur"), true);
   });
 
+  test("PM 2027-01-01: a venue named with its locality passes the city check", () => {
+    /* the shape eventsFromPage now composes: name, addressLocality, region */
+    assert.equal(isWhereTheyAre("Lalbagh Botanical Garden, Bengaluru, Karnataka", "Bengaluru", "Lalbagh"), true);
+    assert.equal(isWhereTheyAre("Lalbagh Botanical Garden, Bengaluru", "Bengaluru"), true);
+  });
+
   test("with no city to check against, nothing is dropped", () => {
     /* The stub's path and the tests'. A missing city is not evidence the
        event is far away. */
