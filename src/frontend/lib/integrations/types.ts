@@ -171,6 +171,11 @@ export interface EventsClient {
   /** GET https://api.search.brave.com/res/v1/web/search */
   search(args: {
     areaName: string;
+    /** PM 2027-01-02: the landmark separately, so the QUERY can say
+     *  "Lalbagh" while the LOCATION CHECK matches the single word
+     *  "lalbagh" - passing "Lalbagh, VV Puram" as areaName made the check
+     *  demand the whole phrase and drop every event. */
+    landmark?: string;
     /** THE CITY. PM 2026-12-30: a Hyderabad New Year party was shown to
      *  someone settling into Udaipur, under a rail headed "Coming up near
      *  you". The query said "events in {areaName}" - a NEIGHBOURHOOD name,

@@ -5429,7 +5429,12 @@ export async function eventsForHome(): Promise<
   let events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }> = [];
   try {
     ({ events } = await eventsClient().search({
-      areaName: whereFinal, cityName: myCityNameOf(actingUserId()),
+      /* PM 2027-01-02: the clean area name for the location check; the
+         landmark goes in its own arg so the query says "Lalbagh" while the
+         check matches the word "lalbagh" (or the city). */
+      areaName: area?.name ?? "",
+      landmark: me.searchOrigin === "landmark" && me.searchLandmark ? me.searchLandmark : undefined,
+      cityName: myCityNameOf(actingUserId()),
       lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags(),
     }));
   } catch (e) {

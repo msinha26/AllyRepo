@@ -74,8 +74,8 @@ describe("an event where they actually are is kept", () => {
 });
 
 describe("the query names a place a search engine can find", () => {
-  test("the city anchors it; the area still narrows it", () => {
-    assert.match(EVENTS, /const where = \[args\.areaName, args\.cityName\]/);
+  test("the city anchors it; the landmark or area still narrows it", () => {
+    assert.match(EVENTS, /const where = \[args\.landmark\?\.trim\(\) \|\| args\.areaName, args\.cityName\]/);
     assert.match(EVENTS, /const q = `events in \$\{where\} this week/);
   });
 
@@ -90,8 +90,14 @@ describe("the query names a place a search engine can find", () => {
 });
 
 describe("the check runs on the live results", () => {
-  test("every event is filtered by it", () => {
-    assert.match(EVENTS, /\.filter\(\(e\) => isWhereTheyAre\(e\.placeName, args\.cityName, args\.areaName\)\)/);
+  test("every event is filtered by it - on the landmark word when set, else the area", () => {
+    assert.match(EVENTS, /isWhereTheyAre\(e\.placeName, args\.cityName, args\.landmark\?\.trim\(\) \|\| args\.areaName\)/);
+  });
+
+  test("PM 2027-01-02: a landmark is passed separately, never merged into areaName", () => {
+    const STORE = read("src/frontend/lib/store.ts");
+    assert.match(STORE, /landmark: me\.searchOrigin === "landmark" && me\.searchLandmark \? me\.searchLandmark : undefined/);
+    assert.match(STORE, /areaName: area\?\.name \?\? ""/);
   });
 
   test("after the date window, so both have to pass", () => {
