@@ -273,7 +273,8 @@ export async function askAction(formData: FormData) {
     if (sysPrivacy) {
       redirect(`/ask?${modeRaw ? `mode=${encodeURIComponent(modeRaw)}&` : ""}`
         + pickedBack(areaIds, areaId)
-        + `error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "ask_locals_housing")!)}`);
+        + `error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "ask_locals_housing")!)}`
+        + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
     }
   }
   {
@@ -301,7 +302,8 @@ export async function askAction(formData: FormData) {
     const sysPrivacy = checkPatterns(questionText);
     if (sysPrivacy) {
       redirect(`/ask?mode=ask_locals&area=${encodeURIComponent(areaId ?? "")}&place=${encodeURIComponent(place)}`
-        + `&error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "curation_item")!)}`);
+        + `&error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "curation_item")!)}`
+        + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
     }
     const placeVet = await placeAskVet.vetPlaceAskWithAI(place, areaId ?? "", questionText);
     if (!placeVet.ok) {
@@ -1282,7 +1284,8 @@ export async function createChatAction(formData: FormData) {
   {
     const sysPrivacy = checkPatterns(questionText);
     if (sysPrivacy) {
-      redirect(`/chats/new?error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "find_company")!)}`);
+      redirect(`/chats/new?error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "find_company")!)}`
+        + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
     }
   }
   const aiVet = await companyVetAI.vetCompanyWithAI(questionText);
