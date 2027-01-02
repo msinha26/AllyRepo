@@ -642,6 +642,20 @@ export async function setSearchLandmarkAction(formData: FormData) {
   } catch (e) {
     console.warn("landmark resolve failed:", e instanceof Error ? e.message : e);
   }
+  /* PM 2027-01-02: a FLAKY re-resolve must not blank the rails. If the
+     landmark is the SAME one already stored and a previous resolve pinned
+     an area, a failed lookup (rate limit, timeout, ZERO_RESULTS on one
+     lambda) keeps that area instead of wiping searchAreaId to null - the
+     "nothing nearby" screen on some Enters and curation on others was
+     exactly this. A genuinely NEW unplaceable landmark still gets null. */
+  if (!areaId) {
+    const cur = store.currentUser();
+    if (cur.searchLandmark
+        && cur.searchLandmark.trim().toLowerCase() === text.trim().toLowerCase()
+        && cur.searchAreaId) {
+      areaId = cur.searchAreaId;
+    }
+  }
   await store.setSearchFromLandmark(text, areaId, seq);
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
   await persist.mirrorIdle(8_000);
