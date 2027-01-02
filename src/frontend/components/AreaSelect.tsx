@@ -619,11 +619,11 @@ export function AreaSelect({
           {/* PM 2027-01-02: the caption names the point distances are ACTUALLY
               measured from. With a landmark that is the landmark itself, not
               the centre of the area it sits in. */}
-          From {landmark} — distances are measured from this landmark.
+          From {landmark} - distances are measured from this landmark.
         </span>
       ) : originMode === "position" ? (
         <span className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
-          From your current location — distances are measured from where you are.
+          From your current location - distances are measured from where you are.
         </span>
       ) : null}
     </span>
