@@ -346,16 +346,18 @@ describe("the three sections, and what each one fetches", () => {
 
     store.setSearchArea(area.id);
     let asked = "";
+    let askedLandmark: string | undefined;
     setEventsClientForTests({
-      async search({ areaName }) { asked = areaName; return { events: [], sourceName: "test" }; },
+      async search({ areaName, landmark }) { asked = areaName; askedLandmark = landmark; return { events: [], sourceName: "test" }; },
     });
     await store.eventsForHome();
     assert.equal(asked, "Koramangala", "an area search names the area");
+    assert.equal(askedLandmark, undefined, "no landmark arg when only an area is set");
 
     store.setSearchFromLandmark("Tibet Road", area.id);
     await store.eventsForHome();
-    assert.ok(asked.includes("Tibet Road"),
-      `a landmark search must name the landmark, got "${asked}"`);
+    assert.equal(askedLandmark, "Tibet Road",
+      `a landmark search must name the landmark, got areaName="${asked}" landmark="${askedLandmark}"`);
 
     setEventsClientForTests(seedBackedEventsStubForTests);
   });
@@ -753,7 +755,7 @@ describe("PM 2026-12-27: events are actually fetched (schema.org extraction + ho
        happening 30 days from today's date". Declared once as
        EVENTS_LOOKAHEAD_DAYS so the three call sites and the empty-state
        copy cannot drift apart. */
-    assert.match(body, /areaName: whereFinal, cityName: myCityNameOf\(actingUserId\(\)\)/);
+    assert.match(body, /areaName: area\?\.name \?\? ""[\s\S]*?landmark: me\.searchOrigin === "landmark"[\s\S]*?cityName: myCityNameOf\(actingUserId\(\)\)/, "clean area name; landmark passed separately");
   });
 });
 
@@ -794,8 +796,20 @@ describe("PM 2026-12-27: Brave results are chosen/ranked by the user's profile a
     const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
     assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{\s*\n\s*likes: \[\.\.\.me\.interests/);
     assert.match(S, /absoluteNos: p\.absoluteNos/);
-    assert.match(S, /eventsClient\(\)\.search\(\{\s*\n?\s*areaName: whereFinal, cityName: myCityNameOf\(actingUserId\(\)\),\s*\n?\s*lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags\(\),/);
+    assert.match(S, /eventsClient\(\)\.search\(\{[\s\S]*?areaName: area\?\.name \?\? ""[\s\S]*?landmark: me\.searchOrigin === "landmark"[\s\S]*?lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags\(\),/);
     const E = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/integrations/events.ts"), "utf8");
     assert.match(E, /const likeQ = \(args\.prefs \?\? \[\]\)\.filter\(Boolean\)\.slice\(0, 3\)\.join\(" "\)/);
+  });
+});
+
+describe("PM 2027-01-02: a misspelled landmark still resolves via fuzzy area-name match", () => {
+  test("'lalbaug' matches the Lalbagh area; gibberish matches nothing", () => {
+    const list = [
+      { id: "a1", name: "Lalbagh", cityId: "c", centroid: { lat: 1, lng: 2 }, plot: { x: 0, y: 0 } },
+      { id: "a2", name: "VV Puram", cityId: "c", centroid: { lat: 1, lng: 2 }, plot: { x: 0, y: 0 } },
+    ];
+    assert.equal(store.fuzzyMatchArea("lalbaug", list)?.id, "a1");
+    assert.equal(store.fuzzyMatchArea("Lalbagh", list)?.id, "a1");
+    assert.equal(store.fuzzyMatchArea("xyzzy", list), null);
   });
 });

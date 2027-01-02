@@ -5126,6 +5126,38 @@ export async function searchOriginPoint(): Promise<{ lat: number; lng: number } 
   return point;
 }
 
+/* PM 2027-01-02: fuzzy match of a typed landmark against the active
+ *  city's OWN area names, tried BEFORE the geocoder - "lalbaug" must land
+ *  on the Lalbagh area, not empty the curation with areaId null. This is a
+ *  registry lookup against known names, not a rule judging the sentence. */
+export function fuzzyMatchArea(text: string, list: readonly Area[]): Area | null {
+  const norm = (x: string) =>
+    x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const lev = (a: string, b: string): number => {
+    const m = a.length, n = b.length;
+    const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+    for (let j = 1; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++)
+      for (let j = 1; j <= n; j++)
+        d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    return d[m][n];
+  };
+  const q = norm(text);
+  if (!q) return null;
+  let best: Area | null = null;
+  let bestScore = 0;
+  for (const a of list) {
+    const n = norm(a.name);
+    if (!n) continue;
+    let score: number;
+    if (n === q) score = 1;
+    else if (n.includes(q) || q.includes(n)) score = 0.9;
+    else score = 1 - lev(q, n) / Math.max(q.length, n.length);
+    if (score > bestScore) { best = a; bestScore = score; }
+  }
+  return bestScore >= 0.7 ? best : null;
+}
+
 export async function resolveLandmark(
   text: string,
 ): Promise<{
@@ -5134,6 +5166,13 @@ export async function resolveLandmark(
   point?: { lat: number; lng: number } | null;
 }> {
   const city = cities.cityById(areas.activeCity())?.name ?? "";
+  /* PM 2027-01-02: a near-miss spelling of a KNOWN area name resolves to
+     that area (centroid as the transient origin) before the geocoder is
+     asked - a misspelled landmark must not blank the Essentials rail. */
+  const hit = fuzzyMatchArea(text, areas.areasSnapshot());
+  if (hit) {
+    return { areaId: hit.id, areaName: hit.name, notFound: false, outsideCity: false, point: hit.centroid };
+  }
   return geocodingClient().forwardToArea(text, city);
 }
 
