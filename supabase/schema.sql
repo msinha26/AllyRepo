@@ -225,6 +225,11 @@ end $$;
 alter table if exists picks add column if not exists distance_m integer;
 alter table if exists picks add column if not exists travel_time_s integer;
 alter table if exists picks add column if not exists travel_mode text;
+-- PM 2027-01-02: the pick's own API-sourced types and review summary, so a
+-- cold-lambda hydrated card shows its real "what this place is" line
+-- instead of the "Somewhere to check out" fallback on every row.
+alter table if exists picks add column if not exists categories jsonb not null default '[]'::jsonb;
+alter table if exists picks add column if not exists review_summary text;
 
 -- The learning loop: for this question, this was suggested, and here is
 -- whether the person liked it.

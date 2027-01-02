@@ -902,6 +902,10 @@ export async function persistPickFeedback(
       rank: pick.rank,
       name: pick.name,
       reason: pick.reason,
+      /* PM 2027-01-02: persist the pick's own types/summary so cold-lambda
+         hydration can show the real "what this place is" line. */
+      categories: Array.isArray(pick.categories) ? pick.categories : [],
+      review_summary: pick.reviewSummary ?? null,
     }], "id");
   }
   await sbInsert("pick_feedback", [{
@@ -974,6 +978,10 @@ export async function persistSavedPick(
       rank: pick.rank,
       name: pick.name,
       reason: pick.reason,
+      /* PM 2027-01-02: persist the pick's own types/summary so cold-lambda
+         hydration can show the real "what this place is" line. */
+      categories: Array.isArray(pick.categories) ? pick.categories : [],
+      review_summary: pick.reviewSummary ?? null,
     }], "id");
   }
   /* Upsert, not insert: saved_picks is keyed (user_id, pick_id), so a
@@ -1352,6 +1360,7 @@ export async function fetchRequestsForUserStrict(userId: string): Promise<DbRequ
 export interface DbPick {
   id: string; requestId: string; rank: number; name: string; reason: string; placeId: string | null;
   source: unknown; distanceM: number | null; travelTimeS: number | null; travelMode: string | null;
+  categories: string[]; reviewSummary: string | null;
 }
 
 /** The persisted picks of the given requests, for cold-lambda hydration of
@@ -1363,7 +1372,7 @@ export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Pro
   if (requestAppKeys.length === 0) return [];
   const rows = await sbSelectStrict(
     "picks",
-    `select=app_key,request_id,rank,name,reason,place_id,source,distance_m,travel_time_s,travel_mode` +
+    `select=app_key,request_id,rank,name,reason,place_id,source,distance_m,travel_time_s,travel_mode,categories,review_summary` +
     `&request_id=in.(${requestAppKeys.map((k) => `"${mirrorUuid(k)}"`).join(",")})&order=rank.asc`,
   );
   return rows.map((r) => ({
@@ -1377,6 +1386,9 @@ export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Pro
     distanceM: r.distance_m == null ? null : Number(r.distance_m),
     travelTimeS: r.travel_time_s == null ? null : Number(r.travel_time_s),
     travelMode: r.travel_mode == null ? null : String(r.travel_mode),
+    /* PM 2027-01-02: hydrated cards need the pick's own types/summary. */
+    categories: Array.isArray(r.categories) ? r.categories.map(String) : [],
+    reviewSummary: typeof r.review_summary === "string" ? r.review_summary : null,
   })).filter((r) => r.id !== "");
 }
 
