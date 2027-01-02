@@ -309,6 +309,15 @@ function live(key: string): GeocodingClient {
       return resolve(point);
     },
 
+    /* PM 2027-01-02: Places text search FIRST - the index that knows
+       landmark and business NAMES ("Lalbagh Botanical Garden") - so a
+       misspelling ("lalbaug") and the correct spelling resolve to the
+       SAME top hit's point, not two geocoder guesses hundreds of metres
+       apart. */
+    async forwardTextPoint(text, cityName) {
+      return forwardViaPlacesText(text, cityName ?? "");
+    },
+
     async forwardToArea(text, cityName) {
       const q = [text, cityName, "India"].filter(Boolean).join(", ");
       const url = "https://maps.googleapis.com/maps/api/geocode/json"

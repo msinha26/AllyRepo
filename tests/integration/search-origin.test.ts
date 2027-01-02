@@ -813,3 +813,16 @@ describe("PM 2027-01-02: a misspelled landmark still resolves via fuzzy area-nam
     assert.equal(store.fuzzyMatchArea("xyzzy", list), null);
   });
 });
+
+describe("PM 2027-01-02: landmarks resolve via Places text search, so spellings agree", () => {
+  test("resolveLandmark tries forwardTextPoint (Places index) before the address geocoder", () => {
+    const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const fn = S.slice(S.indexOf("export async function resolveLandmark"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.ok(body.indexOf("fuzzyMatchArea") < body.indexOf("forwardTextPoint"),
+      "registered area names first");
+    assert.ok(body.indexOf("forwardTextPoint") < body.indexOf("forwardToArea(text, city)"),
+      "Places text search before the address geocoder");
+    assert.match(body, /reverseToArea\(pt\)/, "the Places point resolves the area");
+  });
+});

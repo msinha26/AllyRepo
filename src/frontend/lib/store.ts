@@ -5173,7 +5173,23 @@ export async function resolveLandmark(
   if (hit) {
     return { areaId: hit.id, areaName: hit.name, notFound: false, outsideCity: false, point: hit.centroid };
   }
-  return geocodingClient().forwardToArea(text, city);
+  /* PM 2027-01-02: otherwise resolve through the PLACES text index, which
+     knows landmark/business names - so "Lalbagh" and "lalbaug" land on the
+     same top hit's point. The point resolves the area (reverseToArea); the
+     point stays transient, never stored (R-08). */
+  const gc = geocodingClient();
+  if (gc.forwardTextPoint) {
+    try {
+      const pt = await gc.forwardTextPoint(text, city);
+      if (pt) {
+        const area = await gc.reverseToArea(pt);
+        if (area.areaId && !area.outsideCity) {
+          return { areaId: area.areaId, areaName: area.areaName, notFound: false, outsideCity: false, point: pt };
+        }
+      }
+    } catch { /* fall through to the address geocoder */ }
+  }
+  return gc.forwardToArea(text, city);
 }
 
 export async function resolvePosition(

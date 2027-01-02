@@ -129,6 +129,18 @@ export interface GeocodingClient {
      *  known - the caller then measures from the centroid, as before. */
     point?: { lat: number; lng: number } | null;
   }>;
+
+  /**
+   * POST places.googleapis.com/v1/places:searchText - the PLACES index,
+   * which knows business and landmark NAMES ("Lalbagh Botanical Garden"),
+   * unlike the geocoder's address index.
+   *
+   * PM 2027-01-02: resolves a typed landmark to the Places top hit's point,
+   * so a misspelling ("lalbaug") and the correct spelling ("Lalbagh")
+   * land on the SAME point instead of two geocoder guesses ~400 m apart.
+   * Optional so existing stubs keep compiling; absent means "no opinion".
+   */
+  forwardTextPoint?(text: string, cityName: string): Promise<{ lat: number; lng: number } | null>;
 }
 
 /* ------------------------------------------------------------------ routes -- */
