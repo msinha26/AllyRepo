@@ -162,6 +162,9 @@ export function PlanStepRow({ step }: { step: Step }) {
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plan-step", step.id);
         e.dataTransfer.setData("text/plain", step.id);
+        /* PM 2027-01-02: the whole step rides along, so the target section
+           can show the move optimistically the moment the drop lands. */
+        e.dataTransfer.setData("text/plan-step-json", JSON.stringify(step));
         e.dataTransfer.effectAllowed = "move";
       }}
       onDragEnd={disarmDrag}

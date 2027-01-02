@@ -1026,8 +1026,9 @@ export async function planMoveStepAction(formData: FormData) {
   const beforeStepId = String(formData.get("beforeStepId") ?? "") || null;
   if (!stepId || !group) return;
   store.movePlanStepToGroup(stepId, group, beforeStepId);
-  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
-  await persist.mirrorIdle(8_000);
+  /* PM 2027-01-02: the move is shown optimistically by the section, so the
+     response does not need the 8 s durability wait to feel instant. */
+  await persist.mirrorIdle(1_500);
   revalidatePath("/plan");
   revalidatePath("/home");
   revalidatePath("/reports");

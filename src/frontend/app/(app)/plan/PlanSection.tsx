@@ -35,6 +35,11 @@ export function PlanSection({
      runs in a transition; the revalidated props replace it when they land. */
   const [, startTransition] = useTransition();
   const [added, applyAdded] = useOptimistic<Step[], Step>([], (cur, s) => [...cur, s]);
+  /* PM 2027-01-02: a dragged-in step shows here the instant the drop lands
+     (the revalidated props replace it when they arrive) - before, a move gave
+     no feedback for up to 8 s and looked like a failed drag. */
+  const [movedIn, applyMoved] = useOptimistic<Step[], Step>(
+    [], (cur, s) => [...cur.filter((x) => x.id !== s.id), s]);
 
   /* An empty Formalities section is not rendered at all: it would sit
      straight below the Getting-around card as a heading, an ADD and a
@@ -50,7 +55,14 @@ export function PlanSection({
     const fd = new FormData();
     fd.set("stepId", stepId);
     fd.set("group", group);
-    await planMoveStepAction(fd);
+    /* Optimistic: show the move now, confirm with the action. */
+    const raw = e.dataTransfer.getData("text/plan-step-json");
+    let moved: Step | null = null;
+    try { const p = JSON.parse(raw); if (p && p.id === stepId) moved = p as Step; } catch { /* id-only fallback */ }
+    startTransition(() => {
+      if (moved) applyMoved(moved);
+      void planMoveStepAction(fd);
+    });
   }
 
   return (
@@ -89,6 +101,9 @@ export function PlanSection({
           <PlanStepRow key={s.id} step={s} />
         ))}
         {added.map((s) => (
+          <PlanStepRow key={s.id} step={s} />
+        ))}
+        {movedIn.map((s) => (
           <PlanStepRow key={s.id} step={s} />
         ))}
         {/* PM 2026-12-23: the guide card (e.g. "Getting around") renders
