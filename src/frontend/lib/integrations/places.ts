@@ -111,7 +111,14 @@ const GOOGLE_TYPE: Record<string, string[]> = {
   art: ["art_gallery", "art_studio"],
   dance: ["dance_hall", "performing_arts_theater"],
   music: ["performing_arts_theater", "cultural_center"],
-  "yoga or meditation": ["yoga_studio", "community_center"],
+  /* PM 2027-01-02: community_center was under "yoga or meditation", so
+     every banquet hall / event hall Google types as a community center
+     landed on the ESSENTIAL rail with the reason "somewhere to sit
+     quietly with yourself". A hall is for events, not an everyday need:
+     it moves to the explore rail as "event venue" (yoga_studio stays -
+     a meditation studio IS a wellness essential). */
+  "yoga or meditation": ["yoga_studio"],
+  "event venue": ["community_center"],
   "place of worship": ["hindu_temple", "church", "mosque"],
   "tea house": ["tea_house"],
   swimming: ["swimming_pool"],

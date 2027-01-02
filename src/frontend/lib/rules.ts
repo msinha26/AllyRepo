@@ -122,7 +122,10 @@ export const ESSENTIAL_CATEGORIES = [
  *  Nothing here may also be essential - a place belongs to ONE rail. */
 /* A salon left this list on 2026-12-20 - see ESSENTIAL_CATEGORIES. No kind
    may sit on two rails. */
-export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant"];
+/* PM 2027-01-02: banquet/event halls (Google type community_center) join
+   this rail - a hall is needed only when there is an event, never an
+   everyday item, so it is "good to know", not essential. */
+export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant", "event venue"];
 
 /* PM 2026-12-16: a grocery CHAIN typed by Google only as a mall or a
    generic store (D-Mart is the reported case) is still a grocery source -
@@ -360,6 +363,10 @@ const WHY_EXPLORE: Record<string, string> = {
   eatery: "somewhere to eat near you",
   restaurant: "somewhere to eat near you",
   mall: "shopping without going far",
+  /* A banquet hall is for occasions, not daily life - the line says what
+     it is FOR, never "sit quietly" (that phrase belongs to yoga, and only
+     a yoga_studio can reach it now). */
+  "event venue": "somewhere to host an event or a party",
 };
 
 /** Every category an interest's tags ask for, de-duplicated. */
