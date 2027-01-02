@@ -254,6 +254,12 @@ export default async function HomePage({
   ];
 
   const areaName = areas.areaById(searchAreaId())?.name ?? "your area";
+  /* PM 2027-01-02: the label names the point distances are ACTUALLY
+     measured from - the landmark when one is set (searchOriginPoint), else
+     the area. Saying the area while measuring from the landmark is how
+     "near VV Puram" appeared over cards measured from Lalbagh. */
+  const nearLabel =
+    me.searchOrigin === "landmark" && me.searchLandmark ? me.searchLandmark : areaName;
   const planPct = Math.round((plan.progress.done / Math.max(1, plan.progress.total)) * 100);
 
   /* The Essentials heading, defined once: the rail renders it inside
@@ -274,7 +280,7 @@ export default async function HomePage({
           be a claim Ally cannot make. Every card prints its own
           measured distance underneath, which is the honest
           version of the same thing. */}
-      <span className="muted" style={{ fontSize: 12 }}>what you need to function here, near {areaName}</span>
+      <span className="muted" style={{ fontSize: 12 }}>what you need to function here, near {nearLabel}</span>
     </>
   );
 
@@ -439,7 +445,7 @@ export default async function HomePage({
                   "Events". */}
               <strong className="h2" style={{ fontSize: 15 }}>Places you might like</strong>
               {/* "near", not "in" - see the Essentials header above. */}
-              <span className="muted" style={{ fontSize: 12 }}>near {areaName}</span>
+              <span className="muted" style={{ fontSize: 12 }}>near {nearLabel}</span>
               {/* PM 2026-12-16: the "What Ally knows" hyperlink is removed. */}
             </div>
 
