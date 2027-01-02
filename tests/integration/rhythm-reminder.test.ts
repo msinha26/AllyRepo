@@ -64,7 +64,7 @@ describe("PM 2027-01-01: emails actually trigger without a tab render", () => {
     assert.match(CRON, /ensureRhythmReminderEmails\(\)/, "cron runs the reminder sweep");
     assert.match(CRON, /CRON_SECRET/, "cron is guarded");
     assert.match(MAIL, /RESEND_API_KEY/, "real delivery when the provider env is set");
-    assert.match(MAIL, /outbox.push({ ...msg/, "outbox record kept, so idempotency is unchanged");
+    assert.match(MAIL, /outbox\.push\(\{ \.\.\.msg/, "outbox record kept, so idempotency is unchanged");
     assert.ok(!/to:\s*"[^"]*@/.test(MAIL), "no hardcoded recipient - `to` is always the caller's");
   });
 });
