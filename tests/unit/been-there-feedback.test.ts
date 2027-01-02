@@ -81,7 +81,7 @@ describe("been-here feedback is saved against the curation, with a time", () => 
     store.recordFeedback(pick.id, "been_there", "Not great");
     const learnings = store.meView().learnings.filter((l) => l.statement.startsWith("Marked "));
     assert.equal(learnings.length, 1, "one row per place - the latest verdict wins");
-    assert.equal(learnings[0]!.statement, `Marked ${pick.name} Not great`);
+    assert.equal(learnings[0]!.statement, `Marked ${pick.name} - Not great`);
     assert.ok(learnings[0]!.at, "the date-time travels with the row, shown under the line like likes/dislikes");
   });
 });
