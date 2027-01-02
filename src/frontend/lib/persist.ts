@@ -2382,6 +2382,7 @@ export async function fetchProfile(userId: string): Promise<DbProfile | null> {
     summaryPrivate: String(r.summary_private ?? ""),
     profession: r.profession == null ? null : String(r.profession),
     movedFrom: r.moved_from == null ? null : String(r.moved_from),
+    stayLength: r.stay_length == null ? null : String(r.stay_length),
     nativePlace: r.native_place == null ? null : String(r.native_place),
     weekends: r.weekends == null ? null : String(r.weekends),
     passion: r.passion == null ? null : String(r.passion),

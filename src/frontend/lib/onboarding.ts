@@ -165,6 +165,21 @@ export const IS_NEW_NO = "No, I've been living here a while";
 
 const isNew = (a: Answers) => a.is_new === IS_NEW_YES;
 
+/** The stay_length answer as the profile's coded value. The question's
+ *  chips are full sentences ("Short term, under 6 months" - earlier
+ *  "under four months", which people still have stored), and the profile
+ *  field is typed "short" | "long" | "unsure"; this maps both the codes
+ *  and every stored sentence onto the codes, so the housing rules that
+ *  compare against "short" actually fire. */
+export function stayLengthCode(v: string | null | undefined): "short" | "long" | "unsure" | null {
+  if (!v) return null;
+  const t = v.trim().toLowerCase();
+  if (t === "short" || t.startsWith("short term")) return "short";
+  if (t === "long" || t.startsWith("long term")) return "long";
+  if (t === "unsure" || t.includes("not sure")) return "unsure";
+  return null;
+}
+
 /* ------------------------------------------------- name and place rules --- */
 
 /** Letters only - no digits, no symbols. Spaces between words are fine,
