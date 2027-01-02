@@ -150,6 +150,17 @@ export default async function NewChatPage({
             lectured, and the question is not repeated back. */}
         {/* PM 2026-12-26: gibberish gets the re-type message, not the
             "doesn't require company" one - same card style as the others. */}
+        {/* PM 2027-01-02: the system-privacy refusal ("how does Ally work")
+            redirected here with error=system&why=... but no banner branch
+            existed for it, so the page just re-rendered with no message.
+            Same warn card as garbage; the why= carries the fixed refusal. */}
+        {error === "system" && (
+          <div role="alert" className="notice notice-warn">
+            {why && why.trim()
+              ? why.slice(0, 300)
+              : "I can't answer questions about how Ally works behind the scenes."}
+          </div>
+        )}
         {error === "garbage" && (
           <div role="alert" className="notice notice-warn">
             {why && why.trim()
