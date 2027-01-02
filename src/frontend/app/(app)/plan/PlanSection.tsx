@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition, type DragEvent } from "react";
+import { useEffect, useOptimistic, useState, useTransition, type DragEvent } from "react";
 import { planAddCustomAction, planMoveStepAction } from "@/lib/actions";
 import { PlanStepRow } from "./PlanStepRow";
 import type { Step } from "./PlanStepRow";
@@ -30,6 +30,19 @@ export function PlanSection({
   info: InfoCard[];
 }) {
   const [over, setOver] = useState(false);
+  /* PM 2027-01-02: dragend/drop fire on the DRAGGED ROW, not on this section,
+     and the row's dragOver stops propagation - so a section the drag merely
+     passed over kept its dotted outline. Clear it on any window-level
+     dragend/drop. */
+  useEffect(() => {
+    const clear = () => setOver(false);
+    window.addEventListener("dragend", clear);
+    window.addEventListener("drop", clear);
+    return () => {
+      window.removeEventListener("dragend", clear);
+      window.removeEventListener("drop", clear);
+    };
+  }, []);
   /* PM 2026-12-24: ADD must feel instant. The new row is appended
      OPTIMISTICALLY the moment the + is tapped while planAddCustomAction
      runs in a transition; the revalidated props replace it when they land. */
