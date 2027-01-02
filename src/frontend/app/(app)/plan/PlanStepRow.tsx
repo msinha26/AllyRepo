@@ -164,7 +164,9 @@ export function PlanStepRow({ step }: { step: Step }) {
         e.dataTransfer.setData("text/plain", step.id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      onDragEnd={disarmDrag}
+      /* PM 2027-01-02: one dragEnd handler - disarm the grip AND clear the
+         outline (a cancelled drag never fires onDrop, so reset here too). */
+      onDragEnd={() => { disarmDrag(); setOver(false); }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("text/plan-step")) {
           e.preventDefault();
@@ -175,9 +177,6 @@ export function PlanStepRow({ step }: { step: Step }) {
       }}
       onDragLeave={() => setOver(false)}
       onDrop={dropOnRow}
-      /* PM 2027-01-02: same stuck-outline fix for the row: a cancelled drag
-         (Esc / drop outside) never fires onDrop, so reset here too. */
-      onDragEnd={() => setOver(false)}
     >
       <div style={{ display: "flex", alignItems: "stretch" }}>
         {/* The drag grip: arms the row's draggable on press. Not a submit -
