@@ -27,7 +27,7 @@
 
 import { requireUser } from "@/lib/session";
 import {
-  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, QUESTIONS, aboutYouChipsInOrder, chipsOf,
+  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, QUESTIONS, aboutYouChipsInOrder, chipsOf, seedOf,
   type Answers,
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
@@ -746,7 +746,7 @@ async function callMistral(
                   + "starter above it, from this list, never from how the sentence "
                   + "sounds:\n"
                   + aboutYouChipsInOrder()
-                      .map((c) => `  "${c.seed.trim()}..." -> ${c.key}`).join("\n")
+                      .map((c) => `  "${seedOf(c, answers).trim()}..." -> ${c.key}`).join("\n")
                   + "\n\n"
                 : "") +
               (questionKey === "about_you"

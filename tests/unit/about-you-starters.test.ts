@@ -12,26 +12,26 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { ABOUT_YOU_CHIPS, aboutYouChipsInOrder, aboutYouSeed } from "../../src/frontend/lib/onboarding.ts";
+import { ABOUT_YOU_CHIPS, aboutYouChipsInOrder, aboutYouSeed, seedOf, IS_NEW_YES, IS_NEW_NO } from "../../src/frontend/lib/onboarding.ts";
 
 const WITH_CITY = { city: "Kohima" } as never;
 
 describe("every starter is a sentence a person could finish out loud", () => {
   test("none is a label with a colon stuck in front of a fragment", () => {
     const offenders = ABOUT_YOU_CHIPS
-      .filter((c) => /^[A-Z][^:]{0,24}:/.test(c.seed))
-      .map((c) => `${c.key}: "${c.seed}"`);
+      .filter((c) => /^[A-Z][^:]{0,24}:/.test(seedOf(c, WITH_CITY)))
+      .map((c) => `${c.key}: "${seedOf(c, WITH_CITY)}"`);
     assert.deepEqual(offenders, [],
       "a starter like \"Food: I love \" cannot be spoken, and this screen is spoken at");
   });
 
   test("each one ends ready to be continued", () => {
     for (const c of ABOUT_YOU_CHIPS)
-      assert.ok(c.seed.endsWith(" "), `${c.key} must leave room for the answer`);
+      assert.ok(seedOf(c, WITH_CITY).endsWith(" "), `${c.key} must leave room for the answer`);
   });
 
   test("the exact wording the PM gave", () => {
-    const seed = (k: string) => ABOUT_YOU_CHIPS.find((c) => c.key === k)!.seed;
+    const seed = (k: string) => seedOf(ABOUT_YOU_CHIPS.find((c) => c.key === k)!, WITH_CITY);
     assert.equal(seed("weekdays"), "On weekdays I normally ");
     assert.equal(seed("weekends"), "On weekends I like to ");
     assert.equal(seed("food_veg"), "When it comes to food, I love ");
@@ -44,14 +44,14 @@ describe("every starter is a sentence a person could finish out loud", () => {
        relationship and meeting starters now name their options in plain
        words instead of a bracket. */
     for (const key of ["languages", "housing", "moved_with"])
-      assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === key)!.seed, /\(/,
+      assert.match(seedOf(ABOUT_YOU_CHIPS.find((c) => c.key === key)!, WITH_CITY), /\(/,
         `${key} needs its hint - the sentence alone does not say what to answer`);
-    assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === "occupation")!.seed,
+    assert.match(seedOf(ABOUT_YOU_CHIPS.find((c) => c.key === "occupation")!, WITH_CITY),
       /I am a professional, student, homemaker, entrepreneur, artist, social service etc /i,
       "the occupation starter names the ways a person works, incl. entrepreneur/artist/social service");
-    assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === "open_to_meet")!.seed,
+    assert.match(seedOf(ABOUT_YOU_CHIPS.find((c) => c.key === "open_to_meet")!, WITH_CITY),
       /I'd be happy to meet locals for company, activities such as coffee, shopping etc/i);
-    assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === "marital_status")!.seed,
+    assert.match(seedOf(ABOUT_YOU_CHIPS.find((c) => c.key === "marital_status")!, WITH_CITY),
       /I'm single, in a relationship, engaged or married /i);
   });
 });
@@ -66,8 +66,8 @@ describe("the live values, and the order they are offered in", () => {
 
   test("no brace ever reaches the screen, even before a city is known", () => {
     for (const c of ABOUT_YOU_CHIPS) {
-      assert.ok(!/[{}]/.test(aboutYouSeed(c.seed, WITH_CITY)), `${c.key} leaked a placeholder`);
-      assert.ok(!/[{}]/.test(aboutYouSeed(c.seed, {} as never)), `${c.key} leaked with no city`);
+      assert.ok(!/[{}]/.test(aboutYouSeed(seedOf(c, WITH_CITY), WITH_CITY)), `${c.key} leaked a placeholder`);
+      assert.ok(!/[{}]/.test(aboutYouSeed(seedOf(c, {} as never), {} as never)), `${c.key} leaked with no city`);
     }
     assert.equal(aboutYouSeed("I live in {city} ", {} as never), "I live in the city ");
   });
@@ -97,7 +97,7 @@ describe("the live values, and the order they are offered in", () => {
        about somewhere they have not lived - the round before this one
        asks whether they have even moved. The full case is in
        tests/unit/native-place-likes-seed.test.ts. */
-    const seed = ABOUT_YOU_CHIPS.find((c) => c.key === "native_place_likes")!.seed;
+    const seed = seedOf(ABOUT_YOU_CHIPS.find((c) => c.key === "native_place_likes")!, WITH_CITY);
     assert.equal(
       aboutYouSeed(seed, {
         native_place: "Kollam, Kerala", city: "Gurugram",
@@ -108,7 +108,7 @@ describe("the live values, and the order they are offered in", () => {
   });
 
   test("and reads as English when neither is known", () => {
-    const seed = ABOUT_YOU_CHIPS.find((c) => c.key === "native_place_likes")!.seed;
+    const seed = seedOf(ABOUT_YOU_CHIPS.find((c) => c.key === "native_place_likes")!, WITH_CITY);
     assert.equal(aboutYouSeed(seed, {} as never),
       "What I like most about my native place and where I moved from is ");
   });
@@ -145,7 +145,19 @@ describe("the live values, and the order they are offered in", () => {
   test("no two starters ask the same thing (the standing no-duplication rule)", () => {
     const keys = ABOUT_YOU_CHIPS.map((c) => c.key);
     assert.equal(new Set(keys).size, keys.length);
-    const seeds = ABOUT_YOU_CHIPS.map((c) => c.seed.toLowerCase());
+    const seeds = ABOUT_YOU_CHIPS.map((c) => seedOf(c, WITH_CITY).toLowerCase());
     assert.equal(new Set(seeds).size, seeds.length, "two chips with one wording is one chip too many");
+  });
+});
+
+describe("the moved_reason starter follows whether they are new", () => {
+  const chip = ABOUT_YOU_CHIPS.find((c) => c.key === "moved_reason")!;
+  test("a newcomer gets the or-will-move wording", () => {
+    assert.equal(seedOf(chip, { city: "Kohima", is_new: IS_NEW_YES } as never),
+      "I moved or will move to {city} because ");
+  });
+  test("someone already living there gets the plain past wording", () => {
+    assert.equal(seedOf(chip, { city: "Kohima", is_new: IS_NEW_NO } as never),
+      "I moved to {city} because ");
   });
 });
