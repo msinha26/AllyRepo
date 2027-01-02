@@ -111,3 +111,10 @@ describe("no backend functionality is broken by the restyle", () => {
     assert.match(CONTROLS, /useEffect\(\(\) => \{ setWho\(companyFor\); \}, \[companyFor\]\);/);
   });
 });
+
+describe("PM 2027-01-02: Google Calendar connect is disabled pending verification", () => {
+  test("the button is disabled and hover says why", () => {
+    assert.match(CONNECTIONS, /disabled\s+aria-disabled="true"\s+title="Pending Google verification"/,
+      "disabled button with the hover message");
+  });
+});
