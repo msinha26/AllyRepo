@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 
 import { backfillFromBlob, buildParagraphs, buildPublic, revoiceAboutYou } from "../../src/frontend/lib/profileText.ts";
 import { NOT_ARRIVED_YET } from "../../src/frontend/lib/onboarding.ts";
-import { ABOUT_YOU_CHIPS } from "../../src/frontend/lib/onboarding.ts";
+import { ABOUT_YOU_CHIPS, seedOf } from "../../src/frontend/lib/onboarding.ts";
 
 /* The exact shape of the live complaint (2026-12-03): a working
    professional, an accountant, terse typed fragments everywhere. If
@@ -219,8 +219,8 @@ describe("the about-you answer is re-voiced, never pasted raw", () => {
 
   test("every chip on the about-you screen has a you-opener (parity)", () => {
     for (const chip of ABOUT_YOU_CHIPS) {
-      const out = revoiceAboutYou(`${chip.seed}something honest`);
-      assert.ok(!/\bi\b|\bI'm\b|\bmy\b|\bme\b/i.test(out), `chip "${chip.seed}" leaked first person: "${out}"`);
+      const out = revoiceAboutYou(`${seedOf(chip, {} as never)}something honest`);
+      assert.ok(!/\bi\b|\bI'm\b|\bmy\b|\bme\b/i.test(out), `chip "${seedOf(chip, {} as never)}" leaked first person: "${out}"`);
       /* "Work-wise, " legitimately keeps its prefix; what must never
          survive is the first person itself. */
     }

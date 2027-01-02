@@ -16,7 +16,7 @@ import { createAccount, confirmAccount, authenticate } from "../../src/frontend/
 import * as store from "../../src/frontend/lib/store.ts";
 import { sanitizeExtracted, notedLines } from "../../src/frontend/lib/clarify.ts";
 import { buildParagraphs } from "../../src/frontend/lib/profileText.ts";
-import { aboutYouChipsInOrder, aboutYouSeed, storedAsOption, applicableFor } from "../../src/frontend/lib/onboarding.ts";
+import { aboutYouChipsInOrder, aboutYouSeed, seedOf, storedAsOption, applicableFor } from "../../src/frontend/lib/onboarding.ts";
 
 const SPOKEN = "I'm married. I'm a homemaker. Okay. I like pottery.";
 
@@ -48,7 +48,7 @@ describe("the whole journey, end to end", () => {
       .filter((c) => !c.onlyWhen || c.onlyWhen({ arrived_on: "2026-12-01" } as never));
     assert.equal(starters[0]!.key, "moved_reason", "the move is asked first");
     for (const c of starters)
-      assert.ok(!/[{}]/.test(aboutYouSeed(c.seed, { city: "Hindupur" } as never)),
+      assert.ok(!/[{}]/.test(aboutYouSeed(seedOf(c, { city: "Hindupur" } as never), { city: "Hindupur" } as never)),
         `${c.key} leaked a placeholder`);
   });
 
