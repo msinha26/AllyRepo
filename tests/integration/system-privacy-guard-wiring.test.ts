@@ -106,3 +106,32 @@ describe("the fixed refusals are the code's, never the model's", () => {
     });
   }
 });
+
+describe("PM 2027-01-02: the system refusal is VISIBLE and the question survives it", () => {
+  const NEW_PAGE = read("app/(app)/chats/new/page.tsx");
+
+  test("every error=system redirect carries the typed question back in &q=", () => {
+    const parts = ACTIONS.split("error=system");
+    assert.equal(parts.length - 1, 3, "find_company, ask_locals_housing, curation_item");
+    for (const tail of parts.slice(1)) {
+      const redirect = tail.slice(0, 400);
+      assert.ok(/&q=/.test(redirect), `redirect must keep the question in the box: ...${redirect.slice(0, 90)}`);
+      assert.ok(/why=/.test(redirect), "and carry the refusal text in why=");
+    }
+  });
+
+  test("/chats/new renders a banner for error=system (it had none - the page just refreshed blank)", () => {
+    assert.match(NEW_PAGE, /error === "system" && \(/, "a banner branch for error=system");
+    assert.match(NEW_PAGE, /notice notice-warn/, "same warn card as the other refusals");
+  });
+
+  test("the banner lives inside ClearOnInput, and the form pre-fills from ?q=", () => {
+    const clear = NEW_PAGE.indexOf("<ClearOnInput>");
+    const banner = NEW_PAGE.indexOf('error === "system"');
+    const close = NEW_PAGE.indexOf("</ClearOnInput>");
+    assert.ok(clear !== -1 && clear < banner && banner < close,
+      "the banner must clear on the first keystroke like the other refusals");
+    assert.match(NEW_PAGE, /initialQuestion=\{\(q \?\? ""\)\.slice\(0, 400\)\}/,
+      "the refused question stays in the textbox");
+  });
+});
