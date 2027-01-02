@@ -22,12 +22,13 @@ interface InfoCard {
    card and must not show there - no heading, no ADD, no "Nothing here
    yet" - until it has a task of its own. */
 export function PlanSection({
-  label, group, steps, info,
+  label, group, steps, info, sections,
 }: {
   label: string;
   group: string;
   steps: Step[];
   info: InfoCard[];
+  sections: Array<{ group: string; label: string }>;
 }) {
   const [over, setOver] = useState(false);
   /* PM 2027-01-02: dragend/drop fire on the DRAGGED ROW, not on this section,
@@ -99,10 +100,13 @@ export function PlanSection({
             card, in the to do item card") - the same warm off-white, the
             same hairline, the same soft shadow. */}
         {steps.map((s) => (
-          <PlanStepRow key={s.id} step={s} />
+          <PlanStepRow key={s.id} step={s} sections={sections} />
         ))}
         {added.map((s) => (
-          <PlanStepRow key={s.id} step={s} />
+          <PlanStepRow key={s.id} step={s} sections={sections} />
+        ))}
+        {movedIn.map((s) => (
+          <PlanStepRow key={s.id} step={s} sections={sections} />
         ))}
         {/* PM 2026-12-23: the guide card (e.g. "Getting around") renders
             LAST in its section - no to-do card or button ever appears
