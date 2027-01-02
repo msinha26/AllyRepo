@@ -113,7 +113,7 @@ describe("the ten questions that had no field at all now pin", () => {
 
   test("an answer the person already gave is never overwritten", () => {
     const out = sanitizeExtracted({ stay_length: "Long term" } as never,
-      { stay_length: "Short term, under four months" } as never);
+      { stay_length: "Short term, under 6 months" } as never);
     assert.equal(out.stay_length, undefined);
   });
 });
