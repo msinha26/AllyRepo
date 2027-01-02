@@ -131,8 +131,17 @@ async function eventsFromPage(pageUrl: string, fallbackTitle: string): Promise<E
         const types = Array.isArray(node["@type"]) ? node["@type"] : [node["@type"]];
         if (!types.includes("Event")) continue;
         const startsAt = String(node.startDate ?? "").trim();
-        const loc = node.location as { name?: unknown } | undefined;
-        const placeName = String(loc && typeof loc === "object" ? loc.name ?? "" : "").trim();
+        const loc = node.location as { name?: unknown; address?: unknown } | undefined;
+        /* PM 2027-01-01: the venue NAME alone often omits the city
+           ("Lalbagh Botanical Garden"), which then failed isWhereTheyAre and
+           the rail read "Nothing on just yet" where events existed. Compose
+           the place from name + addressLocality + addressRegion, so the
+           city check sees the full stated location. */
+        const locName = String(loc && typeof loc === "object" ? loc.name ?? "" : "").trim();
+        const addr = loc && typeof loc === "object" && loc.address && typeof loc.address === "object"
+          ? loc.address as Record<string, unknown> : {};
+        const placeName = [locName, String(addr.addressLocality ?? "").trim(), String(addr.addressRegion ?? "").trim()]
+          .filter(Boolean).join(", ");
         const title = String(node.name ?? "").trim() || fallbackTitle;
         const t = new Date(startsAt).getTime();
         if (!title || !startsAt || !placeName || !Number.isFinite(t)) continue;
