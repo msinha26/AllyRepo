@@ -21,6 +21,9 @@ import { join } from "node:path";
 
 export const GUARDRAILS_FILE = "_guardrails.md";
 export const VOICE_FILE = "_voice.md";
+/* PM 2027-01-02: the shared "what Ally can do" block, composed into the
+   chatbot prompt so it can point at Ally's own features. */
+export const FEATURES_FILE = "_features.md";
 /* The live version. Earlier versions stay in the folder, untouched: a
    change to a prompt is a new version, never an edit in place (PRD 12.8).
    v27 (PM 2026-12-09): the looking_for field echoes the question's four
@@ -103,7 +106,10 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
    same answer twice. An answer about a 490 budget arrived with five "Best
    Places in Anand" pages attached that it never mentioned, and the next
    turn - "give me the list of such places" - repeated it verbatim. */
-export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v18.md";
+/* v19 (PM 2027-01-02): carries the shared {{_features.md}} block, so the
+   chatbot can answer "what can Ally do" from Ally's actual feature list,
+   alongside the chat history, asker profile and dated search results. */
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v19.md";
 /* THE CONVERSATIONAL TURNS. PM 2026-12-30: "Route every question in the
    chatbot to the model." A greeting, an acknowledgement, a subject change
    with no subject, and unreadable input were each answered by a fixed
@@ -148,11 +154,13 @@ export function composeSystemPrompt(
 ): string {
   const guardrails = readPrompt(GUARDRAILS_FILE, roots);
   const voice = readPrompt(VOICE_FILE, roots);
+  const features = readPrompt(FEATURES_FILE, roots);
   const template = readPrompt(promptFile, roots);
 
   const composed = template
     .replace(`{{${GUARDRAILS_FILE}}}`, guardrails)
     .replace(`{{${VOICE_FILE}}}`, voice)
+    .replace(`{{${FEATURES_FILE}}}`, features)
     /* HTML comments are the files' provenance notes for the repo, stripped
        from whatever is sent to the model - in the version file AND in the
        shared blocks. */
