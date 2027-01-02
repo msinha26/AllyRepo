@@ -180,10 +180,13 @@ function live(key: string): EventsClient {
       const where = [args.landmark?.trim() || args.areaName, args.cityName]
         .map((x) => (x ?? "").trim()).filter(Boolean)
         .filter((x, i, all) => all.indexOf(x) === i).join(" ");
-      const q = `events in ${where} this week${likeQ ? ` ${likeQ}` : ""}`;
+      /* PM 2027-01-02: "this month", not "this week" - the acceptance
+         window is 30 days (EVENTS_LOOKAHEAD_DAYS), so the query must not
+         ask the engine for a week only. */
+      const q = `events in ${where} this month${likeQ ? ` ${likeQ}` : ""}`;
       try {
         const res = await fetch(
-          `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&freshness=pw`,
+          `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&freshness=pm`,
           { headers: { "X-Subscription-Token": key, Accept: "application/json" } },
         );
         if (!res.ok) throw new Error(`brave ${res.status}`);

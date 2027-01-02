@@ -76,7 +76,8 @@ describe("an event where they actually are is kept", () => {
 describe("the query names a place a search engine can find", () => {
   test("the city anchors it; the landmark or area still narrows it", () => {
     assert.match(EVENTS, /const where = \[args\.landmark\?\.trim\(\) \|\| args\.areaName, args\.cityName\]/);
-    assert.match(EVENTS, /const q = `events in \$\{where\} this week/);
+    assert.match(EVENTS, /const q = `events in \$\{where\} this month/);
+    assert.match(EVENTS, /freshness=pm/, "recency matches the 30-day window");
   });
 
   test("and the same name twice is not searched twice", () => {
@@ -86,6 +87,7 @@ describe("the query names a place a search engine can find", () => {
   test("the old area-only query is gone", () => {
     const code = EVENTS.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!/events in \$\{args\.areaName\} this week/.test(code));
+    assert.ok(!/freshness=pw/.test(code), "past-week freshness would hide 8-30 day events");
   });
 });
 
