@@ -43,7 +43,6 @@ const MAIL_CONFIG = loadMailConfig();
  * and every existing behaviour are unchanged. The recipient is always the
  * caller's `to` - never a constant here. */
 interface OutboxMsg { id: string; to: string; subject: string; body: string; link?: string; sentAt?: string }
-
 async function deliver(msg: OutboxMsg): Promise<void> {
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.MAIL_FROM?.trim();
@@ -64,7 +63,8 @@ async function deliver(msg: OutboxMsg): Promise<void> {
 }
 
 function enqueue(msg: OutboxMsg): void {
-  db().outbox.push(msg);
+  /* OutboxMessage wants link: string | null - normalize the optional fields. */
+  db().outbox.push({ ...msg, link: msg.link ?? null, sentAt: msg.sentAt ?? new Date().toISOString() });
   void deliver(msg);
 }
 
