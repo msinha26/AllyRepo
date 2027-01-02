@@ -4760,7 +4760,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
 
   /* PM 2027-01-02: a "Been here?" verdict (Felt safe / Not great / typed
      Others text) is a learning too, shown in Profile -> "What Ally has
-     learned" as "Marked {place} {verdict}" with the date-time below, the
+     learned" as "Marked {place} - {verdict}" with the date-time below, the
      same shape as Liked/Disliked. One row per place - the latest verdict
      replaces the previous one. */
   if (action === "been_there" && reason) {
@@ -4774,7 +4774,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.name
       ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.name
       ?? postedName ?? null;
-    const statement = `Marked ${name ?? "a suggestion"} ${reason}`;
+    const statement = `Marked ${name ?? "a suggestion"} - ${reason}`;
     db().learnings = db().learnings.filter((l) =>
       !(l.userId === actingUserId() && l.source === "feedback" && l.statement.startsWith("Marked ")
         && (placeId == null || l.placeId === placeId)));
