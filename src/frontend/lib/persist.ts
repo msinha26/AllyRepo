@@ -2361,6 +2361,9 @@ export interface DbProfile {
   weekends: string | null; passion: string | null; goals: string | null;
   eatingPreferences: string | null; drinks: string | null; absoluteNos: string[];
   spendRupees: number | null; homeArea: string | null; anchorArea: string | null;
+  /** PM 2027-01-02: written on every onboarding confirm (profiles.stay_length)
+   *  but never read back, so profile.stayLength was null on cold lambdas. */
+  stayLength: string | null;
   confirmedAt: string;
   /** PM 2026-12-30: the Languages row on the profile rendered EMPTY for
    *  someone who had answered the question. profiles.languages is written

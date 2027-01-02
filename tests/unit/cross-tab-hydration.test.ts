@@ -194,12 +194,12 @@ describe("PM 2026-12-26: ask screen has ← Back (history) and no duplicated Abo
 });
 
 describe("PM 2026-12-26: button colour pairs (Settings KYC + pick detail)", () => {
-  test("pick detail: Open in map is black (btn), Ask locals instead is white (btn2)", () => {
+  test("pick detail: Open in map is black (btn) and the ONLY button - 'Ask locals instead' is gone (PM 2027-01-02)", () => {
     const pa = read("src/frontend/app/(app)/picks/[placeId]/PickActions.tsx");
     const mapsBtn = pa.slice(pa.indexOf('href={mapsUrl}'), pa.indexOf("</a>"));
     assert.match(mapsBtn, /className="btn"/);
-    const askBtn = pa.slice(pa.indexOf("mode=ask_locals"), pa.indexOf("</Link>"));
-    assert.match(askBtn, /className="btn2"/);
+    assert.ok(!/mode=ask_locals/.test(pa), "no ask-locals link on the pick screen");
+    assert.ok(!/Ask locals instead/.test(pa), "the button label is gone");
   });
   test("settings KYC: Start KYC black (st-btn-dark), Why KYC white (st-btn)", () => {
     const sp = read("src/frontend/app/(app)/settings/page.tsx");

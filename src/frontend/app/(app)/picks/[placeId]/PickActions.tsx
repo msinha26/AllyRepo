@@ -7,18 +7,15 @@
    curation request and its area), with the moment it was given. */
 
 import { useState } from "react";
-import Link from "next/link";
 import { feedbackAction } from "@/lib/actions";
 
 const BEEN_HERE = ["Felt safe", "Take care at night", "Not great", "It's closed"];
 
 export function PickActions({
-  pickId, placeName, mapsUrl, areaId,
+  pickId, mapsUrl,
 }: {
   pickId: string;
-  placeName: string;
   mapsUrl: string;
-  areaId: string;
 }) {
   const [showOther, setShowOther] = useState(false);
   const [done, setDone] = useState(false);
@@ -35,18 +32,12 @@ export function PickActions({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {/* PM 2026-12-26: Maps is the primary action - black (btn), like
-            Start KYC on Settings; "Ask locals instead" stays white (btn2),
-            like Why KYC. */}
+        {/* PM 2027-01-02: Maps is the ONLY action left on this screen -
+            the ask-locals button was removed (UI only); the ask flow stays
+            reachable from /ask itself. */}
         <a href={mapsUrl} target="_blank" rel="noreferrer" className="btn" style={{ flex: 1, minWidth: 140 }}>
           Open in map
         </a>
-        {/* PM 2026-12-16: the question asked from a pick is ABOUT that pick -
-           carry its name so the ask screen is pre-filled for it. After Ask
-           the person lands on the people map (askAction redirects there). */}
-        <Link href={`/ask?mode=ask_locals&area=${areaId}&place=${encodeURIComponent(placeName)}`} className="btn2" style={{ flex: 1.4, minWidth: 180 }}>
-          Ask locals instead
-        </Link>
       </div>
 
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
