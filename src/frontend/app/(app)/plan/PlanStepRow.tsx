@@ -68,7 +68,7 @@ function dateWindow(): { min: string; max: string } {
   return { min: localIso(today), max: localIso(max) };
 }
 
-export function PlanStepRow({ step }: { step: Step }) {
+export function PlanStepRow({ step, sections = [] }: { step: Step; sections?: Array<{ group: string; label: string }> }) {
   const [open, setOpen] = useState(false);
   /* True while the editor is just opening: the caret is forced to the end
      of the text; the first keystroke or click hands it to the person. */
@@ -78,6 +78,11 @@ export function PlanStepRow({ step }: { step: Step }) {
      once) while the server action runs in a transition; when the
      revalidation lands the real props replace the optimistic ones. */
   const [, startTransition] = useTransition();
+  /* PM 2027-01-02: "Move to..." fallback for when the HTML5 drag does not
+     start (grip missed, touch device - DnD does not fire there). A click on
+     the grip that did not become a drag opens this menu instead. */
+  const [moveOpen, setMoveOpen] = useState(false);
+  const draggedRef = useRef(false);
   const [removed, applyRemoved] = useOptimistic(false, (_s, _v: true) => true);
   const [doneOverride, applyDone] = useOptimistic<boolean | null, boolean>(null, (_, v) => v);
   /* PM 2026-12-27: "when user deletes all the done to-do tasks, the coloured
@@ -160,6 +165,7 @@ export function PlanStepRow({ step }: { step: Step }) {
         ...(over ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : {}),
       }}
       onDragStart={(e) => {
+        draggedRef.current = true;
         e.dataTransfer.setData("text/plan-step", step.id);
         e.dataTransfer.setData("text/plain", step.id);
         /* PM 2027-01-02: the whole step rides along, so the target section
@@ -169,7 +175,7 @@ export function PlanStepRow({ step }: { step: Step }) {
       }}
       /* PM 2027-01-02: one dragEnd handler - disarm the grip AND clear the
          outline (a cancelled drag never fires onDrop, so reset here too). */
-      onDragEnd={() => { disarmDrag(); setOver(false); }}
+      onDragEnd={() => { disarmDrag(); setOver(false); setTimeout(() => { draggedRef.current = false; }, 0); }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("text/plan-step")) {
           e.preventDefault();
@@ -190,14 +196,46 @@ export function PlanStepRow({ step }: { step: Step }) {
           title="Drag to move this item"
           onMouseDown={armDrag}
           onMouseUp={disarmDrag}
+          onClick={() => { if (!draggedRef.current) setMoveOpen((v) => !v); }}
           style={{
-            width: 30, display: "flex", alignItems: "center", justifyContent: "center",
+            width: 30, display: "flex", alignItems: "center", justifyContent: "center", position: "relative",
             background: "none", border: "none", borderRight: "1px solid var(--border)",
             color: "var(--ink-muted)", cursor: "grab", fontSize: 14, padding: 0,
             flex: "0 0 auto", touchAction: "none",
           }}
         >
           ⠿
+          {moveOpen && sections.length > 0 && (
+            <span
+              role="menu"
+              aria-label="Move to section"
+              style={{
+                position: "absolute", zIndex: 30, marginTop: 34, marginLeft: 4,
+                background: "var(--surface)", border: "1px solid var(--border)",
+                borderRadius: 10, boxShadow: "0 6px 18px rgba(0,0,0,.12)",
+                display: "flex", flexDirection: "column", padding: 4, minWidth: 180,
+              }}
+            >
+              {sections.filter((x) => x.group !== step.group).map((x) => (
+                <button
+                  key={x.group}
+                  type="button"
+                  role="menuitem"
+                  className="chip"
+                  style={{ justifyContent: "flex-start", minHeight: 32, fontSize: 13 }}
+                  onClick={() => {
+                    setMoveOpen(false);
+                    const fd = new FormData();
+                    fd.set("stepId", step.id);
+                    fd.set("group", x.group);
+                    startTransition(() => void planMoveStepAction(fd));
+                  }}
+                >
+                  {x.label}
+                </button>
+              ))}
+            </span>
+          )}
         </button>
 
         {/* PM 2026-12-22: this toggle is a DIV, not a <button> - the open

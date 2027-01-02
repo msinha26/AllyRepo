@@ -87,6 +87,7 @@ export default async function PlanPage() {
           key={g}
           group={g}
           label={GROUP_LABEL[g] ?? g}
+          sections={GROUP_ORDER.map((x) => ({ group: x, label: GROUP_LABEL[x] ?? x }))}
           steps={groups.find((x) => x.group === g)?.steps ?? []}
           info={g === "transport" ? info : []}
         />
