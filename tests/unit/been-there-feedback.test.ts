@@ -73,4 +73,15 @@ describe("been-here feedback is saved against the curation, with a time", () => 
     const row = store.feedbackForTests().find((f) => f.pickId === pick.id);
     assert.equal(row?.action, "been_there");
   });
+
+  test("PM 2027-01-02: the verdict also becomes a learning - 'Marked {place} {verdict}' - for Profile -> What Ally has learned", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    const pick = request.picks[0];
+    store.recordFeedback(pick.id, "been_there", "Felt safe");
+    store.recordFeedback(pick.id, "been_there", "Not great");
+    const learnings = store.meView().learnings.filter((l) => l.statement.startsWith("Marked "));
+    assert.equal(learnings.length, 1, "one row per place - the latest verdict wins");
+    assert.equal(learnings[0]!.statement, `Marked ${pick.name} Not great`);
+    assert.ok(learnings[0]!.at, "the date-time travels with the row, shown under the line like likes/dislikes");
+  });
 });

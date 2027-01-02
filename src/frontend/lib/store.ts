@@ -4758,6 +4758,34 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     recordItemStatusLearning("like", placeId, name, at);
   }
 
+  /* PM 2027-01-02: a "Been here?" verdict (Felt safe / Not great / typed
+     Others text) is a learning too, shown in Profile -> "What Ally has
+     learned" as "Marked {place} {verdict}" with the date-time below, the
+     same shape as Liked/Disliked. One row per place - the latest verdict
+     replaces the previous one. */
+  if (action === "been_there" && reason) {
+    const placeId = pk?.placeId
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+      ?? db().feedback.find((f) => f.pickId === pickId && f.placeId)?.placeId
+      ?? (postedPlaceId || null)
+      ?? null;
+    const name = pk?.name
+      ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.name
+      ?? postedName ?? null;
+    const statement = `Marked ${name ?? "a suggestion"} ${reason}`;
+    db().learnings = db().learnings.filter((l) =>
+      !(l.userId === actingUserId() && l.source === "feedback" && l.statement.startsWith("Marked ")
+        && (placeId == null || l.placeId === placeId)));
+    const row = {
+      id: id("l"), userId: actingUserId(), statement, source: "feedback" as const,
+      removedByUser: false, at, itemStatus: null, placeId,
+    };
+    db().learnings.unshift(row);
+    persist.mirror(() => persist.persistLearning(row));
+  }
+
   /* ONE ITEM, ONE ANSWER. PM report 2026-12-15: "user cannot like and
      dislike the same item at the same time" - pressing like removes a
      dislike on the SAME item only, and pressing dislike removes a like on

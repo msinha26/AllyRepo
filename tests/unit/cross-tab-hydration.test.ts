@@ -138,7 +138,9 @@ describe("PM 2026-12-26: 'Ask locals instead' on a pick detail always lands on M
     const fn = ACTIONS.slice(ACTIONS.indexOf("export async function askAction"));
     const body = fn.slice(0, fn.indexOf("export async function", 10));
     assert.ok(!/if \(!kindOverride\) \{[\s\S]*?vetLocalNeedWithAI/.test(body), "the vet no longer runs only for un-overridden asks");
-    assert.match(body, /const localVet = await localNeedVet\.vetLocalNeedWithAI\(questionText\);/);
+    /* PM 2027-01-02: housing asks go to the housing-relevance vet; every
+       other ask to the local-need one. */
+    assert.match(body, /kindOverride === "housing"\s*\n?\s*\? await localNeedVet\.vetHousingAskWithAI\(questionText\)\s*\n?\s*: await localNeedVet\.vetLocalNeedWithAI\(questionText\);/);
     assert.match(body, /const refuse = !kindOverride \|\| localVet\.reason !== "public";/,
       "a housing/ask-locals ask is refused for garbage/inappropriate/dating but NOT for 'public'");
     /* the refusal sends the person back to the SAME form, text kept */
@@ -149,7 +151,15 @@ describe("PM 2026-12-26: 'Ask locals instead' on a pick detail always lands on M
        comes back under `picked=` instead, which claims only "these were
        selected". */
     assert.match(body, /pickedBack\(areaIds, areaId\)/);
-    assert.ok(!/&area=\$\{encodeURIComponent\(areaId\)\}/.test(body));
+    /* PM 2027-01-02 refines 2026-12-30: `area=` IS sent again, but only
+       alongside the areaOnly guard - an area-ROW ask (areaOnly) comes back
+       with area and NO picked, so the fixed-area branch fires and no
+       dropdown shows; a multi-select ask comes back with picked (and the
+       dropdown re-selects). The bare `area=`-without-picked round-trip that
+       hid the dropdown is what areaBack prevents. */
+    assert.match(body, /areaOnly \? "" : \(pickedBack\(areaIds, areaId\)/);
+    assert.match(ACTIONS, /function areaBack\(areaIds: string\[\], areaId: string \| undefined, areaOnly: boolean\)/);
+    assert.match(ACTIONS, /let out = areaId \? `area=\$\{encodeURIComponent\(areaId\)\}&` : "";/);
     assert.match(body, /&place=\$\{encodeURIComponent\(place\)\}/);
     assert.match(body, /&q=\$\{encodeURIComponent\(questionText\.slice\(0, 400\)\)\}/);
   });
