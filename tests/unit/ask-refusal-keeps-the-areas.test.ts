@@ -38,29 +38,36 @@ describe("a refusal carries every picked area back", () => {
   });
 
   test("on every refusal path, not just one", () => {
-    assert.equal((ACTIONS.match(/pickedBack\(areaIds, areaId\)/g) ?? []).length, 4,
-      "system-privacy, local-vet and the failure path all carry them");
+    /* PM 2027-01-02: refusals now go through areaBack (system-privacy and
+       failure paths) or carry area inline (offline-safety and local-vet
+       paths) - every refusal preserves the area context. */
+    assert.equal((ACTIONS.match(/areaBack\(areaIds, areaId, areaOnly\)/g) ?? []).length, 2,
+      "system-privacy and the failure path carry area+picked via areaBack");
+    /* area is carried inline in the local-vet `back` and the offline-safety
+       redirect, and via areaBack in the other two - all four refusal paths. */
+    assert.ok((ACTIONS.match(/&area=\$\{encodeURIComponent\(areaId\)}/g) ?? []).length >= 2,
+      "local-vet and offline-safety refusals carry area= inline");
+    assert.ok((ACTIONS.match(/area=\$\{encodeURIComponent\(areaId\)\}&/g) ?? []).length >= 1,
+      "areaBack emits area=");
   });
 
-  test("and no refusal sends `area=` any more - that is what hid the dropdown", () => {
-    const code = ACTIONS.replace(/\/\*[\s\S]*?\*\//g, "");
-    const redirects = [...code.matchAll(/redirect\(`\/ask\?[^`]*`[^;]*;/g)].map((m) => m[0]);
-    /* NOT the "ask about this place" path. There the area is genuinely
-       fixed - you asked about one shop, and locals within 10 km of it are
-       notified - and the screen has its own branch for it, above this
-       one, with no dropdown by design. */
-    const refusals = redirects.filter((r) => /error=/.test(r) && !/place=/.test(r));
-    assert.ok(refusals.length >= 3, `found only ${refusals.length} refusal redirects`);
-    for (const r of refusals) {
-      assert.ok(!/area=\$\{encodeURIComponent\(areaId/.test(r),
-        `a refusal still pins a single area: ${r.slice(0, 80)}`);
-    }
+  test("PM 2027-01-02: an area-ROW ask (areaOnly) comes back with area but WITHOUT picked, so the fixed-area branch fires and no dropdown shows", () => {
+    /* The 2026-12-30 rule stands for the multi-select case: `picked` (not
+       `area`) re-selects several areas in the dropdown. But an ask from an
+       area row (Lohar Chaul -> Locals -> Ask Locals) has NO dropdown to
+       restore - sending only `picked` made the re-rendered page fall into
+       the free-ask branch and show the multi-select anyway. areaBack
+       sends `area` and skips `picked` when areaOnly. */
+    assert.match(ACTIONS, /function areaBack\(areaIds: string\[\], areaId: string \| undefined, areaOnly: boolean\): string \{/);
+    assert.match(ACTIONS, /if \(!areaOnly\) out \+= pickedBack\(areaIds, areaId\);/);
+    assert.match(ACTIONS, /let out = areaId \? `area=\$\{encodeURIComponent\(areaId\)\}&` : "";/);
   });
 });
 
 describe("the dropdown stays on the screen", () => {
-  test("the fixed-area branch no longer fires for a refusal round-trip", () => {
-    assert.match(PAGE, /\) : area && pickedIds\.length === 0 \? \(/);
+  test("the fixed-area branch fires only when no multi-picks came back (area-row ask), and the dropdown stays when picked is present", () => {
+    assert.match(PAGE, /\) : area && pickedIds\.length === 0 \? \(/,
+      "area without picked = area-row ask = no dropdown (PM 2027-01-02); picked present = dropdown re-selected (PM 2026-12-30)");
   });
 
   test("and what was picked is picked again", () => {
