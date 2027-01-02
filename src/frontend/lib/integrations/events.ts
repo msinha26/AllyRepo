@@ -177,7 +177,7 @@ function live(key: string): EventsClient {
          so it answered nationally and a Hyderabad New Year party came
          back for someone in Udaipur. The city anchors the query; the area
          still narrows it when there is one. */
-      const where = [args.areaName, args.cityName]
+      const where = [args.landmark?.trim() || args.areaName, args.cityName]
         .map((x) => (x ?? "").trim()).filter(Boolean)
         .filter((x, i, all) => all.indexOf(x) === i).join(" ");
       const q = `events in ${where} this week${likeQ ? ` ${likeQ}` : ""}`;
@@ -213,7 +213,10 @@ function live(key: string): EventsClient {
           /* The event's own stated place has to be this city, or the rail
              would be telling someone in Udaipur about a Hyderabad party
              under the words "near you" (PM 2026-12-30). */
-          .filter((e) => isWhereTheyAre(e.placeName, args.cityName, args.areaName));
+          /* PM 2027-01-02: match the landmark (or the clean area name) as a
+             single word - NOT the combined "Lalbagh, VV Puram" string,
+             which no venue name contains. */
+          .filter((e) => isWhereTheyAre(e.placeName, args.cityName, args.landmark?.trim() || args.areaName));
 
         return { events, sourceName: EVENTS_SOURCE_NAME };
       } catch {
