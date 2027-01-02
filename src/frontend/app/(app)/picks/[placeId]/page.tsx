@@ -229,9 +229,7 @@ export default async function PickDetailsPage({
 
       <PickActions
         pickId={pick?.id ?? ""}
-        placeName={detail.name}
         mapsUrl={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(detail.name)}`}
-        areaId={pickRequest?.areaId ?? ""}
       />
     </div>
   );
