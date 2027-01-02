@@ -863,7 +863,7 @@ export function feedbackReasonForDb(action: string, reason: string | null): stri
 /** For this question, this was suggested; here is what the person did. */
 export async function persistPickFeedback(
   userId: string,
-  pick: { id: string; requestId: string; rank: number; name: string; reason: string },
+  pick: { id: string; requestId: string; rank: number; name: string; reason: string; categories?: string[]; reviewSummary?: string | null },
   action: string,
   reason: string | null,
   request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string } | null,
@@ -960,7 +960,7 @@ export async function fetchPlaceFlags(
  *  per (user, pick) - bookmarking another item never touches this one. */
 export async function persistSavedPick(
   userId: string,
-  pick: { id: string; requestId: string; rank: number; name: string; reason: string;
+  pick: { id: string; requestId: string; rank: number; name: string; reason: string; categories?: string[]; reviewSummary?: string | null;
           distanceM?: number | null; travelTimeS?: number | null; travelMode?: string | null },
   request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string } | null,
   at: string,
@@ -1251,7 +1251,7 @@ export async function ensureBookmarkParentsStrict(
   email: string,
   displayName: string,
   pickId: string,
-  pick: { requestId: string; rank: number; name: string; reason: string } | null,
+  pick: { requestId: string; rank: number; name: string; reason: string; categories?: string[]; reviewSummary?: string | null } | null,
   request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string } | null,
 ): Promise<void> {
   const reqId = pick?.requestId || request?.id || requestIdOfPick(pickId);
