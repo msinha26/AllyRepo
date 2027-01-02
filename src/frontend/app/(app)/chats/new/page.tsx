@@ -41,7 +41,6 @@ export default async function NewChatPage({
         <div className="page-head">
           <div>
             <h1 className="h1">Is this what you&apos;re looking for?</h1>
-            <p className="meta" style={{ margin: 0 }}>Ally read your question with your city and personality</p>
           </div>
         </div>
 
