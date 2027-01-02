@@ -600,7 +600,7 @@ export default async function HomePage({
               PM 2026-12-16, confirmed: when the area step is set DONE the
               person HAS a place, so this section is correctly hidden - the
               vanish after visiting other tabs was that, not a bug. */}
-          {!p.hasPlace && p.stayLength !== "short" && (
+          {!p.hasPlace && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <strong className="h2 hm-card-title">Find a home</strong>
               {/* The reference is what the person actually said: their

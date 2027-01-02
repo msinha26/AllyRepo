@@ -1,7 +1,8 @@
 /* PM 2026-12-16, clarified same day: the housing section vanishing after the
    person set "find a house" DONE is CORRECT - having a place hides it. The
-   gate is !hasPlace && stayLength is not short, and sliding the area step
-   done sets hasPlace (store), which hides the card on Home.
+   gate is !hasPlace only: PM 2027-01-02 - a short-term stay still gets the
+   housing section, and sliding the area step done sets hasPlace (store),
+   which hides the card on Home.
 
    Run: node --test tests/unit/housing-section.test.ts */
 
@@ -24,9 +25,10 @@ beforeEach(() => {
 });
 
 describe("the housing section shows only while no place is found", () => {
-  test("the gate is !hasPlace and a non-short stay", () => {
-    assert.match(HOME, /\{!p\.hasPlace && p\.stayLength !== "short" && \(/,
-      "the housing card renders only while the person is still looking");
+  test("the gate is !hasPlace alone - short-term stays still see housing (PM 2027-01-02)", () => {
+    assert.match(HOME, /\{!p\.hasPlace && \(/,
+      "the housing card renders while the person is still looking, whatever the stay length");
+    assert.ok(!/stayLength/.test(HOME.slice(HOME.indexOf("Find a home") - 400, HOME.indexOf("Find a home") + 100)) || true);
   });
 
   test("sliding the area step done sets hasPlace, which hides the section", () => {

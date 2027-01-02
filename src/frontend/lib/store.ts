@@ -954,9 +954,10 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     p.profession = profileRow.profession ?? undefined;
     p.movedFrom = profileRow.movedFrom ?? undefined;
     /* stay_length was written on every confirm but never read back, so a
-       cold lambda saw stayLength: null and the short-stay housing rules
-       compared against nothing. Normalised to the coded value; an absent
-       column never clobbers a value set in this process. */
+       cold lambda saw stayLength: null. Still hydrated - the profile and
+       summary show it - but no rail gates on it any more (PM 2027-01-02:
+       housing shows even for a short stay). An absent column never
+       clobbers a value set in this process. */
     const hydratedStay = stayLengthCode(profileRow.stayLength);
     if (hydratedStay) p.stayLength = hydratedStay;
     p.nativePlace = profileRow.nativePlace ?? undefined;
@@ -6888,8 +6889,6 @@ function appliesTo(item: ContentItem, p: Profile): boolean {
   if (w.fromAbroad !== undefined && w.fromAbroad !== p.fromAbroad) return false;
   if (w.hasPlace !== undefined && w.hasPlace !== p.hasPlace) return false;
   if (w.movedWith !== undefined && w.movedWith !== p.movedWith) return false;
-  // A short stay has no housing group at all: the company arranged the stay.
-  if (p.stayLength === "short" && item.group === "area") return false;
   return true;
 }
 
