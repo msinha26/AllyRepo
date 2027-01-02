@@ -48,7 +48,7 @@ import {
 import type {
   Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, CityPlanContentRecord, CityPlanItem, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentGroup, ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
-  ChatDraft, ChatbotMessage, ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
+  AppNotification, ChatDraft, ChatbotMessage, ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 import * as planContent from "./planContent.ts";
@@ -102,6 +102,8 @@ interface State {
   requests: AllyRequest[];
   sourceFetches: SourceFetch[];
   notifications: RequestNotification[];
+  /** In-app bell notifications (PM 2027-01-02). */
+  appNotifications: AppNotification[];
   threads: Thread[];
   messages: Message[];
   planSteps: PlanStep[];
@@ -234,6 +236,7 @@ function build(): State {
     requests: [],
     sourceFetches: [],
     notifications: [],
+    appNotifications: [],
     threads: [],
     messages: [],
     planSteps: [],
@@ -803,6 +806,23 @@ export async function hydrateUserContent(userId: string): Promise<void> {
        ("pk-<requestAppKey>-<rank>"), so the request app key is read off the id */
     const reqKeys = new Set(appKeys);
     const picksByRequest = new Map<string, Pick[]>();
+    /* PM 2027-01-02: hydrate bell notifications WITH their cancel state, so a
+       cancelled notification never reappears after a cold lambda. */
+    try {
+      const dbAppNotifs = await persist.fetchAppNotificationsStrict(userId);
+      for (const n of dbAppNotifs) {
+        if (!d.appNotifications.some((x) => x.id === n.id)) {
+          d.appNotifications.push({
+            id: n.id, key: n.key, userId: n.userId, kind: n.kind as AppNotification["kind"],
+            title: n.title, body: n.body, refId: n.refId ?? "", at: n.at,
+            cancelled: n.cancelled, createdAt: n.createdAt,
+          });
+        }
+      }
+    } catch (e) {
+      console.error("[hydrateUserContent] app notifications read failed -",
+        e instanceof Error ? e.message : e);
+    }
     for (const p of dbPicks) {
       const m = p.id.match(/^pk-(.+)-\d+$/);
       const reqId = m ? m[1] : "";
@@ -6940,6 +6960,10 @@ export function movePlanStepToGroup(stepId: string, group: string, beforeStepId?
   }
   s.group = g;
   s.position = position;
+  /* PM 2027-01-02: persist the move - without this the new group/position
+     lived only in memory and a cold lambda or re-login put the TODO back
+     under its old category. */
+  persist.mirror(() => persist.persistPlanStep(s));
   return true;
 }
 
